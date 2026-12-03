@@ -22,7 +22,7 @@ export const ModeSchema = z
   .enum(MODES)
   .describe('"test" = free sandbox (never printed, Stripe test card 4242 4242 4242 4242). "live" = real card, printed and mailed. Always explicit.');
 export const CurrencySchema = z.enum(CURRENCIES).describe("Buyer currency. Fixed at prepare time; checkout charges exactly this.");
-export const FormatSchema = z.enum(FORMATS).describe('"a6" = classic 148×105 mm postcard (default). "square" = 150×150 mm.');
+export const FormatSchema = z.enum(FORMATS).describe('"a6" = classic 148×105 mm postcard (default). "square" = 148×148 mm.');
 export const OrientationSchema = z.enum(ORIENTATIONS).describe("A6 only. Default landscape.");
 export const FontIdSchema = z.enum(FONT_IDS).describe("Font for the message on the back.");
 export const LangSchema = z.enum(LANGS).describe("Language of the printed greeting on designs that have one.");

@@ -126,7 +126,7 @@ export const PRINT_RUN_TZ = "Europe/Amsterdam";
  */
 export const PRINT_SPECS: Record<Format, { trimMm: [number, number]; bleedMm: number; dpi: number }> = {
   a6: { trimMm: [148, 105], bleedMm: 3, dpi: 300 },
-  square: { trimMm: [150, 150], bleedMm: 3, dpi: 300 },
+  square: { trimMm: [148, 148], bleedMm: 3, dpi: 300 },
 };
 
 export function printPixelSize(format: Format, orientation: Orientation): { width: number; height: number } {
@@ -188,7 +188,7 @@ export const LOCAL_CUTOFF_RULES: Record<Exclude<ProviderName, "printone">, Array
 /** Print profiles = exact artwork geometry per provider product. Customer-facing format stays a6/square. */
 export const PRINT_PROFILES = {
   printone_a6: { provider: "printone", trimMm: [148, 105], bleedMm: 3, dpi: 300 },
-  printone_square: { provider: "printone", trimMm: [150, 150], bleedMm: 3, dpi: 300 },
+  printone_square: { provider: "printone", trimMm: [148, 148], bleedMm: 3, dpi: 300 },
   lob_4x6: { provider: "lob", trimMm: [152.4, 101.6], bleedMm: 3.175, dpi: 300 }, // 4x6 in + 0.125 in bleed
   stannp_a6: { provider: "stannp", trimMm: [148, 105], bleedMm: 3, dpi: 300 },
 } as const satisfies Record<string, { provider: ProviderName; trimMm: readonly [number, number]; bleedMm: number; dpi: number }>;
