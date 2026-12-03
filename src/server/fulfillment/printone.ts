@@ -78,6 +78,11 @@ export interface PrintOneDeps {
 export interface PrintOneProvider extends FulfilmentProvider {
   readonly name: "printone";
   validateAddress(address: Address): Promise<{ valid: boolean; reason?: string }>;
+  /**
+   * Delete our uploaded print files (`scp-*`) older than `olderThanHours` (default 96 h, i.e. well after
+   * the next 06:00 print run). print.one accounts have 250 MB of file storage by default. Run from the daily cron.
+   */
+  purgeOldFiles(opts?: { olderThanHours?: number; maxDeletes?: number }): Promise<{ deleted: number }>;
 }
 
 /* ------------------------------------------------------------------ pure helpers */
@@ -415,6 +420,25 @@ export function createPrintOneProvider(deps: PrintOneDeps): PrintOneProvider {
       const err = data.error;
       const reason = typeof err === "string" ? err : err?.message ?? "address_invalid";
       return { valid: false, reason: String(reason).slice(0, 200) };
+    },
+
+    async purgeOldFiles(opts = {}) {
+      const cutoff = Date.now() - (opts.olderThanHours ?? 96) * 3_600_000;
+      const maxDeletes = opts.maxDeletes ?? 100; // print.one allows 150 requests / 10 min per endpoint
+      const res = await call<PrintOnePaginated<PrintOneCustomFile>>("GET", "/v2/customfiles", {
+        query: { sortBy: "createdAt:ASC", limit: "100" },
+      });
+      if (!res.ok) throw toAppError("file list", res);
+      let deleted = 0;
+      for (const f of (res.body as PrintOnePaginated<PrintOneCustomFile>).data ?? []) {
+        if (deleted >= maxDeletes) break;
+        const created = Date.parse(f.createdAt);
+        if (!f.fileName?.startsWith("scp-") || !(created < cutoff)) continue;
+        const del = await call("DELETE", `/v2/customfiles/${encodeURIComponent(f.id)}`);
+        if (!del.ok) throw toAppError("file delete", del);
+        deleted += 1;
+      }
+      return { deleted };
     },
   };
   return provider;

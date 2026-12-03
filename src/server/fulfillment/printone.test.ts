@@ -441,3 +441,24 @@ describe("print.one webhooks", () => {
     await expect(handler(body, new Headers({ "x-webhook-hmac-sha256": sign(body) }))).rejects.toMatchObject({ code: "fulfilment_error" });
   });
 });
+
+describe("print.one file cleanup", () => {
+  it("deletes only our old uploads", async () => {
+    const old = new Date(Date.now() - 5 * 86_400_000).toISOString();
+    const fresh = new Date().toISOString();
+    const { fetch, calls } = fakeFetch({
+      "GET /v2/customfiles": () =>
+        json(200, {
+          data: [
+            { id: "f1", fileName: "scp-abc-front-111111111111.png", createdAt: old },
+            { id: "f2", fileName: "company-logo.png", createdAt: old },
+            { id: "f3", fileName: "scp-abc-0-back-222222222222.png", createdAt: fresh },
+          ],
+        }),
+      "DELETE /v2/customfiles/*": () => json(200, {}),
+    });
+    const provider = createPrintOneProvider({ apiKey: "k", mode: "test", readBlob: async () => Buffer.alloc(0), fetch });
+    await expect(provider.purgeOldFiles()).resolves.toEqual({ deleted: 1 });
+    expect(calls.filter((c) => c.method === "DELETE").map((c) => c.url.pathname)).toEqual(["/v2/customfiles/f1"]);
+  });
+});
