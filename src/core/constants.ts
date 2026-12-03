@@ -1,0 +1,163 @@
+/**
+ * Shared product constants. Single source of truth for enums, price table,
+ * zones and cutoffs. Pure data — no I/O. Owner reviews PRICES / CUTOFFS.
+ */
+
+export const BRAND = "Send Christmas Postcard";
+export const DEFAULT_SITE_URL = "https://sendchristmaspostcard.com";
+
+export const MODES = ["test", "live"] as const;
+export type Mode = (typeof MODES)[number];
+
+export const CURRENCIES = ["EUR", "USD", "GBP", "PLN", "CHF", "CZK", "DKK", "SEK"] as const;
+export type Currency = (typeof CURRENCIES)[number];
+
+export const FORMATS = ["a6", "square"] as const;
+export type Format = (typeof FORMATS)[number];
+
+export const ORIENTATIONS = ["landscape", "portrait"] as const;
+export type Orientation = (typeof ORIENTATIONS)[number];
+
+export const FONT_IDS = ["handwritten", "script", "serif", "print"] as const;
+export type FontId = (typeof FONT_IDS)[number];
+
+/** Site + greeting languages (ISO 639-1). `en` first. */
+export const LANGS = ["en", "fr", "de", "nl", "pl", "cs", "es", "pt", "da", "sv", "it"] as const;
+export type Lang = (typeof LANGS)[number];
+
+/** Greeting printed on designs that carry one. Native spelling, verified. */
+export const GREETINGS: Record<Lang, { short: string; long: string }> = {
+  en: { short: "Merry Christmas", long: "Merry Christmas and a Happy New Year" },
+  fr: { short: "Joyeux Noël", long: "Joyeux Noël et bonne année" },
+  de: { short: "Frohe Weihnachten", long: "Frohe Weihnachten und ein gutes neues Jahr" },
+  nl: { short: "Vrolijk kerstfeest", long: "Fijne feestdagen en een gelukkig nieuwjaar" },
+  pl: { short: "Wesołych Świąt", long: "Wesołych Świąt i szczęśliwego Nowego Roku" },
+  cs: { short: "Veselé Vánoce", long: "Veselé Vánoce a šťastný nový rok" },
+  es: { short: "Feliz Navidad", long: "Feliz Navidad y próspero Año Nuevo" },
+  pt: { short: "Feliz Natal", long: "Feliz Natal e um próspero Ano Novo" },
+  da: { short: "Glædelig jul", long: "Glædelig jul og godt nytår" },
+  sv: { short: "God jul", long: "God jul och gott nytt år" },
+  it: { short: "Buon Natale", long: "Buon Natale e felice anno nuovo" },
+};
+
+export const PHOTO_FITS = ["frame", "cover", "full"] as const;
+export type PhotoFit = (typeof PHOTO_FITS)[number];
+
+/** Limits (enforced in schemas and in layout). */
+export const LIMITS = {
+  maxRecipients: 25,
+  maxMessageChars: 600,
+  maxFromChars: 60,
+  maxUploadBytes: 15 * 1024 * 1024,
+  minUploadPixels: 600, // shortest side; below → warning, not error
+  unpaidOrderTtlHours: 72,
+  uploadTtlHours: 72,
+  piiRetentionDaysAfterFulfilment: 60,
+  mppMaxOrderMinor: 10_000, // €100 equivalent cap for autonomous MPP payments
+} as const;
+
+/** Zones. `europe` = PostNL "Europe" destinations; everything else `world`. */
+export const ZONES = ["europe", "world"] as const;
+export type Zone = (typeof ZONES)[number];
+
+export const EUROPE_COUNTRIES = [
+  // EU-27
+  "AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE", "IT", "LV",
+  "LT", "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE",
+  // EEA/EFTA + UK + rest of geographic Europe
+  "IS", "LI", "NO", "CH", "GB", "AD", "MC", "SM", "VA", "AL", "BA", "ME", "MK", "RS", "XK", "MD",
+  "UA", "GI", "FO", "GL", "IM", "JE", "GG", "AX", "TR",
+] as const;
+
+/** Destinations we never ship to (sanctions / postal suspension). */
+export const BLOCKED_COUNTRIES = ["RU", "BY", "KP", "IR", "SY", "CU"] as const;
+
+/**
+ * Retail prices per card, VAT-inclusive, in MINOR units, per buyer currency and destination zone.
+ * Owner decision: round local prices, 0.25–0.50 under PieterPost (€3.50 / €4.00 abroad).
+ * Costs (print.one A6, excl. VAT): NL 1.59, DE 1.84, Europe 1.89, World 2.09 EUR.
+ */
+export const PRICES: Record<Currency, Record<Zone, number>> = {
+  EUR: { europe: 325, world: 350 },
+  USD: { europe: 375, world: 399 },
+  GBP: { europe: 275, world: 299 },
+  PLN: { europe: 1399, world: 1499 },
+  CHF: { europe: 325, world: 350 },
+  CZK: { europe: 7900, world: 8500 },
+  DKK: { europe: 2400, world: 2600 },
+  SEK: { europe: 3500, world: 3900 },
+};
+
+/** Assumed fulfilment cost per card in EUR cents excl. VAT (A6 FAST, 1–100 tier). */
+export const FULFILMENT_COST_EUR_CENTS: Record<"NL" | "DE" | Zone, number> = {
+  NL: 159,
+  DE: 184,
+  europe: 189,
+  world: 209,
+};
+
+/** Polish standard VAT rate (owner is czynny VAT). */
+export const VAT_RATE = 0.23;
+
+/**
+ * Customer-facing Christmas 2026 order-by dates (23:59 Europe/Warsaw) and delivery estimates
+ * (business days after the print run). Conservative: one working day before the print-route cutoff.
+ */
+export const CHRISTMAS_YEAR = 2026;
+export const CUTOFF_RULES: Array<{
+  countries: readonly string[] | "europe-rest" | "world-rest";
+  orderBy: string; // YYYY-MM-DD, local Europe/Warsaw end of day
+  deliveryDays: [number, number];
+}> = [
+  { countries: ["NL"], orderBy: "2026-12-20", deliveryDays: [1, 2] },
+  { countries: ["BE", "LU", "DE", "GB", "IE"], orderBy: "2026-12-16", deliveryDays: [2, 4] },
+  { countries: ["CH", "AT"], orderBy: "2026-12-15", deliveryDays: [2, 4] },
+  { countries: "europe-rest", orderBy: "2026-12-15", deliveryDays: [3, 6] },
+  { countries: "world-rest", orderBy: "2026-12-08", deliveryDays: [5, 14] },
+];
+
+/** print.one prints every working day at 06:00 Europe/Amsterdam. */
+export const PRINT_RUN_LOCAL_TIME = "06:00";
+export const PRINT_RUN_TZ = "Europe/Amsterdam";
+
+/**
+ * Print geometry at 300 dpi including 3 mm bleed on each side.
+ * VERIFY against print.one docs (Task: fulfilment) — change only here.
+ */
+export const PRINT_SPECS: Record<Format, { trimMm: [number, number]; bleedMm: number; dpi: number }> = {
+  a6: { trimMm: [148, 105], bleedMm: 3, dpi: 300 },
+  square: { trimMm: [150, 150], bleedMm: 3, dpi: 300 },
+};
+
+export function printPixelSize(format: Format, orientation: Orientation): { width: number; height: number } {
+  const s = PRINT_SPECS[format];
+  const [w, h] = s.trimMm.map((mm) => Math.round(((mm + 2 * s.bleedMm) / 25.4) * s.dpi)) as [number, number];
+  if (format === "square") return { width: w, height: h };
+  return orientation === "landscape" ? { width: w, height: h } : { width: h, height: w };
+}
+
+/** Order + recipient lifecycle. */
+export const ORDER_STATUSES = [
+  "awaiting_payment",
+  "paid",
+  "held_for_review",
+  "submitted",
+  "printed",
+  "mailed",
+  "cancelled",
+  "refunded",
+  "failed",
+  "expired",
+] as const;
+export type OrderStatus = (typeof ORDER_STATUSES)[number];
+
+export const RECIPIENT_STATUSES = [
+  "pending",
+  "submitted",
+  "printed",
+  "mailed",
+  "rejected",
+  "cancelled",
+  "failed",
+] as const;
+export type RecipientStatus = (typeof RECIPIENT_STATUSES)[number];
