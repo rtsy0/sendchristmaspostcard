@@ -15,6 +15,7 @@ describe("discovery proxy", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toBe("text/markdown; charset=utf-8");
     expect(response.headers.get("vary")).toContain("Accept");
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect(response.headers.get("link")).toContain(`<${twin}>; rel="alternate"; type="text/markdown"`);
     expect(await response.text()).toContain("#");
   });
@@ -28,6 +29,7 @@ describe("discovery proxy", () => {
     const response = proxy(new NextRequest(origin, { headers: { Accept: accept } }));
     expect(response.headers.get("x-middleware-next")).toBe("1");
     expect(response.headers.get("vary")).toContain("Accept");
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect(response.headers.get("link")).toContain('</openapi.json>; rel="service-desc"');
     expect(response.headers.get("link")).toContain('</.well-known/api-catalog>; rel="api-catalog"');
   });

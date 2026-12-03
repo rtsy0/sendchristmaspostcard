@@ -1,0 +1,88 @@
+import { randomBytes } from "node:crypto";
+import { NextResponse, type NextRequest } from "next/server";
+import { getMarkdownPage, MARKDOWN_PAGES } from "@/server/seo/content";
+import { markdownResponse } from "@/server/seo/responses";
+import { DISCOVERY_PATHS as PATHS } from "@/server/seo/site";
+
+const discoveryLinks = [
+  `<${PATHS.openApi}>; rel="service-desc"; type="application/json"`,
+  '</agents>; rel="service-doc"; type="text/html"',
+  '</llms.txt>; rel="describedby"; type="text/plain"',
+  `<${PATHS.apiCatalog}>; rel="api-catalog"; type="application/linkset+json"`,
+  `<${PATHS.ard}>; rel="ard"; type="application/json"`,
+  `<${PATHS.aiCatalog}>; rel="ai-catalog"; type="application/ai-catalog+json"`,
+].join(", ");
+
+function prefersMarkdown(accept: string) {
+  const ranges = new Map<string, number>();
+  for (const range of accept.toLowerCase().split(",")) {
+    const [mediaType, ...parameters] = range.trim().split(";");
+    const quality = parameters.map((parameter) => parameter.trim()).find((parameter) => parameter.startsWith("q="));
+    const value = quality === undefined ? 1 : Number(quality.slice(2));
+    ranges.set(mediaType.trim(), value >= 0 && value <= 1 ? value : 0);
+  }
+  const markdown = ranges.get("text/markdown") ?? 0;
+  const html = ranges.get("text/html") ?? ranges.get("text/*") ?? ranges.get("*/*") ?? 0;
+  return markdown > 0 && markdown >= html;
+}
+
+function contentSecurityPolicy(nonce?: string) {
+  const dev = process.env.NODE_ENV === "development";
+  const scriptNonce = nonce ? ` 'nonce-${nonce}'` : "";
+  const stripe = "https://js.stripe.com https://checkout.stripe.com https://api.stripe.com";
+  return [
+    "default-src 'self'",
+    `script-src 'self'${scriptNonce}${dev ? " 'unsafe-eval'" : ""} ${stripe}`,
+    "style-src 'self' 'unsafe-inline'",
+    `img-src 'self' data: blob: https://*.public.blob.vercel-storage.com ${stripe}`,
+    "font-src 'self'",
+    `connect-src 'self' ${stripe}`,
+    "frame-src 'self' https://js.stripe.com https://checkout.stripe.com https://hooks.stripe.com",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self' https://checkout.stripe.com",
+    "frame-ancestors 'none'",
+  ].join("; ");
+}
+
+export function proxy(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+  const page = getMarkdownPage(pathname);
+  const isRead = request.method === "GET" || request.method === "HEAD";
+  const serveMarkdown = page && isRead && prefersMarkdown(request.headers.get("accept") ?? "");
+  const mayRenderHtml = !serveMarkdown && pathname !== PATHS.mcp && !pathname.startsWith("/api/")
+    && !pathname.startsWith("/.well-known/") && !pathname.startsWith("/_next/") && !/\.[^/]+$/.test(pathname);
+  const nonce = mayRenderHtml ? randomBytes(16).toString("base64") : undefined;
+  const csp = contentSecurityPolicy(nonce);
+
+  let response: Response;
+  if (serveMarkdown) {
+    response = markdownResponse(page, request.method === "HEAD");
+  } else if (nonce) {
+    const headers = new Headers(request.headers);
+    headers.set("x-nonce", nonce);
+    headers.set("Content-Security-Policy", csp);
+    response = NextResponse.next({ request: { headers } });
+  } else {
+    response = NextResponse.next();
+  }
+
+  if (page) {
+    const twin = MARKDOWN_PAGES[page].twin;
+    response.headers.append("Link", `<${twin}>; rel="alternate"; type="text/markdown"`);
+    response.headers.append("Link", discoveryLinks);
+    if (!serveMarkdown) response.headers.append("Vary", "Accept");
+  }
+  if (page || nonce) {
+    // The App Router can replace Vary on HTML, and a response nonce must stay request-specific.
+    response.headers.set("Cache-Control", "private, no-store");
+  }
+
+  response.headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  response.headers.set("X-Content-Type-Options", "nosniff");
+  response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  response.headers.set("X-Frame-Options", "DENY");
+  response.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), tools=(self)");
+  response.headers.set("Content-Security-Policy", csp);
+  return response;
+}

@@ -13,7 +13,7 @@ const product = productJsonLd({
 
 it("serializes a design as a Product with accurate Offer and shipping data", () => {
   const script = renderToStaticMarkup(createElement(JsonLd, { data: product }));
-  const payload = JSON.parse(script.match(/>(.*)<\/script>/s)![1]);
+  const payload = JSON.parse(script.match(/>([\s\S]*)<\/script>/)![1]);
   expect(payload).toMatchObject({
     "@context": "https://schema.org",
     "@type": "Product",
@@ -36,7 +36,7 @@ it("escapes JSON-LD script terminators while preserving the original value", () 
   const answer = "</script><script>alert(1)</script>";
   const script = renderToStaticMarkup(createElement(JsonLd, { data: faqJsonLd([{ question: "Test?", answer }]) }));
   expect(script.match(/<script/g)).toHaveLength(1);
-  expect(JSON.parse(script.match(/>(.*)<\/script>/s)![1]).mainEntity[0].acceptedAnswer.text).toBe(answer);
+  expect(JSON.parse(script.match(/>([\s\S]*)<\/script>/)![1]).mainEntity[0].acceptedAnswer.text).toBe(answer);
 });
 
 it("builds organization, website, and service entities for the brand", () => {
