@@ -16,3 +16,13 @@ if (fs.existsSync(file)) {
 
 export const hasDb = Boolean(process.env.DATABASE_URL);
 export const hasPrivateBlob = Boolean(process.env.PRIVATE_READ_WRITE_TOKEN);
+
+/**
+ * Local development only: point the Neon HTTP driver at a local proxy
+ * (e.g. ghcr.io/timowilhelm/local-neon-http-proxy) when NEON_LOCAL_FETCH_ENDPOINT is set.
+ */
+if (process.env.NEON_LOCAL_FETCH_ENDPOINT) {
+  const { neonConfig } = await import("@neondatabase/serverless");
+  const endpoint = process.env.NEON_LOCAL_FETCH_ENDPOINT;
+  neonConfig.fetchEndpoint = () => endpoint;
+}
