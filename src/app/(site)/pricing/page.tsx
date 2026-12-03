@@ -1,0 +1,63 @@
+import { Button } from "@/components/Button";
+import { Container } from "@/components/Container";
+import { CutoffTable } from "@/components/CutoffTable";
+import { PageHeader } from "@/components/PageHeader";
+import { PriceTable } from "@/components/PriceTable";
+import { LIMITS } from "@/core/constants";
+import { createHref, FEATURED_DESIGN_ID } from "@/content/designs";
+import { FROM_PRICE, priceFor } from "@/lib/display";
+import { pageMetadata } from "@/lib/site";
+import styles from "../content.module.css";
+
+export const metadata = pageMetadata({
+  title: "Prices and Christmas order-by dates",
+  description: `Printed Christmas postcards cost ${FROM_PRICE} to Europe and ${priceFor("EUR", "world")} worldwide, postage and VAT included. See prices in 8 currencies and the order-by date for every country.`,
+  path: "/pricing",
+});
+
+export default function PricingPage() {
+  return (
+    <>
+      <PageHeader
+        title="Prices and order-by dates"
+        lead={`One price per card, including printing, postage and VAT. ${FROM_PRICE} to anywhere in Europe and ${priceFor("EUR", "world")} to the rest of the world.`}
+      />
+      <Container className={styles.body}>
+        <section aria-labelledby="prices" className={styles.split}>
+          <div className={styles.splitCopy}>
+            <h2 id="prices" className={styles.h2}>
+              Price per card
+            </h2>
+            <ul className={styles.points}>
+              <li>No shipping fee, no subscription, no minimum order.</li>
+              <li>The same price for the A6 and the square card.</li>
+              <li>Up to {LIMITS.maxRecipients} recipients in one order.</li>
+              <li>You choose the currency when you prepare the order, and that&apos;s exactly what you pay.</li>
+            </ul>
+          </div>
+          <PriceTable />
+        </section>
+
+        <section id="order-by" aria-labelledby="dates" className={styles.split}>
+          <div className={styles.splitCopy}>
+            <h2 id="dates" className={styles.h2}>
+              Order by these dates for Christmas
+            </h2>
+            <p>
+              Order by 23:59 Polish time (CET) on the date for your recipient&apos;s country and the card will likely
+              arrive before Christmas. Cards are printed every working morning and posted the same day.
+            </p>
+            <p>After the date you can still order. The card may arrive after Christmas, just in time for New Year.</p>
+          </div>
+          <CutoffTable />
+        </section>
+
+        <div className={styles.cta}>
+          <Button href={createHref(FEATURED_DESIGN_ID, "en")} size="lg">
+            Start a card
+          </Button>
+        </div>
+      </Container>
+    </>
+  );
+}

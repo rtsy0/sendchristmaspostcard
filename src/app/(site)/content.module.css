@@ -1,0 +1,95 @@
+/* Shared styles for content pages (FAQ, pricing, contact). */
+
+.body {
+  padding-block: 3rem 6rem;
+}
+
+.h2 {
+  font-size: var(--step-3);
+  color: var(--pine-deep);
+}
+
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: 3rem;
+  align-items: start;
+}
+
+.split + .split {
+  margin-top: 5rem;
+}
+
+.splitCopy {
+  display: grid;
+  gap: 1rem;
+  max-width: 30rem;
+}
+
+.splitCopy p {
+  color: var(--ink-soft);
+}
+
+.points {
+  margin: 0;
+  padding-left: 1.2rem;
+  display: grid;
+  gap: 0.6rem;
+}
+
+.points li::marker {
+  color: var(--cranberry);
+}
+
+.cta {
+  margin-top: 4rem;
+}
+
+.note {
+  margin-top: 2.5rem;
+  color: var(--ink-soft);
+}
+
+.note a {
+  color: var(--cranberry-deep);
+}
+
+.contactCard {
+  display: grid;
+  gap: 0.25rem;
+  padding: 1.75rem 2rem;
+  margin-bottom: 2.5rem;
+  background: var(--paper-bright);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  position: relative;
+  overflow: hidden;
+}
+
+.contactCard::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 7px;
+  background: var(--airmail);
+}
+
+.contactLabel {
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+}
+
+.contactEmail {
+  font-family: var(--font-display);
+  font-size: clamp(1.25rem, 1rem + 1.6vw, 2rem);
+  color: var(--pine-deep);
+  word-break: break-word;
+}
+
+@media (max-width: 900px) {
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.75rem;
+  }
+}

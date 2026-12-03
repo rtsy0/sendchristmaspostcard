@@ -1,0 +1,57 @@
+.back {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 1.15fr auto 1fr;
+  gap: 4cqi;
+  padding: 6cqi 5.5cqi;
+  background: #fbf9f4;
+  color: #26332d;
+}
+
+.message {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2.4cqi;
+  font-family: var(--font-display);
+  font-size: 3.3cqi;
+  line-height: 1.45;
+  color: #1f3a5a;
+}
+
+.from {
+  font-size: 3cqi;
+}
+
+.rule {
+  width: 1px;
+  background: rgb(28 43 37 / 0.25);
+}
+
+.right {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.stamp {
+  align-self: flex-end;
+  width: 12cqi;
+  height: auto;
+  transform: rotate(2deg);
+}
+
+.address {
+  list-style: none;
+  margin: 0 0 4cqi;
+  padding: 0;
+  font-family: var(--font-body);
+  font-size: 2.8cqi;
+  line-height: 1;
+}
+
+.address li {
+  padding: 1.6cqi 0 0.8cqi;
+  border-bottom: 1px solid rgb(28 43 37 / 0.22);
+}

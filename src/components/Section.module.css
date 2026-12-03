@@ -1,0 +1,29 @@
+.section {
+  position: relative;
+  padding-block: var(--section-y);
+}
+
+.paper {
+  background: transparent;
+}
+
+.bright {
+  background-color: var(--paper-bright);
+}
+
+.mist {
+  background-color: var(--pine-mist);
+}
+
+.pine {
+  background-color: var(--pine);
+  color: var(--on-pine);
+}
+
+.airmail::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 8px;
+  background: var(--airmail);
+}
