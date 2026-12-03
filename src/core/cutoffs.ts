@@ -1,5 +1,12 @@
 /** Christmas order-by dates and print-run timing. Pure; `now` is always passed in. */
-import { CUTOFF_RULES, EUROPE_COUNTRIES, PRINT_RUN_LOCAL_TIME, PRINT_RUN_TZ } from "./constants";
+import {
+  CUTOFF_RULES,
+  EUROPE_COUNTRIES,
+  LOCAL_CUTOFF_RULES,
+  PRINT_RUN_LOCAL_TIME,
+  PRINT_RUN_TZ,
+  type ProviderName,
+} from "./constants";
 import { assertShippable } from "./countries";
 
 const CUTOFF_TZ = "Europe/Warsaw";
@@ -35,8 +42,12 @@ export function zonedTimeToUtc(t: LocalDateTime, timeZone: string): Date {
   return new Date(guess);
 }
 
-function ruleFor(country: string) {
+function ruleFor(country: string, provider: ProviderName) {
   const code = country.trim().toUpperCase();
+  if (provider !== "printone") {
+    const local = LOCAL_CUTOFF_RULES[provider].find((r) => r.countries.includes(code));
+    if (local) return local;
+  }
   const explicit = CUTOFF_RULES.find((r) => Array.isArray(r.countries) && r.countries.includes(code));
   if (explicit) return explicit;
   const fallback = EUROPE.has(code) ? "europe-rest" : "world-rest";
@@ -45,10 +56,17 @@ function ruleFor(country: string) {
   return rule;
 }
 
-/** Order-by instant (23:59:59 Europe/Warsaw on the rule's date) and delivery range for a destination. */
-export function cutoffFor(country: string): { orderBy: Date; deliveryDays: [number, number] } {
+/**
+ * Order-by instant (23:59:59 Europe/Warsaw on the rule's date) and delivery range for a destination.
+ * A local provider (lob/stannp) uses LOCAL_CUTOFF_RULES when it has a rule for the country;
+ * otherwise (and for the default "printone") the print.one CUTOFF_RULES apply.
+ */
+export function cutoffFor(
+  country: string,
+  provider: ProviderName = "printone",
+): { orderBy: Date; deliveryDays: [number, number] } {
   assertShippable(country);
-  const rule = ruleFor(country);
+  const rule = ruleFor(country, provider);
   const [y, m, d] = rule.orderBy.split("-").map(Number);
   return {
     orderBy: zonedTimeToUtc({ y, m, d, h: 23, mi: 59, s: 59 }, CUTOFF_TZ),

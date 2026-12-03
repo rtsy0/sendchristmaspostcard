@@ -109,3 +109,48 @@ describe("marginCheck", () => {
     expect(row.netEurCents).toBeLessThan(50);
   });
 });
+
+describe("quote with provider routing", () => {
+  const localRoute = (country: string) => (country === "US" ? "lob" : country === "GB" ? "stannp" : "printone") as const;
+
+  it("uses the Lob cutoff for a US line routed to lob", () => {
+    const q = quote({ countries: ["US", "FR"], currency: "EUR" }, NOW, { routeFor: localRoute });
+    expect(q.lines[0].orderBy).toBe("2026-12-14T22:59:59.000Z");
+    expect(q.lines[1].orderBy).toBe("2026-12-15T22:59:59.000Z");
+  });
+
+  it("is on time for a US card on Dec 10 via lob but late via print.one", () => {
+    const now = new Date("2026-12-10T12:00:00Z");
+    expect(quote({ countries: ["US"], currency: "USD" }, now, { routeFor: localRoute }).lines[0].likelyArrivesBeforeChristmas).toBe(true);
+    expect(quote({ countries: ["US"], currency: "USD" }, now).lines[0].likelyArrivesBeforeChristmas).toBe(false);
+  });
+
+  it("passes the normalized country code to routeFor and keeps prices and the public shape", () => {
+    const seen: string[] = [];
+    const q = quote({ countries: [" us "], currency: "EUR" }, NOW, {
+      routeFor: (c) => {
+        seen.push(c);
+        return "lob";
+      },
+    });
+    expect(seen).toEqual(["US"]);
+    expect(q.lines[0].unitPrice.amount).toBe(PRICES.EUR.world);
+    expect(Object.keys(q.lines[0]).sort()).toEqual(
+      ["country", "estimatedDeliveryDays", "likelyArrivesBeforeChristmas", "orderBy", "unitPrice", "zone"].sort(),
+    );
+  });
+});
+
+describe("marginCheck with local routes", () => {
+  it("accounts for local-route costs in the zones they serve", () => {
+    const local = { lob: 10_000, stannp: 50 };
+    const rows = marginCheck({ localCosts: local });
+    // A huge Lob cost must drag every world row negative; europe rows are unaffected by Lob.
+    for (const r of rows.filter((r) => r.zone === "world")) expect(r.netEurCents).toBeLessThan(0);
+    for (const r of rows.filter((r) => r.zone === "europe")) expect(r.netEurCents).toBeGreaterThan(0);
+  });
+
+  it("stays at least €0.25 per card with the configured local costs", () => {
+    for (const row of marginCheck()) expect(row.netEurCents, `${row.currency}/${row.zone}`).toBeGreaterThanOrEqual(25);
+  });
+});

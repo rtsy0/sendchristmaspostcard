@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { cutoffFor, nextPrintRun } from "./cutoffs";
 import { quote } from "./pricing";
 import { AppError } from "@/server/contracts";
+import { LOCAL_CUTOFF_RULES } from "./constants";
 
 describe("cutoffFor", () => {
   it("NL orders by 2026-12-20 23:59:59 Warsaw", () => {
@@ -85,5 +86,33 @@ describe("nextPrintRun", () => {
 
   it("handles summer time (CEST, UTC+2)", () => {
     expect(nextPrintRun(new Date("2026-07-01T12:00:00Z")).toISOString()).toBe("2026-07-02T04:00:00.000Z");
+  });
+});
+
+describe("cutoffFor with a provider", () => {
+  it("lob uses LOCAL_CUTOFF_RULES for US", () => {
+    const c = cutoffFor("US", "lob");
+    expect(c.orderBy.toISOString()).toBe("2026-12-14T22:59:59.000Z");
+  });
+
+  it("stannp uses LOCAL_CUTOFF_RULES for GB", () => {
+    const rule = LOCAL_CUTOFF_RULES.stannp.find((r) => r.countries.includes("GB"))!;
+    const c = cutoffFor("gb", "stannp");
+    expect(c.orderBy.toISOString().slice(0, 10)).toBe(rule.orderBy);
+    expect(c.deliveryDays).toEqual(rule.deliveryDays);
+  });
+
+  it("defaults to print.one rules (US unchanged on Dec 8)", () => {
+    expect(cutoffFor("US").orderBy.toISOString()).toBe("2026-12-08T22:59:59.000Z");
+    expect(cutoffFor("US", "printone").orderBy.toISOString()).toBe("2026-12-08T22:59:59.000Z");
+  });
+
+  it("falls back to print.one rules when the local provider has no rule for the country", () => {
+    expect(cutoffFor("DE", "lob").orderBy.toISOString()).toBe("2026-12-16T22:59:59.000Z");
+    expect(cutoffFor("US", "stannp").orderBy.toISOString()).toBe("2026-12-08T22:59:59.000Z");
+  });
+
+  it("still rejects blocked countries", () => {
+    expect(() => cutoffFor("RU", "lob")).toThrow(AppError);
   });
 });
