@@ -1,0 +1,18 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "com.sendchristmaspostcard/postcards",
+  "title": "Send Christmas Postcard",
+  "description": "Design, print and mail real Christmas postcards worldwide.",
+  "version": "1.0.0",
+  "websiteUrl": "https://sendchristmaspostcard.com",
+  "repository": {
+    "url": "https://github.com/rtsy0/sendchristmaspostcard",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://sendchristmaspostcard.com/mcp"
+    }
+  ]
+}
