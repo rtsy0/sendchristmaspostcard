@@ -116,7 +116,7 @@ const THREATS: RegExp[] = [
   w(`(?:ammazzati|ucciditi)`),
   // PT
   w(`(?:vou|vamos|irei) (?:te |vos )?(?:matar|esfaquear|estuprar|violar|degolar)(?:-te)?(?: (?:voce|vc|te))?`),
-  w(`(?:te|vos) (?:mato|matarei|matamos)(?! (?:de|com|a) (?:beijos|abracos|cocegas|rir|riso|saudade|amor))`),
+  w(`(?:te|vos) (?:mato|matarei|matamos)(?! (?:a|de|con|com) (?:besos|abrazos|cosquillas|risa|amor|carino|beijos|abracos|cocegas|rir|riso|saudade))`),
   w(`(?:vais|voce vai|vc vai|tu vais) (?:morrer|pagar)`),
   w(`sei onde (?:voce |tu |vc )?(?:mora|moras|vive|vives)`),
   w(`(?:se mata|mata-te|matate)`),
