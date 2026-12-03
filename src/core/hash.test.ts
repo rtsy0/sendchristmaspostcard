@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { canonicalJson, canonicalPayloadHash } from "./hash";
 import type { PrepareInput } from "./schemas";
+import { AppError } from "@/server/contracts";
 
 const base: PrepareInput = {
   mode: "test",
@@ -62,7 +63,13 @@ describe("canonicalPayloadHash", () => {
   });
 
   it("throws validation_failed for invalid input", () => {
-    expect(() => canonicalPayloadHash({ ...base, recipients: [] })).toThrow(/validation|recipients/i);
+    try {
+      canonicalPayloadHash({ ...base, recipients: [] });
+      expect.unreachable();
+    } catch (e) {
+      expect(e).toBeInstanceOf(AppError);
+      expect((e as AppError).code).toBe("validation_failed");
+    }
   });
 });
 
