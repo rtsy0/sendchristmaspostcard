@@ -160,6 +160,9 @@ export interface StoredRecipient {
   zone: Zone;
   unitAmount: number;
   status: RecipientStatus;
+  /** Routed fulfilment provider (set at prepare time via routeFor). */
+  provider: ProviderName | "mock" | null;
+  printProfile: PrintProfile | null;
   providerOrderId: string | null;
   backPreviewKey: string | null;
   backPrintKey: string | null;
