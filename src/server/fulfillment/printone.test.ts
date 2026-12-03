@@ -19,6 +19,7 @@ function order(overrides: Partial<FulfilmentOrder> = {}): FulfilmentOrder {
     mode: "test",
     format: "a6",
     orientation: "landscape",
+    printProfile: "printone_a6",
     items: [
       {
         recipientIndex: 0,

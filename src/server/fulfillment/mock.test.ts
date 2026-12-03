@@ -7,6 +7,7 @@ const order = (ref = "scp_test_aaaa", n = 3): FulfilmentOrder => ({
   mode: "test",
   format: "a6",
   orientation: "landscape",
+  printProfile: "printone_a6",
   items: Array.from({ length: n }, (_, i) => ({
     recipientIndex: i,
     address: { name: `R${i}`, line1: `Street ${i + 1}`, postalCode: "10115", city: "Berlin", country: "DE" },
