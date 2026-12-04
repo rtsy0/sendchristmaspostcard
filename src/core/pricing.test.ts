@@ -111,7 +111,7 @@ describe("marginCheck", () => {
 });
 
 describe("quote with provider routing", () => {
-  const localRoute = (country: string) => (country === "US" ? "lob" : country === "GB" ? "stannp" : "printone") as const;
+  const localRoute = (country: string) => country === "US" ? "lob" : country === "GB" ? "stannp" : "printone";
 
   it("uses the Lob cutoff for a US line routed to lob", () => {
     const q = quote({ countries: ["US", "FR"], currency: "EUR" }, NOW, { routeFor: localRoute });

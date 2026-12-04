@@ -5,7 +5,7 @@
  *   routing, because it is the fallback for every country (Task 5 decides mock vs real).
  * - Lob: `LOB_TEST_API_KEY` (test_…) / `LOB_LIVE_API_KEY` (live_…). Lob test keys never print.
  * - Stannp: one `STANNP_API_KEY` for both modes; test mode sends `test=true` (never dispatched, not charged).
- *   `STANNP_FIRST_CLASS=true` adds the FIRST_CLASS addon (+£1.36/card; see the task-5b report).
+ *   `STANNP_FIRST_CLASS=true` adds the optional FIRST_CLASS postage upgrade.
  */
 import type { Mode, ProviderName } from "@/core/constants";
 

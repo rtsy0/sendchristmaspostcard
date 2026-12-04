@@ -16,7 +16,7 @@ export type MultipartField =
  * the same bytes. Stannp matches idempotent retries on the full request body, so a random boundary
  * (as FormData would use) would turn every retry into a new postcard.
  */
-export function encodeMultipart(fields: MultipartField[], seed: string): { body: Buffer; contentType: string } {
+export function encodeMultipart(fields: MultipartField[], seed: string): { body: Buffer<ArrayBuffer>; contentType: string } {
   const boundary = `----scp${createHash("sha256").update(seed).digest("hex").slice(0, 32)}`;
   const chunks: Buffer[] = [];
   for (const f of fields) {
@@ -44,6 +44,29 @@ export function basicAuth(apiKey: string): string {
   return `Basic ${Buffer.from(`${apiKey}:`).toString("base64")}`;
 }
 
+/** Derive stable provider identifiers without disclosing the private order reference. */
+export function providerReference(ref: string, provider: "lob" | "stannp", recipientIndex?: number): string {
+  return `scp-${createHash("sha256").update(JSON.stringify([provider, ref, recipientIndex])).digest("hex")}`;
+}
+
+export async function requestProvider(
+  provider: "lob" | "stannp",
+  fetchImpl: typeof fetch,
+  apiKey: string,
+  url: string,
+  init: RequestInit = {},
+): Promise<{ response: Response; data: unknown }> {
+  const headers = new Headers(init.headers);
+  headers.set("authorization", basicAuth(apiKey));
+  headers.set("accept", "application/json");
+  try {
+    const response = await fetchImpl(url, { ...init, headers, redirect: "error", signal: AbortSignal.timeout(30_000) });
+    return { response, data: await readJson(response) };
+  } catch {
+    throw providerError(provider, 0, "The provider response could not be read.");
+  }
+}
+
 /**
  * Checks a print PNG against the provider's landscape artwork size. A portrait front is rotated
  * 90° into the landscape sheet (the card is the same physical shape either way). The back must
@@ -51,10 +74,14 @@ export function basicAuth(apiKey: string): string {
  */
 export async function prepareArtwork(png: Buffer, profile: PrintProfile, side: "front" | "back"): Promise<Buffer> {
   const want = profilePixelSize(profile, "landscape");
-  const meta = await sharp(png).metadata();
+  const image = sharp(png);
+  const meta = await image.metadata().catch(() => undefined);
+  if (meta?.format !== "png") {
+    throw new AppError("fulfilment_error", `The ${side} print file must be a readable PNG.`, { status: 500, retryable: false });
+  }
   if (meta.width === want.width && meta.height === want.height) return png;
   if (side === "front" && meta.width === want.height && meta.height === want.width) {
-    return sharp(png).rotate(270).png().toBuffer();
+    return image.rotate(270).withDensity(300).png().toBuffer();
   }
   throw new AppError(
     "fulfilment_error",
@@ -84,6 +111,6 @@ export async function readJson(res: Response): Promise<unknown> {
   try {
     return JSON.parse(text);
   } catch {
-    return { raw: text.slice(0, 200) };
+    return null;
   }
 }
