@@ -8,6 +8,7 @@ import { GET as getApiCatalog } from "@/app/.well-known/api-catalog/route";
 import { GET as getArd } from "@/app/.well-known/ard.json/route";
 import { GET as getRegistryAuth } from "@/app/.well-known/mcp-registry-auth/route";
 import { GET as getMcptryVerification } from "@/app/.well-known/mcptry-verify.txt/route";
+import { GET as getGlamaClaim } from "@/app/.well-known/glama.json/route";
 import { GET as getAgents } from "@/app/agents.md/route";
 import { GET as getAuth } from "@/app/auth.md/route";
 import { GET as getApiDocs } from "@/app/docs/api.md/route";
@@ -162,5 +163,14 @@ describe("discovery routes", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toBe("text/plain; charset=utf-8");
     expect(await response.text()).toBe("mcptry-verify=O5pdgJNg1jmoIfrxifQE38S-iP4kP801\n");
+  });
+
+  it("serves the Glama connector claim file", async () => {
+    const response = getGlamaClaim();
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      $schema: "https://glama.ai/mcp/schemas/connector.json",
+      claim: "glama_claim_RWmnZqPMgGS7BKvo8qzfV72yITGEjzHa",
+    });
   });
 });
