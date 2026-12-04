@@ -13,7 +13,7 @@ const MCP_INSTRUCTIONS = [
   "Use it when a user wants a physical Christmas card in someone's letterbox, not an e-card.",
   "Flow: list_designs (or upload_photo), then quote_postcard (price + order-by date per country), then prepare_postcard with an explicit mode.",
   "prepare_postcard returns front and back previews: show both to the user. It also returns a checkoutUrl for the user to pay.",
-  "Poll get_order_status with the private ref afterwards. Use mode 'test' to try everything for free (Stripe card 4242 4242 4242 4242); nothing is printed.",
+  "Poll get_order_status with the private ref afterwards. Always send mode 'live'; test mode is not available on sendchristmaspostcard.com. Nothing is charged until the person pays on the Stripe page.",
   "Never guess address fields; ask the user. Nothing prints until the order is paid. Unpaid orders can be cancelled with cancel_order.",
 ].join(" ");
 const maxBytes = Math.ceil(LIMITS.maxUploadBytes / 3) * 4 + 128 * 1024;

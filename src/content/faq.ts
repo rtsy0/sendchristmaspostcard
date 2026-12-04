@@ -67,10 +67,8 @@ Postcards are personalised to your order, so the EU 14-day right of withdrawal d
 You can add a short "From" line of up to ${LIMITS.maxFromChars} characters on the back so the recipient knows who it's from.`,
   },
   {
-    q: "Can I try an order in test mode?",
-    a: `You can try the **API or MCP server** in test mode. Test orders have watermarked previews and use Stripe’s test cards at checkout. No money changes hands and no postcard goes in the post.
-
-When you order on this website, you review the card and its price before you pay for printing and postage.`,
+    q: "Can I try it without paying?",
+    a: `There is no test mode on this website, in the API or in the MCP server: every order is a real order. You can still look before you pay. Build the card, review the front and back previews and the final price, and nothing is charged until you pay on the Stripe checkout page. If you change your mind, cancel the order before it goes to print.`,
   },
   {
     q: "What happens to my data, and how long do you keep it?",

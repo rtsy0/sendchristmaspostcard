@@ -69,12 +69,12 @@ test("landing scripts use the request CSP nonce and expose structured data", asy
   expect(entities).toEqual(expect.arrayContaining(["Organization", "WebSite", "Service"]));
 });
 
-test("FAQ covers refunds, return address, test mode and retention", async ({ page }) => {
+test("FAQ covers refunds, return address, trying without paying and retention", async ({ page }) => {
   await page.goto("/faq");
   const body = page.locator("body");
   await expect(body).toContainText(/refund/i);
   await expect(body).toContainText(/return address/i);
-  await expect(body).toContainText(/test mode/i);
+  await expect(body).toContainText(/without paying/i);
   await expect(body).toContainText(/60 days/);
   await expect(body).toContainText(/prohibited|not allowed/i);
 });

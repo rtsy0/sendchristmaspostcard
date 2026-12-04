@@ -15,7 +15,7 @@ export const agentsGuide = `
 - **Pay:** give the human the Stripe payment link. Payment tools require \`confirm: true\` and a \`maxAmount\` at least equal to the total.
 - **Track:** the order page and the status tool show progress per card, never names, addresses or messages.
 
-Every write takes an explicit \`mode\`: \`"test"\` or \`"live"\`. There is no default. Test orders are never printed and use Stripe test cards, so you can rehearse the whole flow for free.
+Every write takes an explicit \`mode\`. There is no default. On sendchristmaspostcard.com send \`"live"\`: test mode is not available here. Nothing is charged until the person pays on the Stripe checkout page, and an order can be cancelled before printing.
 
 ## MCP server
 

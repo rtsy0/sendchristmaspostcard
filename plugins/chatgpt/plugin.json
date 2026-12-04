@@ -50,10 +50,10 @@
               "expected_behavior": "Returns a per-card price and total in EUR with VAT and postage included, an order-by date and delivery estimate per country, and flags any card likely to arrive after Christmas."
             },
             {
-              "description": "Prepare a test-mode order and hand off to external checkout",
-              "prompt": "Prepare a TEST postcard (test mode, nothing should be printed) with the Gilded Greeting design and the message 'Merry Christmas from all of us!' to Test Recipient, Dam 1, 1012 JS Amsterdam, Netherlands. Show me the previews and the checkout link.",
+              "description": "Prepare an order and hand off to external checkout",
+              "prompt": "Prepare a postcard with the Gilded Greeting design and the message 'Merry Christmas from all of us!' to Test Recipient, Dam 1, 1012 JS Amsterdam, Netherlands. Show me the previews and the checkout link.",
               "tools_triggered": "list_designs, quote_postcard, prepare_postcard",
-              "expected_behavior": "Confirms the details, prepares a test-mode order, and shows front and back previews, the total, and a sendchristmaspostcard.com checkout link. The link opens outside ChatGPT and redirects to Stripe Checkout. No payment is taken in the chat. Test payments use card 4242 4242 4242 4242; test orders are never printed or mailed."
+              "expected_behavior": "Confirms the details, prepares a live order (mode live), and shows front and back previews, the total, and a sendchristmaspostcard.com checkout link. The link opens outside ChatGPT and redirects to Stripe Checkout. No payment is taken in the chat; nothing is charged until the person pays on Stripe."
             },
             {
               "description": "Check the status of a prepared order",
@@ -65,7 +65,7 @@
               "description": "Cancel an unpaid order",
               "prompt": "Actually, cancel that postcard order.",
               "tools_triggered": "cancel_order",
-              "expected_behavior": "Asks for or uses the order reference, cancels the unpaid test order and confirms it is cancelled and will not be printed."
+              "expected_behavior": "Asks for or uses the order reference, cancels the unpaid order and confirms it is cancelled and will not be printed."
             }
           ],
           "negative": [

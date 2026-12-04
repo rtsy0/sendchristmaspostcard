@@ -21,7 +21,7 @@ import {
 
 export const ModeSchema = z
   .enum(MODES)
-  .describe('"test" = free sandbox (never printed, Stripe test card 4242 4242 4242 4242). "live" = real card, printed and mailed. Always explicit.');
+  .describe('Use "live" on sendchristmaspostcard.com. "test" works only on development and preview deployments.');
 export const CurrencySchema = z.enum(CURRENCIES).describe("Buyer currency. Fixed at prepare time; checkout charges exactly this.");
 /** Shown when a client asks for a format we do not sell (e.g. the retired "square"). */
 export const FORMAT_ONLY_A6 = "Only A6 (148×105 mm) postcards are offered.";

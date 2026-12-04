@@ -12,8 +12,6 @@ export const PROFILE_URLS = [
   "https://glama.ai/mcp/servers/rtsy0/sendchristmaspostcard",
 ] as const;
 export const DESCRIPTION = "Design, print and mail real Christmas postcards worldwide.";
-export const TEST_CARD = "4242 4242 4242 4242";
-
 export const DISCOVERY_PATHS = {
   openApi: "/openapi.json",
   mcp: "/mcp",

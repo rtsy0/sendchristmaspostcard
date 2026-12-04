@@ -25,7 +25,7 @@ const limited = {
   "RateLimit-Reset": { schema: { type: "integer" }, description: "Seconds until the current window resets." },
 };
 const sampleOrder = {
-  mode: "test", currency: "EUR", card: { front: { type: "design", designId: "gilded-greeting" }, message: "Merry Christmas!" },
+  mode: "live", currency: "EUR", card: { front: { type: "design", designId: "gilded-greeting" }, message: "Merry Christmas!" },
   recipients: [{ address: { name: "Test Recipient", line1: "Dam 1", city: "Amsterdam", postalCode: "1012 JS", country: "NL" } }],
 };
 
@@ -69,11 +69,11 @@ export function buildOpenApi() {
       "/api/v1/cutoffs": catalog("list_cutoffs", "List delivery estimates and Christmas order-by dates", CutoffsResultSchema),
       "/api/v1/quotes": { post: {
         operationId: "quote_postcard", summary: "Quote one card per destination", parameters: [idempotency],
-        requestBody: jsonRequest(QuoteInputSchema, { countries: ["NL"], currency: "EUR", mode: "test", format: "a6" }),
+        requestBody: jsonRequest(QuoteInputSchema, { countries: ["NL"], currency: "EUR", format: "a6" }),
         responses: responses(QuoteSchema),
       } },
       "/api/v1/uploads": { post: {
-        operationId: "upload_photo", summary: "Upload a photo in an explicit mode", parameters: [idempotency],
+        operationId: "upload_photo", summary: "Upload a photo with an explicit mode", parameters: [idempotency],
         requestBody: { required: true, content: {
           ...jsonRequest(UploadInputSchema).content,
           "multipart/form-data": { schema: { type: "object", required: ["mode", "file"], properties: {

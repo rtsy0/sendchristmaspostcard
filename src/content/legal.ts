@@ -32,7 +32,7 @@ We print the postcards you design and post them to the addresses you give us. Pr
 
 Prices are per card, in the currency shown when you prepare the order, and include VAT and postage. Payment is handled by Stripe. The total you confirm is the total you are charged.
 
-**Test mode.** Orders in test mode are never printed or posted and no real payment is taken. Only live orders are binding.
+**Orders.** Every order placed on sendchristmaspostcard.com is a live order. Nothing is charged until you pay on the Stripe checkout page. Test mode is not available.
 
 ## 3. Your content
 

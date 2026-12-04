@@ -81,11 +81,12 @@ describe("discovery routes", () => {
     expect(privacy).toMatch(/Vercel Web Analytics.*without third-party cookies.*aggregated totals/i);
   });
 
-  it("publishes the REST and MCP entry points and test checkout card", async () => {
+  it("publishes the REST and MCP entry points and says orders are live", async () => {
     const body = await getRoute(getLlms, "/llms.txt").text();
     expect(body).toContain(origin + "/openapi.json");
     expect(body).toContain(origin + "/mcp");
-    expect(body).toContain("4242 4242 4242 4242");
+    expect(body).toContain("Test mode is not available");
+    expect(body).not.toContain("4242");
   });
 
   it("describes Christmas pricing and one per-supplier cutoff table", async () => {
