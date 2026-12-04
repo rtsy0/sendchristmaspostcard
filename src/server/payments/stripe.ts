@@ -89,6 +89,11 @@ export const stripePayments: OrderPayments = {
         session = await stripe.checkout.sessions.create(params, { idempotencyKey: key });
       } catch (error) {
         if (!(error instanceof Stripe.errors.StripeInvalidRequestError) || !error.param?.startsWith("automatic_tax")) throw error;
+        if (mode === "live") {
+          throw new AppError("payment_provider_error", "Stripe Checkout is currently unavailable.", {
+            status: 502, hint: "Configure Stripe Tax for the live account before creating a checkout.",
+          });
+        }
         console.warn("Stripe automatic tax is unavailable for the configured account.");
         session = await stripe.checkout.sessions.create({ ...params, automatic_tax: { enabled: false } }, { idempotencyKey: `${key}-without-tax` });
       }
