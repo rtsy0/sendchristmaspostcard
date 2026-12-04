@@ -221,7 +221,7 @@ describe("renderBack", () => {
     { printProfile: "printone_a6", format: "a6", width: 1819, height: 1311, right: 1053, bottom: 1041, bottomLeft: 131 },
     { printProfile: "printone_square", format: "square", width: 1819, height: 1819, right: 1051, bottom: 1556, bottomLeft: 95 },
     { printProfile: "lob_4x6", format: "a6", width: 1875, height: 1275, right: 807 },
-    { printProfile: "stannp_a6", format: "a6", width: 1819, height: 1311, right: 909 },
+    { printProfile: "stannp_a6", format: "a6", width: 1819, height: 1311, right: 907 },
   ] as const;
 
   it.each(profiles)("prints $printProfile at its own geometry with white postal areas", async (profile) => {

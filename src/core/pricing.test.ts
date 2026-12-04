@@ -115,7 +115,7 @@ describe("quote with provider routing", () => {
 
   it("uses the Lob cutoff for a US line routed to lob", () => {
     const q = quote({ countries: ["US", "FR"], currency: "EUR" }, NOW, { routeFor: localRoute });
-    expect(q.lines[0].orderBy).toBe("2026-12-14T22:59:59.000Z");
+    expect(q.lines[0].orderBy).toBe("2026-12-11T22:59:59.000Z");
     expect(q.lines[1].orderBy).toBe("2026-12-15T22:59:59.000Z");
   });
 

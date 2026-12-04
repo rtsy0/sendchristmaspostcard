@@ -177,12 +177,12 @@ export const LOCAL_ROUTES: Array<{ countries: readonly string[]; provider: Exclu
 ];
 
 /**
- * Cutoffs when a local route is active (override CUTOFF_RULES for those countries).
- * VERIFY: Lob holiday production + USPS First-Class 2026 dates; Stannp + Royal Mail 2026 last posting dates.
+ * Cutoffs when a local route is active, with a working-day buffer before carrier last posting.
+ * US uses Lob First-Class. GB uses Stannp Standard Class.
  */
 export const LOCAL_CUTOFF_RULES: Record<Exclude<ProviderName, "printone">, Array<{ countries: readonly string[]; orderBy: string; deliveryDays: [number, number] }>> = {
-  lob: [{ countries: ["US"], orderBy: "2026-12-14", deliveryDays: [3, 5] }],
-  stannp: [{ countries: ["GB"], orderBy: "2026-12-18", deliveryDays: [1, 3] }],
+  lob: [{ countries: ["US"], orderBy: "2026-12-11", deliveryDays: [5, 9] }],
+  stannp: [{ countries: ["GB"], orderBy: "2026-12-16", deliveryDays: [3, 5] }],
 };
 
 /** Print profiles = exact artwork geometry per provider product. Customer-facing format stays a6/square. */
@@ -193,6 +193,7 @@ export const PRINT_PROFILES = {
   stannp_a6: { provider: "stannp", trimMm: [148, 105], bleedMm: 3, dpi: 300 },
 } as const satisfies Record<string, { provider: ProviderName; trimMm: readonly [number, number]; bleedMm: number; dpi: number }>;
 export type PrintProfile = keyof typeof PRINT_PROFILES;
+export const LOB_ARTWORK_MAX_BYTES = 5_000_000;
 
 export function printProfileFor(provider: ProviderName, format: Format): PrintProfile {
   if (provider === "lob") return "lob_4x6";
@@ -209,6 +210,6 @@ export function profilePixelSize(profile: PrintProfile, orientation: Orientation
 
 /** Assumed local-route costs in EUR cents (excl. VAT) for margin checks. VERIFY on signup. */
 export const LOCAL_FULFILMENT_COST_EUR_CENTS: Record<Exclude<ProviderName, "printone">, number> = {
-  lob: 110, // ~$1.20 4x6 First-Class incl. postage
-  stannp: 145, // ~£1.24 A6 1st class incl. postage
+  lob: 95, // 4x6 First-Class, including postage and FX headroom
+  stannp: 140, // A6 Standard Class, including postage and FX headroom
 };

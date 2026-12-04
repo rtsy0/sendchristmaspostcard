@@ -90,6 +90,8 @@ export type Card = z.infer<typeof CardSchema>;
 export const QuoteInputSchema = z.object({
   countries: z.array(CountrySchema).min(1).max(LIMITS.maxRecipients).describe("One entry per card (recipient country)."),
   currency: CurrencySchema.default("EUR"),
+  format: FormatSchema.optional().describe("Provide with mode for route-specific delivery estimates."),
+  mode: ModeSchema.optional().describe("Provide with format for route-specific delivery estimates."),
 });
 export type QuoteInput = z.infer<typeof QuoteInputSchema>;
 

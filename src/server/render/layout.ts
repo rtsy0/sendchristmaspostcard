@@ -22,8 +22,8 @@ const BACK_ZONES: Record<PrintProfile, { rightFrom: number; bottomFrom?: number 
   printone_square: { rightFrom: 1051, bottomFrom: 1556 },
   // Lob: 3.2835 in wide, inset 0.15 in from the right trim edge plus 0.125 in bleed.
   lob_4x6: { rightFrom: 807 },
-  // Stannp: A6 PDF, page 2. The address and indicia box begins at the canvas midpoint.
-  stannp_a6: { rightFrom: 909 },
+  // Stannp: A6 PDF, page 2. Reserve the full column starting 76.8 mm into the canvas.
+  stannp_a6: { rightFrom: 907 },
 };
 
 /** Margins of the message column, in mm. */

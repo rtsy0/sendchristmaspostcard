@@ -37,4 +37,21 @@ describe("getFulfilmentProvider", () => {
   it("returns the same mock instance across calls so in-memory state persists", () => {
     expect(getFulfilmentProvider("test", { env: {} })).toBe(getFulfilmentProvider("test", { env: {} }));
   });
+
+  it("selects Lob or Stannp for a configured persisted test route", () => {
+    expect(getFulfilmentProvider("test", { provider: "lob", env: { LOB_TEST_API_KEY: "test_key" }, readBlob }).name).toBe("lob");
+    expect(getFulfilmentProvider("test", { provider: "stannp", env: { STANNP_API_KEY: "test_key" }, readBlob }).name).toBe("stannp");
+  });
+
+  it("keeps a mistyped Lob live key out of test mode", () => {
+    const env = { PRINTONE_TEST_API_KEY: "test_key", LOB_TEST_API_KEY: "live_key" };
+    expect(getFulfilmentProvider("test", { provider: "lob", env, readBlob }).name).toBe("mock");
+  });
+
+  it("requires both the live flag and the persisted route's key for live mode", () => {
+    expect(() => getFulfilmentProvider("live", { provider: "stannp", env: { STANNP_API_KEY: "key" }, readBlob }))
+      .toThrowError(expect.objectContaining({ code: "live_mode_unavailable" }));
+    expect(() => getFulfilmentProvider("live", { provider: "lob", env: { LIVE_MODE_ENABLED: "true", PRINTONE_LIVE_API_KEY: "key" }, readBlob }))
+      .toThrowError(expect.objectContaining({ code: "live_mode_unavailable" }));
+  });
 });

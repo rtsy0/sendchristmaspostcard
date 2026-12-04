@@ -4,7 +4,7 @@
  */
 import { renderAsync } from "@resvg/resvg-js";
 import sharp from "sharp";
-import { PRINT_PROFILES, printProfileFor, profilePixelSize, type Orientation, type PrintProfile } from "@/core/constants";
+import { LOB_ARTWORK_MAX_BYTES, PRINT_PROFILES, printProfileFor, profilePixelSize, type Orientation, type PrintProfile } from "@/core/constants";
 import { AppError, type RenderSpec, type Renderer } from "@/server/contracts";
 import { getDesign } from "@/designs/registry";
 import { canvas, greeting as greetingText, image, n, type Design } from "@/designs/kit";
@@ -15,7 +15,6 @@ import { fittedText } from "./text";
 
 export const PREVIEW_LONG_EDGE = 1200;
 export const DEFAULT_FRAME_ID = "frame-evergreen";
-const LOB_ARTWORK_MAX_BYTES = 5_000_000;
 
 interface Geometry {
   /** Full-bleed print size in px. */

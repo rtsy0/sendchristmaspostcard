@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import sharp from "sharp";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { Address } from "@/core/schemas";
@@ -134,6 +135,21 @@ describe("lob submit", () => {
     const front = (await formOf(calls[0].init)).get("front") as File;
     const meta = await sharp(Buffer.from(await front.arrayBuffer())).metadata();
     expect(meta).toMatchObject({ width: 1875, height: 1275, density: 300 });
+  });
+
+  it("keeps high-entropy portrait artwork within Lob's cap after rotation", async () => {
+    const raw = { width: 1275, height: 1875, channels: 3 } as const;
+    const photo = await sharp(randomBytes(raw.width * raw.height * raw.channels), { raw }).png().toBuffer();
+    const { provider, calls, readBlob } = setup();
+    readBlob.mockImplementation(async (key) => key === "front.png" ? photo : landscape);
+
+    await provider.submit(order({ orientation: "portrait" }));
+
+    const front = (await formOf(calls[0].init)).get("front") as File;
+    expect(front.size).toBeLessThanOrEqual(5_000_000);
+    expect(await sharp(Buffer.from(await front.arrayBuffer())).metadata()).toMatchObject({
+      width: 1875, height: 1275, density: 300,
+    });
   });
 
   it("rejects non-PNG and unreadable artwork before calling Lob", async () => {

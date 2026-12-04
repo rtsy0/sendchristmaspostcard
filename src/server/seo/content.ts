@@ -64,7 +64,7 @@ function priceAndCutoffTables() {
       "| --- | --- | --- |",
       ...baselineCutoffs,
     ].join("\n"),
-    "These later cutoffs apply when the local print route is active for the destination and format. The order's quote gives its current estimate.",
+    "These cutoffs apply when the local print route is active for the destination and format. The estimates include local print time. The order's quote gives its current estimate.",
     ["| Local route | Order by | Delivery estimate |", "| --- | --- | --- |", ...localCutoffs].join("\n"),
     `Service is unavailable for ${countryNames(BLOCKED_COUNTRIES)}.`,
   ].join("\n\n");

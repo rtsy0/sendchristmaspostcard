@@ -25,7 +25,7 @@ export function providerConfigured(provider: ProviderName, mode: Mode, env: Env 
     case "printone":
       return true;
     case "lob":
-      return read(env, lobKeyName(mode)) !== undefined;
+      return read(env, lobKeyName(mode))?.startsWith(`${mode}_`) ?? false;
     case "stannp":
       return read(env, "STANNP_API_KEY") !== undefined;
   }

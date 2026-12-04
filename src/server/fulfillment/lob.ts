@@ -1,5 +1,5 @@
 import sharp from "sharp";
-import type { RecipientStatus } from "@/core/constants";
+import { LOB_ARTWORK_MAX_BYTES, type RecipientStatus } from "@/core/constants";
 import type { Address } from "@/core/schemas";
 import { AppError, type FulfilmentProvider, type ProviderItemStatus } from "@/server/contracts";
 import { encodeMultipart, prepareArtwork, providerError, providerReference, requestProvider, type MultipartField } from "./local-common";
@@ -87,6 +87,11 @@ async function prepareBack(png: Buffer): Promise<Buffer> {
   }]).withDensity(300).png().toBuffer();
 }
 
+function limitArtworkSize(png: Buffer): Buffer | Promise<Buffer> {
+  if (png.length <= LOB_ARTWORK_MAX_BYTES) return png;
+  return sharp(png).withDensity(300).png({ palette: true }).toBuffer();
+}
+
 export function createLobProvider({ apiKey, readBlob, fetchImpl = fetch }: {
   apiKey: string;
   readBlob: (key: string) => Promise<Buffer>;
@@ -119,8 +124,8 @@ export function createLobProvider({ apiKey, readBlob, fetchImpl = fetch }: {
       for (const item of order.items) {
         const key = providerReference(order.ref, "lob", item.recipientIndex);
         const [front, back] = await Promise.all([
-          readBlob(item.frontKey).then((png) => prepareArtwork(png, "lob_4x6", "front")),
-          readBlob(item.backKey).then(prepareBack),
+          readBlob(item.frontKey).then((png) => prepareArtwork(png, "lob_4x6", "front")).then(limitArtworkSize),
+          readBlob(item.backKey).then(prepareBack).then(limitArtworkSize),
         ]);
         const { body, contentType } = encodeMultipart([
           { name: "size", value: "4x6" },

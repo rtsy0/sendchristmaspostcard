@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { cutoffFor, nextPrintRun } from "./cutoffs";
 import { quote } from "./pricing";
 import { AppError } from "@/server/contracts";
-import { LOCAL_CUTOFF_RULES } from "./constants";
 
 describe("cutoffFor", () => {
   it("NL orders by 2026-12-20 23:59:59 Warsaw", () => {
@@ -92,14 +91,14 @@ describe("nextPrintRun", () => {
 describe("cutoffFor with a provider", () => {
   it("lob uses LOCAL_CUTOFF_RULES for US", () => {
     const c = cutoffFor("US", "lob");
-    expect(c.orderBy.toISOString()).toBe("2026-12-14T22:59:59.000Z");
+    expect(c.orderBy.toISOString()).toBe("2026-12-11T22:59:59.000Z");
+    expect(c.deliveryDays).toEqual([5, 9]);
   });
 
   it("stannp uses LOCAL_CUTOFF_RULES for GB", () => {
-    const rule = LOCAL_CUTOFF_RULES.stannp.find((r) => r.countries.includes("GB"))!;
     const c = cutoffFor("gb", "stannp");
-    expect(c.orderBy.toISOString().slice(0, 10)).toBe(rule.orderBy);
-    expect(c.deliveryDays).toEqual(rule.deliveryDays);
+    expect(c.orderBy.toISOString()).toBe("2026-12-16T22:59:59.000Z");
+    expect(c.deliveryDays).toEqual([3, 5]);
   });
 
   it("defaults to print.one rules (US unchanged on Dec 8)", () => {

@@ -1,19 +1,21 @@
 /**
  * Fulfilment provider selection.
- * - test: print.one with PRINTONE_TEST_API_KEY when set (never prints), otherwise the in-memory mock.
- * - live: print.one with PRINTONE_LIVE_API_KEY, only when LIVE_MODE_ENABLED=true; else live_mode_unavailable.
- * The print.one adapter needs `readBlob` (the private blob store) to upload print files; wire it as
- *   getFulfilmentProvider(mode, { readBlob: async (k) => (await blobStore.getPrivate(k))!.data })
+ * Selects the persisted recipient route, defaulting to print.one for existing callers.
+ * Configured adapters read print files through the private blob reader.
  */
-import type { Format, Mode } from "@/core/constants";
+import type { Format, Mode, ProviderName } from "@/core/constants";
 import { AppError, type FulfilmentProvider } from "@/server/contracts";
+import { lobApiKey, providerConfigured, stannpSettings } from "./config";
+import { createLobProvider } from "./lob";
 import { createMockProvider, type MockProvider } from "./mock";
 import { createPrintOneProvider } from "./printone";
+import { createStannpProvider } from "./stannp";
 
 export { createMockProvider } from "./mock";
 export { createPrintOneProvider, createPrintoneWebhookHandler, printoneWebhookHandler, mapPrintOneStatus } from "./printone";
 
 export interface FulfilmentDeps {
+  provider?: ProviderName;
   readBlob?: (key: string) => Promise<Buffer>;
   env?: Record<string, string | undefined>;
   fetch?: typeof fetch;
@@ -21,36 +23,38 @@ export interface FulfilmentDeps {
 
 let mockSingleton: MockProvider | null = null;
 
-export function getFulfilmentProvider(mode: Mode, deps: FulfilmentDeps = {}): FulfilmentProvider {
-  const env = deps.env ?? process.env;
-  if (mode === "live") {
-    const key = env.PRINTONE_LIVE_API_KEY;
-    if (env.LIVE_MODE_ENABLED !== "true" || !key) {
-      throw new AppError("live_mode_unavailable", "Live printing is not enabled yet.", {
-        status: 503,
-        hint: 'Use mode "test" for now.',
-      });
-    }
-    return printone(mode, key, deps, env);
+export function getFulfilmentProvider(mode: Mode, {
+  provider = "printone", env = process.env, readBlob, fetch: fetchImpl,
+}: FulfilmentDeps = {}): FulfilmentProvider {
+  const printoneKey = env[mode === "live" ? "PRINTONE_LIVE_API_KEY" : "PRINTONE_TEST_API_KEY"];
+  const configured = provider === "printone" ? Boolean(printoneKey) : providerConfigured(provider, mode, env);
+  if (mode === "live" && (env.LIVE_MODE_ENABLED !== "true" || !configured)) {
+    throw new AppError("live_mode_unavailable", "Live printing is not enabled for this route.", {
+      status: 503,
+      hint: 'Use mode "test" for now.',
+    });
   }
-  const testKey = env.PRINTONE_TEST_API_KEY;
-  if (testKey) return printone(mode, testKey, deps, env);
-  mockSingleton ??= createMockProvider();
-  return mockSingleton;
-}
-
-function printone(mode: Mode, apiKey: string, deps: FulfilmentDeps, env: Record<string, string | undefined>): FulfilmentProvider {
-  if (!deps.readBlob) {
-    throw new AppError("fulfilment_error", "print.one provider needs a blob reader (deps.readBlob).", { retryable: false });
+  if (!configured) {
+    mockSingleton ??= createMockProvider();
+    return mockSingleton;
+  }
+  if (!readBlob) {
+    throw new AppError("fulfilment_error", "Fulfilment provider needs a blob reader (deps.readBlob).", { retryable: false });
+  }
+  if (provider === "lob") {
+    return createLobProvider({ apiKey: lobApiKey(mode, env), readBlob, fetchImpl });
+  }
+  if (provider === "stannp") {
+    return createStannpProvider({ ...stannpSettings(mode, env), readBlob, fetchImpl });
   }
   const templateIds: Partial<Record<Format, string>> = {};
   if (env.PRINTONE_TEMPLATE_A6) templateIds.a6 = env.PRINTONE_TEMPLATE_A6;
   if (env.PRINTONE_TEMPLATE_SQ15) templateIds.square = env.PRINTONE_TEMPLATE_SQ15;
   return createPrintOneProvider({
-    apiKey,
+    apiKey: printoneKey!,
     mode,
-    readBlob: deps.readBlob,
-    fetch: deps.fetch,
+    readBlob,
+    fetch: fetchImpl,
     templateIds,
     finish: env.PRINTONE_FINISH === "MATTE" ? "MATTE" : "GLOSSY",
   });

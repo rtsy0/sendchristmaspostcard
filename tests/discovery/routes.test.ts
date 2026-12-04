@@ -75,8 +75,8 @@ describe("discovery routes", () => {
   it("describes baseline and conditional local Christmas pricing and cutoffs", async () => {
     const pricing = await getRoute(getPricing, "/pricing.md").text();
     expect(pricing).toMatch(/EUR\s*\|\s*€3\.25\s*\|\s*€3\.50/);
-    expect(pricing).toMatch(/United States.*2026-12-14/);
-    expect(pricing).toMatch(/United Kingdom.*2026-12-18/);
+    expect(pricing).toMatch(/United States.*2026-12-11.*5–9/);
+    expect(pricing).toMatch(/United Kingdom.*2026-12-16.*3–5/);
     expect(pricing).toContain("23:59 Europe/Warsaw");
   });
 
