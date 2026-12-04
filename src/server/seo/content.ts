@@ -19,7 +19,6 @@ import {
   SITE_NAME,
   SKILL_DESCRIPTION,
   SKILL_NAME,
-  TEST_CARD,
   publicUrl,
 } from "./site";
 
@@ -34,7 +33,7 @@ function countryNames(countries: readonly string[]) {
 export const STARTING_PRICE = formatMoney(PRICES.EUR.europe, "EUR");
 
 const productSummary = `${DESCRIPTION} Choose a design or upload a photo, add a message and a recipient address, and preview both sides before checkout. Cards are printed in the Netherlands, the US or the UK depending on destination.`;
-const testMode = `Use \`mode: "test"\` for a sandbox order. Pay with Stripe's test card ${TEST_CARD}, any future expiry date and any three-digit CVC. Test orders are never printed or mailed. Use \`mode: "live"\` only when live ordering is available and the customer wants a real, paid order.`;
+const liveOrders = `Every order on sendchristmaspostcard.com is a live order: send \`mode: "live"\`. Test mode is not available here. Nothing is charged until the person pays on the Stripe checkout page, and an order can be cancelled before printing.`;
 
 function priceAndCutoffTables() {
   const priceRows = CURRENCIES.map((currency) =>
@@ -122,7 +121,7 @@ const discoveryLinks = `## Links
 - [Agent quickstart](${publicUrl("/agents.md")}): REST and MCP workflow
 - [Pricing and Christmas cutoffs](${publicUrl("/pricing.md")}): VAT-inclusive prices and delivery estimates
 - [Authentication](${publicUrl("/auth.md")}): guest access and payment
-- [FAQ](${publicUrl("/faq.md")}): shipping, test orders and refunds
+- [FAQ](${publicUrl("/faq.md")}): shipping and refunds
 - [Agent skill](${publicUrl(DISCOVERY_PATHS.skill)}): instructions for preparing a postcard
 - [API catalog](${publicUrl(DISCOVERY_PATHS.apiCatalog)}): machine-readable endpoint index
 - [GitHub](${REPOSITORY_URL}): source and client configuration examples
@@ -144,7 +143,7 @@ export function llmsText(full = false) {
     priceAndCutoffTables(),
     sizesAndLimits,
     flow,
-    `## Test mode\n\n${testMode}`,
+    `## Live orders\n\n${liveOrders}`,
     operator,
     discoveryLinks,
   ];
@@ -157,7 +156,7 @@ const authSummary = `REST and MCP guest access require no account, login, API ke
 
 Stripe hosts checkout. If Machine Payments Protocol is enabled, use it only after the payer explicitly authorizes the amount. Orders require an explicit mode.
 
-${testMode}`;
+${liveOrders}`;
 
 const mcpIntro = `Connect to [${publicUrl(DISCOVERY_PATHS.mcp)}](${publicUrl(DISCOVERY_PATHS.mcp)}) using Streamable HTTP. No credentials are required. Use \`tools/list\` to retrieve tool schemas and \`tools/call\` to invoke a tool.`;
 
@@ -193,7 +192,7 @@ export const MARKDOWN_PAGES = {
     twin: "/agents.md",
     title: "Send Christmas Postcard for agents",
     description: "Quote, prepare and track a postcard through REST or MCP.",
-    body: () => `${flow}\n\n## Test mode\n\n${testMode}\n\n${discoveryLinks}`,
+    body: () => `${flow}\n\n## Live orders\n\n${liveOrders}\n\n${discoveryLinks}`,
   },
   "/faq": {
     twin: "/faq.md",
@@ -208,13 +207,13 @@ export const MARKDOWN_PAGES = {
     twin: "/docs/api.md",
     title: "REST API quickstart",
     description: "REST endpoints for sending Christmas postcards.",
-    body: () => `${flow}\n\n${openApiSummary}\n\n## Test mode\n\n${testMode}\n\n## Versioning and deprecation\n\n${versioningPolicy}`,
+    body: () => `${flow}\n\n${openApiSummary}\n\n## Live orders\n\n${liveOrders}\n\n## Versioning and deprecation\n\n${versioningPolicy}`,
   },
   "/docs/mcp": {
     twin: "/docs/mcp.md",
     title: "MCP quickstart",
     description: "Connect an MCP client and use the postcard tools.",
-    body: () => `${mcpIntro}\n\n${operationTable(true)}\n\n${flow}\n\n## Test mode\n\n${testMode}`,
+    body: () => `${mcpIntro}\n\n${operationTable(true)}\n\n${flow}\n\n## Live orders\n\n${liveOrders}`,
   },
 } satisfies Record<string, { twin: string; title: string; description: string; body: () => string }>;
 
@@ -246,9 +245,9 @@ ${flow}
 
 Ask for missing address fields. Confirm the recipient, design or photo, message and mode with the user before preparing. Review the back preview for each recipient before handing over the hosted checkout link. Keep references and signed previews private.
 
-## Test orders
+## Live orders
 
-${testMode}
+${liveOrders}
 
 ${discoveryLinks}
 `;

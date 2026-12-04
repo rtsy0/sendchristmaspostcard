@@ -16,7 +16,8 @@ import { createMockProvider, getFulfilmentProvider } from "@/server/fulfillment"
 import { parseProviderWebhook } from "@/server/fulfillment/provider-webhooks";
 import { routeFor } from "@/server/fulfillment/router";
 import { checkBlocklist, mergeVerdicts, moderator } from "@/server/moderation";
-import { ensureModeAvailable, stripePayments, verifyStripeEvent, type CheckoutState, type OrderPayments } from "@/server/payments/stripe";
+import { ensureTestModeAllowed } from "@/server/mode-gate";
+import { ensureLiveReady, ensureModeAvailable, stripePayments, verifyStripeEvent, type CheckoutState, type OrderPayments } from "@/server/payments/stripe";
 import { renderer } from "@/server/render";
 import { withIdempotency, IDEMPOTENCY_TTL_MS } from "@/server/security/idempotency";
 import { ipHash } from "@/server/security/ip";
@@ -39,6 +40,7 @@ export async function quoteOrder(input: unknown): Promise<Quote> {
   if (!parsed.success) throw inputError(parsed.error.issues[0]);
   // Without mode/format, estimate as a real order would go: live, A6 (the only format).
   const { mode = "live", format = "a6" } = parsed.data;
+  ensureTestModeAllowed(mode);
   return quote(parsed.data, new Date(), { routeFor: (country) => routeFor(country, format, mode) });
 }
 
@@ -364,7 +366,7 @@ export function createOrderService({
 
   async function submitOrder(ref: string) {
     await withOrderOperation(ref, async (op) => {
-      ensureModeAvailable(op.order.mode);
+      ensureLiveReady(op.order.mode);
       await fulfilment.submitPaid(op);
     });
   }

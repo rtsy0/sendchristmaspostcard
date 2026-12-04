@@ -7,6 +7,7 @@ import { FEATURED_DESIGN_ID } from "@/content/designs";
 import { LANGS, type Currency } from "@/core/constants";
 import { COUNTRY_NAMES, assertShippable } from "@/core/countries";
 import { LangSchema } from "@/core/schemas";
+import { testModeAllowed } from "@/core/test-mode";
 import { designs } from "@/designs/registry";
 import { nativeLanguageName } from "@/lib/display";
 import { pageMetadata } from "@/lib/site";
@@ -29,7 +30,7 @@ export default async function CreatePage({ searchParams }: PageProps<"/create">)
   const language = LangSchema.safeParse(query.lang);
   const design = options.find(({ id, kind }) => id === query.design && kind === "design")?.id ?? FEATURED_DESIGN_ID;
   const territory = request.get("x-vercel-ip-country") ?? request.get("accept-language")?.split(",")[0].split(";")[0].split("-")[1] ?? "";
-  const testEnabled = process.env.VERCEL_ENV !== "production";
+  const testEnabled = testModeAllowed(process.env.VERCEL_ENV);
   const liveEnabled = liveOrdersEnabled();
   if (!testEnabled && !liveEnabled) {
     return <PageHeader title="Create a Christmas postcard" lead="Ordering is temporarily unavailable. Please try again later." />;

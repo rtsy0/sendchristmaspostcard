@@ -33,4 +33,6 @@ How it works:
 
 ## Testing against production
 
-Production checks are read-only (`ops-deploy/scripts/smoke-prod.sh`) or use test mode: `mode: "test"` orders with Stripe card 4242 4242 4242 4242 never print. Cancel them afterwards.
+Production refuses `mode: "test"` on the website, REST, MCP and WebMCP (`test_mode` rule: `testModeAllowed` in `src/core/test-mode.ts`). Production checks are therefore read-only: `ops-deploy/scripts/smoke-prod.sh` and quotes without a `mode`. Never create a live order to test. Status lookups of old test orders still work.
+
+Run end-to-end test-mode flows (prepare, Stripe test card 4242 4242 4242 4242, cancel) on a Vercel preview deployment or local dev, where `VERCEL_ENV` is not `production`.

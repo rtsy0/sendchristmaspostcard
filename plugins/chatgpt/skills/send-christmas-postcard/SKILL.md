@@ -21,9 +21,9 @@ Choose a design with `GET /api/v1/designs` or `list_designs`, or upload a photo 
 
 Ask for missing address fields. Confirm the recipient, design or photo, message and mode with the user before preparing. Review the back preview for each recipient before handing over the hosted checkout link. Keep references and signed previews private.
 
-## Test orders
+## Live orders
 
-Use `mode: "test"` for a sandbox order. Pay with Stripe's test card 4242 4242 4242 4242, any future expiry date and any three-digit CVC. Test orders are never printed or mailed. Use `mode: "live"` only when live ordering is available and the customer wants a real, paid order.
+Every order on sendchristmaspostcard.com is a live order: send `mode: "live"`. Test mode is not available here. Nothing is charged until the person pays on the Stripe checkout page, and an order can be cancelled before printing.
 
 ## Links
 
@@ -32,7 +32,7 @@ Use `mode: "test"` for a sandbox order. Pay with Stripe's test card 4242 4242 42
 - [Agent quickstart](https://sendchristmaspostcard.com/agents.md): REST and MCP workflow
 - [Pricing and Christmas cutoffs](https://sendchristmaspostcard.com/pricing.md): VAT-inclusive prices and delivery estimates
 - [Authentication](https://sendchristmaspostcard.com/auth.md): guest access and payment
-- [FAQ](https://sendchristmaspostcard.com/faq.md): shipping, test orders and refunds
+- [FAQ](https://sendchristmaspostcard.com/faq.md): shipping and refunds
 - [Agent skill](https://sendchristmaspostcard.com/.well-known/agent-skills/send-christmas-postcard/SKILL.md): instructions for preparing a postcard
 - [API catalog](https://sendchristmaspostcard.com/.well-known/api-catalog): machine-readable endpoint index
 - [GitHub](https://github.com/rtsy0/sendchristmaspostcard): source and client configuration examples

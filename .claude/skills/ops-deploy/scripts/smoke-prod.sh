@@ -16,6 +16,11 @@ import json,sys
 d=json.load(sys.stdin)
 for l in d["lines"]: print(l["country"], l["orderBy"][:10], l["estimatedDeliveryDays"], l["unitPrice"]["formatted"])
 print("nextPrintRun", d["nextPrintRun"])' || FAIL=1
+if [ "$B" = https://sendchristmaspostcard.com ]; then
+  echo "== production refuses test mode (quote with mode=test must be 400)"
+  c=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$B/api/v1/quotes" -H 'content-type: application/json' \
+    -d '{"countries":["DE"],"currency":"EUR","mode":"test"}'); printf '%s\n' "$c"; [ "$c" = 400 ] || FAIL=1
+fi
 echo "== MCP tools/list"
 curl -s -X POST "$B/mcp" -H 'content-type: application/json' -H 'accept: application/json, text/event-stream' \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | sed -n 's/^data: //p' | python3 -c '

@@ -80,3 +80,18 @@ it("names the seller on the Stripe Checkout page so it matches the imprint", asy
   expect(message).toContain("hello@sendchristmaspostcard.com");
   expect(message.length).toBeLessThanOrEqual(1200);
 });
+
+describe("test mode on production", () => {
+  it("refuses mode test only when VERCEL_ENV is production", async () => {
+    const { ensureModeAvailable } = await import("./stripe");
+    vi.stubEnv("VERCEL_ENV", "production");
+    expect(() => ensureModeAvailable("test")).toThrowError(expect.objectContaining({
+      code: "validation_failed", message: "Test mode is not available on sendchristmaspostcard.com.",
+      opts: expect.objectContaining({ status: 400, field: "mode" }),
+    }));
+    for (const env of ["preview", "development"]) {
+      vi.stubEnv("VERCEL_ENV", env);
+      expect(() => ensureModeAvailable("test")).not.toThrow();
+    }
+  });
+});

@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { LIMITS } from "@/core/constants";
 import { ModeSchema } from "@/core/schemas";
+import { testModeAllowed } from "@/core/test-mode";
 import { AppError } from "@/server/contracts";
 import { webContext } from "@/server/http/web-context";
 import { CHECKOUT_RETURN_PATH, checkoutReturnCookie } from "@/server/orders/checkout-return";
@@ -22,7 +23,7 @@ export async function prepareFromForm(_previous: CreateState, form: FormData): P
   let ref: string;
   try {
     const parsedMode = ModeSchema.safeParse(value("mode"));
-    if (process.env.VERCEL_ENV === "production" && parsedMode.data !== "live") {
+    if (!testModeAllowed(process.env.VERCEL_ENV) && parsedMode.data !== "live") {
       return { error: "Please reload the order form and try again.", field: "mode" };
     }
     if (!parsedMode.success) return { error: "Choose an order mode.", field: "mode" };

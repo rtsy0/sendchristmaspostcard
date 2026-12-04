@@ -7,7 +7,7 @@ import { SKILL_MARKDOWN } from "./content";
 const skillExamples = [
   "Send a Christmas postcard with my photo to a friend.",
   "Check whether a Christmas postcard to Germany will arrive in time.",
-  "Prepare a test postcard and show me the front and back.",
+  "Prepare a postcard and show me the front and back.",
 ];
 
 export function agentCard() {

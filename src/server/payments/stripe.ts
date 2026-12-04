@@ -1,11 +1,15 @@
 import Stripe from "stripe";
 import { BRAND, type Mode } from "@/core/constants";
 import type { Quote } from "@/core/schemas";
+import { testModeAllowed } from "@/core/test-mode";
+import { ensureTestModeAllowed } from "@/server/mode-gate";
 import { OWNER } from "@/content/legal";
 import { CONTACT_EMAIL, SITE_URL } from "@/lib/site";
 import { externalTimeout, remainingTime } from "@/server/http/deadline";
 import { CHECKOUT_RETURN_PATH } from "@/server/orders/checkout-return";
 import { AppError } from "@/server/contracts";
+
+export { ensureTestModeAllowed };
 
 export type CreatedCheckout = { id: string; url: string; expiresAt: Date };
 export type CheckoutPayment = Pick<Stripe.Checkout.Session,
@@ -31,11 +35,18 @@ export function liveOrdersEnabled(): boolean {
   return process.env.LIVE_MODE_ENABLED === "true" && Boolean(stripeKey("live") && process.env.PRINTONE_LIVE_API_KEY);
 }
 
+/** Gate for new work (prepare, upload, checkout): the test-mode rule, then live readiness. */
 export function ensureModeAvailable(mode: Mode): void {
+  ensureTestModeAllowed(mode);
+  ensureLiveReady(mode);
+}
+
+/** Live readiness only. Used where a paid order must still be able to finish. */
+export function ensureLiveReady(mode: Mode): void {
   if (mode === "test") return;
   if (!liveOrdersEnabled()) {
     throw new AppError("live_mode_unavailable", "Live orders are currently unavailable.", {
-      status: 503, hint: 'Use mode "test" for now.',
+      status: 503, hint: testModeAllowed(process.env.VERCEL_ENV) ? 'Use mode "test" for now.' : "Try again later.",
     });
   }
 }

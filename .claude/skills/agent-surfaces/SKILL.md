@@ -25,7 +25,7 @@ description: Everything AI agents read or install for sendchristmaspostcard — 
 Rules from `AGENTS.md` that bind every surface:
 - Status endpoints and tools never return names, addresses or message text.
 - Tool descriptions never echo user free text.
-- Writes carry an explicit `test|live` mode.
+- Writes carry an explicit `test|live` mode. Production accepts only `live`: surface text must never offer test mode (guarded by `tests/discovery/no-test-mode.test.ts`).
 
 ## Gotchas
 

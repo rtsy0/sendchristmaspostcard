@@ -22,9 +22,9 @@ curl --fail-with-body --silent --show-error "$site/api/v1/quotes" \
 
 The example quote is for one card. Include one country code per card in the `countries` array. Use the resulting total and Christmas delivery estimate when confirming the order.
 
-### 2. Prepare and review a test postcard
+### 2. Prepare and review a postcard
 
-Use a design ID returned by the first call. The address and message below are sample data for `"mode":"test"`.
+Use a design ID returned by the first call. The address and message below are sample data. Preparing an order charges nothing until the person pays on the checkout page. Test mode (`"mode":"test"`) works only on local development and Vercel preview deployments, not on sendchristmaspostcard.com.
 
 ```bash
 design_id='replace-with-a-returned-design-id'
@@ -34,7 +34,7 @@ curl --fail-with-body --silent --show-error "$site/api/v1/orders" \
   -H 'Content-Type: application/json' \
   -H "Idempotency-Key: $idempotency_key" \
   --data "$(jq -n --arg design "$design_id" '{
-    mode: "test",
+    mode: "live",
     currency: "EUR",
     card: {
       format: "a6",
@@ -55,7 +55,7 @@ curl --fail-with-body --silent --show-error "$site/api/v1/orders" \
 jq '{ref: .order.ref, previews, checkoutUrl: .payment.checkoutUrl}' postcard-order.json
 ```
 
-Review `previews.front` and every URL in `previews.backs`, then open `payment.checkoutUrl` and complete Stripe test checkout using `4242 4242 4242 4242`, any future expiry date and any three-digit CVC. Test orders never print or mail. For a live order, confirm the amount and use `"mode":"live"` when live ordering is enabled, then hand the checkout link to the customer.
+Review `previews.front` and every URL in `previews.backs`, then hand `payment.checkoutUrl` to the customer, who pays on Stripe. Nothing is charged or printed before then, and an unpaid order can be cancelled.
 
 ### 3. Check status after checkout
 
