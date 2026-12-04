@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`lists eight annotated tools through Streamable HTTP within the schema budget 1`] = `
+exports[`lists seven annotated tools through Streamable HTTP within the schema budget 1`] = `
 [
   {
     "description": "Use first, when the user has not picked a front. Returns every original Christmas design and photo frame with id, name, tags, whether it prints a greeting, and a thumbnail URL to show the user.",
@@ -21,10 +21,6 @@ exports[`lists eight annotated tools through Streamable HTTP within the schema b
   {
     "description": "Use when the checkout link from prepare_postcard expired or was lost, for an order still awaiting payment. Returns a fresh hosted Stripe checkoutUrl and its expiry; give the URL to the user, who pays there.",
     "name": "get_checkout_link",
-  },
-  {
-    "description": "Use only when you hold Machine Payments Protocol credentials and the user explicitly approved this exact payment. Requires confirm=true and maxAmount in minor units. Returns the paid order and a receipt. Fails with mpp_unavailable when not enabled; fall back to the checkout link.",
-    "name": "pay_with_mpp",
   },
   {
     "description": "Use after payment, or when the user asks where their cards are. Takes the private order ref and returns the order status and each recipient's status (submitted, printed, mailed). Never returns names, addresses or messages.",

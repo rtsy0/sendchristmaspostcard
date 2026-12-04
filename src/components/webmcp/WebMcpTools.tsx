@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { z } from "zod";
-import { parseToolInput, TOOL_NAMES, TOOL_SPECS } from "@/agent/tool-specs";
+import { listedToolNames, parseToolInput, TOOL_SPECS } from "@/agent/tool-specs";
 import { publicError } from "@/core/input-errors";
 
 type ModelContext = {
@@ -16,14 +16,14 @@ type ModelContext = {
   unregisterTool?(name: string): void;
 };
 
-export function WebMcpTools() {
+export function WebMcpTools({ mppEnabled }: { mppEnabled: boolean }) {
   useEffect(() => {
     const model = (document as Document & { modelContext?: ModelContext }).modelContext
       ?? (navigator as Navigator & { modelContext?: ModelContext }).modelContext;
     if (!model) return;
     const registration = new AbortController();
     const registered: string[] = [];
-    for (const name of TOOL_NAMES) {
+    for (const name of listedToolNames(mppEnabled)) {
       const spec = TOOL_SPECS[name];
       try {
         const pending = model.registerTool({
@@ -67,6 +67,6 @@ export function WebMcpTools() {
       registration.abort();
       for (const name of registered) model.unregisterTool?.(name);
     };
-  }, []);
+  }, [mppEnabled]);
   return null;
 }

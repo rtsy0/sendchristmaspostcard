@@ -61,12 +61,14 @@ async function connected() {
 
 afterEach(() => vi.unstubAllEnvs());
 
-it("lists eight annotated tools through Streamable HTTP within the schema budget", async () => {
+it("lists seven annotated tools through Streamable HTTP within the schema budget", async () => {
+  vi.stubEnv("MPP_ENABLED", "false");
   const client = await connected();
   try {
     const { tools } = await client.listTools();
     expect(tools.map(({ name, description }) => ({ name, description }))).toMatchSnapshot();
-    expect(tools).toHaveLength(8);
+    expect(tools).toHaveLength(7);
+    expect(tools.map(({ name }) => name)).not.toContain("pay_with_mpp");
     expect(tools.every(({ outputSchema }) => !!outputSchema)).toBe(true);
     expect(JSON.stringify(tools).length).toBeLessThan(28000);
     type JsonSchema = { enum?: unknown[]; default?: unknown; properties?: Record<string, JsonSchema> };
@@ -76,6 +78,18 @@ it("lists eight annotated tools through Streamable HTTP within the schema budget
     expect(JSON.stringify(tools)).not.toMatch(/square/i);
     const app = await client.readResource({ uri: "ui://postcard-preview" });
     expect(app.contents[0]).toMatchObject({ mimeType: "text/html;profile=mcp-app", text: expect.stringContaining("ui/notifications/tool-result") });
+  } finally { await client.close(); }
+});
+
+it("lists pay_with_mpp as an open-world, destructive write only when machine payments are enabled", async () => {
+  vi.stubEnv("MPP_ENABLED", "true");
+  const client = await connected();
+  try {
+    const { tools } = await client.listTools();
+    expect(tools).toHaveLength(8);
+    expect(tools.find(({ name }) => name === "pay_with_mpp")?.annotations).toEqual({
+      readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true,
+    });
   } finally { await client.close(); }
 });
 

@@ -25,7 +25,7 @@ Streamable HTTP at \`${SITE_URL}/mcp\`. Stateless and no authentication.
 claude mcp add --transport http postcards ${SITE_URL}/mcp
 \`\`\`
 
-Tools: \`list_designs\`, \`upload_photo\`, \`quote_postcard\`, \`prepare_postcard\`, \`get_checkout_link\`, \`pay_with_mpp\`, \`get_order_status\`, \`cancel_order\`. Each has an output schema and structured errors. The server card is at [/.well-known/mcp/server-card.json](/.well-known/mcp/server-card.json).
+Tools: \`list_designs\`, \`upload_photo\`, \`quote_postcard\`, \`prepare_postcard\`, \`get_checkout_link\`, \`get_order_status\`, \`cancel_order\`, plus \`pay_with_mpp\` when machine payments are enabled. Each has an output schema and structured errors. The server card is at [/.well-known/mcp/server-card.json](/.well-known/mcp/server-card.json).
 
 ## REST API
 

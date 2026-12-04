@@ -1,10 +1,13 @@
-import { TOOL_NAMES, TOOL_SPECS } from "@/agent/tool-specs";
+import { connection } from "next/server";
+import { listedToolNames, TOOL_SPECS } from "@/agent/tool-specs";
 import { BRAND } from "@/core/constants";
 import { SITE_URL } from "@/lib/site";
 import { DESCRIPTION } from "@/server/seo/site";
 import { publicJson } from "@/server/http/route";
+import { mppEnabled } from "@/server/payments/mpp";
 
-export function GET() {
+export async function GET() {
+  await connection(); // MPP_ENABLED is read per request, not frozen at build.
   return publicJson({
     name: "com.sendchristmaspostcard/postcards",
     title: BRAND,
@@ -16,7 +19,7 @@ export function GET() {
     protocolVersion: "2025-11-25",
     transport: { type: "streamable-http", url: `${SITE_URL}/mcp` },
     capabilities: { tools: { listChanged: false }, resources: { listChanged: false } },
-    tools: TOOL_NAMES.map((name) => ({ name, description: TOOL_SPECS[name].description })),
+    tools: listedToolNames(mppEnabled()).map((name) => ({ name, description: TOOL_SPECS[name].description })),
     authentication: { type: "none" },
   });
 }

@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import { DESCRIPTION, DISCOVERY_PATHS as PATHS, SITE_NAME, SKILL_DESCRIPTION, SKILL_NAME, publicUrl } from "./site";
-import { MCP_TOOL_NAMES, SKILL_MARKDOWN } from "./content";
+import { listedToolNames } from "@/agent/tool-specs";
+import { mppEnabled } from "@/server/payments/mpp";
+import { SKILL_MARKDOWN } from "./content";
 
 const skillExamples = [
   "Send a Christmas postcard with my photo to a friend.",
@@ -77,7 +79,7 @@ export function ardManifest() {
         type: "application/mcp-server-card+json",
         url: publicUrl(PATHS.mcpCard),
         description: DESCRIPTION,
-        capabilities: MCP_TOOL_NAMES,
+        capabilities: listedToolNames(mppEnabled()),
         representativeQueries: skillExamples,
       },
       {

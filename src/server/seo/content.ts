@@ -105,8 +105,6 @@ const operations = [
   ["GET /api/v1/prices", "—", "Read the currency and destination price table."],
 ] as const;
 
-export const MCP_TOOL_NAMES = operations.map(([, tool]) => tool).filter((tool) => tool !== "—");
-
 function operationTable(mcpOnly = false) {
   const header = mcpOnly
     ? ["| MCP tool | Purpose |", "| --- | --- |"]

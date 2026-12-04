@@ -9,6 +9,7 @@ import { GET as getArd } from "@/app/.well-known/ard.json/route";
 import { GET as getRegistryAuth } from "@/app/.well-known/mcp-registry-auth/route";
 import { GET as getMcptryVerification } from "@/app/.well-known/mcptry-verify.txt/route";
 import { GET as getGlamaClaim } from "@/app/.well-known/glama.json/route";
+import { GET as getServerCard } from "@/app/.well-known/mcp/server-card.json/route";
 import { GET as getAgents } from "@/app/agents.md/route";
 import { GET as getAuth } from "@/app/auth.md/route";
 import { GET as getApiDocs } from "@/app/docs/api.md/route";
@@ -61,7 +62,7 @@ describe("discovery routes", () => {
     ["/.well-known/agent-skills/index.json", "application/json", getSkills],
     ["/.well-known/agent-skills/send-christmas-postcard/SKILL.md", "text/markdown", getSkill],
   ] as const)("%s serves %s", async (path, mediaType, get) => {
-    const response = await getRoute(get, path);
+    const response = await getRoute(get as (request: Request) => Response | Promise<Response>, path);
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")?.split(";")[0]).toBe(mediaType);
     if (mediaType === "text/markdown") expect(response.headers.get("vary")).toContain("Accept");
@@ -163,6 +164,24 @@ describe("discovery routes", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toBe("text/plain; charset=utf-8");
     expect(await response.text()).toBe("mcptry-verify=O5pdgJNg1jmoIfrxifQE38S-iP4kP801\n");
+  });
+
+  it.each([
+    ["false", false],
+    [undefined, false],
+    ["true", true],
+  ] as const)("lists pay_with_mpp in the server card and ARD only when MPP_ENABLED=%s", async (flag, listed) => {
+    vi.stubEnv("MPP_ENABLED", flag);
+    const card = await (await getServerCard()).json();
+    const names = card.tools.map(({ name }: { name: string }) => name);
+    expect(names).toEqual(expect.arrayContaining(["prepare_postcard", "get_checkout_link", "cancel_order"]));
+    expect(names.includes("pay_with_mpp")).toBe(listed);
+    for (const get of [getArd, getAiCatalog]) {
+      const { entries } = await (await getRoute(get, "/.well-known/ard.json")).json();
+      const mcp = entries.find(({ identifier }: { identifier: string }) => identifier.endsWith("postcards/mcp"));
+      expect(mcp.capabilities).toContain("prepare_postcard");
+      expect(mcp.capabilities.includes("pay_with_mpp")).toBe(listed);
+    }
   });
 
   it("serves the Glama connector claim file", async () => {

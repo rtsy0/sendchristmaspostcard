@@ -12,7 +12,8 @@ import { withIdempotency } from "@/server/security/idempotency";
 import { ipHash } from "@/server/security/ip";
 import { rateLimit } from "@/server/security/ratelimit";
 import { createUpload } from "@/server/uploads/service";
-import { parseToolInput, PREVIEW_RESOURCE_URI, TOOL_NAMES, TOOL_SPECS, type ToolName } from "./tool-specs";
+import { mppEnabled } from "@/server/payments/mpp";
+import { listedToolNames, parseToolInput, PREVIEW_RESOURCE_URI, TOOL_SPECS, type ToolName } from "./tool-specs";
 
 const resourceMime = "text/html;profile=mcp-app";
 const ui = { ui: { resourceUri: PREVIEW_RESOURCE_URI } };
@@ -71,7 +72,7 @@ async function execute(name: ToolName, input: Record<string, unknown>, context: 
 }
 
 export function registerPostcardTools(server: McpServer, context: RequestContext) {
-  for (const name of TOOL_NAMES) {
+  for (const name of listedToolNames(mppEnabled())) {
     const { title, description, inputSchema, outputSchema, annotations } = TOOL_SPECS[name];
     server.registerTool(name, {
       title, description, outputSchema, annotations,

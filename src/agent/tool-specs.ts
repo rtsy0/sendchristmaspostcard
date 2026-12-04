@@ -33,7 +33,8 @@ export const TOOL_SPECS = {
   pay_with_mpp: {
     title: "Pay using MPP", description: "Use only when you hold Machine Payments Protocol credentials and the user explicitly approved this exact payment. Requires confirm=true and maxAmount in minor units. Returns the paid order and a receipt. Fails with mpp_unavailable when not enabled; fall back to the checkout link.",
     inputSchema: OrderRefInput.extend({ confirm: z.literal(true), maxAmount: z.number().int().positive() }),
-    outputSchema: z.object({ order: OrderViewSchema, receipt: z.string() }), annotations: { ...Writes, destructiveHint: true }, method: "POST", path: "/api/v1/orders/{ref}/pay",
+    // Open world: a successful payment mails physical cards to arbitrary addresses.
+    outputSchema: z.object({ order: OrderViewSchema, receipt: z.string() }), annotations: { ...Writes, destructiveHint: true, openWorldHint: true }, method: "POST", path: "/api/v1/orders/{ref}/pay",
   },
   get_order_status: {
     title: "Get order status", description: "Use after payment, or when the user asks where their cards are. Takes the private order ref and returns the order status and each recipient's status (submitted, printed, mailed). Never returns names, addresses or messages.",
@@ -47,6 +48,11 @@ export const TOOL_SPECS = {
 
 export type ToolName = keyof typeof TOOL_SPECS;
 export const TOOL_NAMES = Object.keys(TOOL_SPECS) as ToolName[];
+
+/** Tools to advertise: pay_with_mpp only works, so is only listed, while machine payments are enabled. */
+export function listedToolNames(mppEnabled: boolean): ToolName[] {
+  return mppEnabled ? TOOL_NAMES : TOOL_NAMES.filter((name) => name !== "pay_with_mpp");
+}
 
 export function parseToolInput(name: ToolName, input: unknown): Record<string, unknown> {
   if (name === "prepare_postcard") {

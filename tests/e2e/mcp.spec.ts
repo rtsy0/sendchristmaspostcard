@@ -3,13 +3,17 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 
 const endpoint = new URL("/mcp", process.env.PLAYWRIGHT_BASE_URL ?? `http://localhost:${process.env.E2E_PORT ?? 3103}`);
+// pay_with_mpp is only listed while machine payments are enabled on the server under test.
+const mpp = process.env.MPP_ENABLED === "true";
+const toolCount = mpp ? 8 : 7;
 
 test("lists tools and reads the preview app from the production server", async () => {
   const client = new Client({ name: "postcard-production-smoke", version: "1" });
   await client.connect(new StreamableHTTPClientTransport(endpoint));
   try {
     const { tools } = await client.listTools();
-    expect(tools).toHaveLength(8);
+    expect(tools).toHaveLength(toolCount);
+    expect(tools.some(({ name }) => name === "pay_with_mpp")).toBe(mpp);
     expect(tools.find(({ name }) => name === "prepare_postcard")?._meta).toMatchObject({ ui: { resourceUri: "ui://postcard-preview" } });
     const { contents } = await client.readResource({ uri: "ui://postcard-preview" });
     expect(contents[0].mimeType).toBe("text/html;profile=mcp-app");
@@ -29,7 +33,7 @@ test("registers WebMCP tools and routes a quote through the same HTTP API", asyn
     await route.fulfill({ json: { total: { currency: "EUR", amount: 325 } } });
   });
   await page.goto("/");
-  await page.waitForFunction(() => (window as unknown as { postcardTools?: Map<string, BrowserTool> }).postcardTools?.size === 8);
+  await page.waitForFunction((count) => (window as unknown as { postcardTools?: Map<string, BrowserTool> }).postcardTools?.size === count, toolCount);
   const result = await page.evaluate(async () => {
     const tools = (window as unknown as { postcardTools: Map<string, BrowserTool> }).postcardTools;
     return {
