@@ -237,6 +237,43 @@ describe("Shared Payment Token charges (MPP)", () => {
     } as unknown as Stripe.ApiListPromise<Stripe.PaymentIntent>);
     const since = new Date("2026-12-04T12:00:00.750Z");
     await expect(stripePayments.findMppPayment("test", ref, since)).resolves.toEqual({ id: "pi_mpp", status: "succeeded", amount: 650, currency: "eur" });
-    expect(list).toHaveBeenCalledWith({ created: { gte: Date.UTC(2026, 11, 4, 12) / 1000 - 300 }, limit: 100 }, expect.anything());
+    const attempt = Date.UTC(2026, 11, 4, 12) / 1000;
+    expect(list).toHaveBeenCalledWith({ created: { gte: attempt - 300, lte: attempt + 20 * 60 }, limit: 100 }, expect.anything());
+  });
+
+  it("reports an MPP payment Stripe is still processing, so no second token is charged meanwhile", async () => {
+    vi.stubEnv("STRIPE_TEST_SECRET_KEY", "sk_test_fixture");
+    const ref = "scp_test_" + "4".repeat(32);
+    const intents = [
+      { id: "pi_declined", status: "requires_payment_method", amount: 650, currency: "eur", metadata: { ref, mode: "test", payment_method: "mpp" } },
+      { id: "pi_processing", status: "processing", amount: 650, currency: "eur", metadata: { ref, mode: "test", payment_method: "mpp" } },
+    ];
+    vi.spyOn(stripeFor("test").paymentIntents, "list").mockReturnValue({
+      async *[Symbol.asyncIterator]() { yield* intents; },
+    } as unknown as Stripe.ApiListPromise<Stripe.PaymentIntent>);
+    await expect(stripePayments.findMppPayment("test", ref, new Date())).resolves.toEqual({ id: "pi_processing", status: "processing", amount: 650, currency: "eur" });
+  });
+
+  it("never passes Stripe's error text to the caller", async () => {
+    vi.stubEnv("STRIPE_TEST_SECRET_KEY", "sk_test_fixture");
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    vi.spyOn(stripeFor("test").paymentIntents, "create").mockRejectedValue(new Stripe.errors.StripeCardError({
+      message: "Your card has insufficient funds. internal-detail req_secret", decline_code: "insufficient_funds",
+    } as never));
+    const result = stripePayments.chargeSharedToken("test", { amount: 650, currency: "eur", spt: "spt_fixture", metadata: {} }, "key");
+    await expect(result).rejects.toMatchObject({ charged: false, message: "The card was declined (insufficient_funds)." });
+  });
+
+  it("refuses a malformed token without calling Stripe", async () => {
+    vi.stubEnv("STRIPE_TEST_SECRET_KEY", "sk_test_fixture");
+    const stripe = stripeFor("test");
+    const create = vi.spyOn(stripe.paymentIntents, "create");
+    const raw = vi.spyOn(stripe, "rawRequest");
+    await expect(stripePayments.chargeSharedToken("test", { amount: 650, currency: "eur", spt: "../v1/charges", metadata: {} }, "key"))
+      .rejects.toMatchObject({ charged: false });
+    await expect(stripePayments.calculateSharedTokenTax("test", { spt: "..", currency: "eur", lines: [{ amount: 650, reference: "card-0" }] }, "k"))
+      .resolves.toBeNull();
+    expect(create).not.toHaveBeenCalled();
+    expect(raw).not.toHaveBeenCalled();
   });
 });

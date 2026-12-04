@@ -114,7 +114,8 @@ An agent holding a Machine Payments Protocol credential can pay a prepared order
 
 - **REST:** \`POST /api/v1/orders/{ref}/pay\` answers \`402\` with a \`WWW-Authenticate: Payment\` challenge for the order's total. Retry with \`Authorization: Payment <credential>\`. A paid order returns \`200\` with the order and a \`Payment-Receipt\` header.
 - **MCP:** \`pay_with_mpp\` needs \`confirm: true\` and a \`maxAmount\` of at least the total. It returns the challenge in \`_meta["org.paymentauth/payment-required"]\`; call it again with the credential in \`_meta["org.paymentauth/credential"]\`.
-- **Prepare:** \`payment.mpp\` gives the endpoint, amount and currency, or \`null\` when the order cannot be paid this way.`;
+- **Prepare:** \`payment.mpp\` gives the endpoint, amount and currency, or \`null\` when the order cannot be paid this way.
+- **Pending:** \`payment_pending\` (\`409\`) means Stripe has not confirmed an earlier payment yet. Do not pay again; check the order status in a minute.`;
 }
 
 export type FaqEntry = { question: string; answer: string };

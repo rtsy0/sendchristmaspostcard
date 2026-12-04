@@ -88,7 +88,7 @@ function payOperation() {
       "402": { description: "Payment required: pay the challenge, then retry with the credential", headers: {
         "WWW-Authenticate": { schema: { type: "string" }, description: "Payment challenge (method stripe, intent charge) for the order's total." },
       }, content: problemContent },
-      "409": { description: "Machine payments unavailable, order not payable, or total above the machine payment limit", content: problemContent },
+      "409": { description: "Machine payments unavailable, order not payable, total above the machine payment limit, or payment_pending: an earlier payment is not confirmed yet, so do not pay again", content: problemContent },
       "422": { description: "Order total above maxAmount", content: problemContent },
     },
   } };

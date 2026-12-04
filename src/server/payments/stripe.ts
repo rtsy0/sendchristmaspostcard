@@ -53,7 +53,11 @@ export interface OrderPayments {
   chargeSharedToken(mode: Mode, charge: SharedTokenCharge, key: string): Promise<MppPaymentIntent & { replayed: boolean }>;
   /** A tax-inclusive Stripe Tax Calculation located by the token's card country, or null when none can be made. */
   calculateSharedTokenTax(mode: Mode, input: SharedTokenTaxInput, key: string): Promise<string | null>;
-  /** A succeeded MPP PaymentIntent for the order created since `since`, found by listing (strongly consistent). */
+  /**
+   * The order's MPP PaymentIntent from the attempt at `since`, found by listing (strongly consistent): a succeeded one
+   * first, else one Stripe is still working on (`processing`, `requires_action`, …). Null when none exists or every one
+   * failed, so no money moved.
+   */
   findMppPayment(mode: Mode, ref: string, since: Date): Promise<MppPaymentIntent | null>;
 }
 
@@ -63,7 +67,13 @@ export function mppPaymentMetadata(ref: string, mode: Mode) {
 }
 
 const MPP_LOOKUP_MARGIN_S = 5 * 60;
+/** A charge starts within seconds of its attempt marker; the lookup never scans further than this past it. */
+const MPP_LOOKUP_WINDOW_S = 20 * 60;
 const MPP_LOOKUP_MAX = 1_000;
+/** Shared Payment Token ids, checked before one is put in a Stripe request. */
+const SPT_ID = /^spt_[A-Za-z0-9_]+$/;
+/** PaymentIntent states where no money moved and none will without a new confirmation. */
+const FAILED_INTENT = new Set(["requires_payment_method", "canceled"]);
 
 const stripeClients = new Map<Mode, { key: string; stripe: Stripe }>();
 
@@ -239,6 +249,7 @@ export const stripePayments: OrderPayments = {
     }
   },
   async chargeSharedToken(mode, charge, key) {
+    if (!SPT_ID.test(charge.spt)) throw new SharedTokenChargeError("The payment token is not valid.", false);
     const stripe = stripeFor(mode);
     // shared_payment_granted_token is a preview field the SDK types do not know yet.
     const params = {
@@ -255,15 +266,22 @@ export const stripePayments: OrderPayments = {
         replayed: intent.lastResponse?.headers?.["idempotent-replayed"] === "true",
       };
     } catch (error) {
-      // Only errors where Stripe rejected the request itself prove that no money moved.
-      const refused = error instanceof Stripe.errors.StripeCardError || error instanceof Stripe.errors.StripeInvalidRequestError
-        || error instanceof Stripe.errors.StripeRateLimitError || error instanceof Stripe.errors.StripeAuthenticationError
-        || error instanceof Stripe.errors.StripePermissionError;
-      if (refused) throw new SharedTokenChargeError(error.message, false);
+      // Only errors where Stripe rejected the request itself prove that no money moved. Stripe's own wording never
+      // reaches the caller: it can carry request ids or account details. The decline code is safe and useful.
+      const type = error instanceof Stripe.errors.StripeError ? error.type : "unknown";
+      console.warn("Stripe refused or did not confirm a machine payment", { type, code: (error as Stripe.errors.StripeError).code });
+      if (error instanceof Stripe.errors.StripeCardError) {
+        const code = error.decline_code ?? error.code;
+        throw new SharedTokenChargeError(`The card was declined${code && /^[a-z_]+$/.test(code) ? ` (${code})` : ""}.`, false);
+      }
+      const refused = error instanceof Stripe.errors.StripeInvalidRequestError || error instanceof Stripe.errors.StripeRateLimitError
+        || error instanceof Stripe.errors.StripeAuthenticationError || error instanceof Stripe.errors.StripePermissionError;
+      if (refused) throw new SharedTokenChargeError("Stripe refused the payment request.", false);
       throw new SharedTokenChargeError("Stripe did not confirm the payment. Check the order status before paying again.", "unknown");
     }
   },
   async calculateSharedTokenTax(mode, { spt, currency, lines }, key) {
+    if (!SPT_ID.test(spt)) return null;
     const stripe = stripeFor(mode);
     try {
       const token = await stripe.rawRequest("GET", `/v1/shared_payment/granted_tokens/${encodeURIComponent(spt)}`, undefined,
@@ -287,14 +305,18 @@ export const stripePayments: OrderPayments = {
     const stripe = stripeFor(mode);
     try {
       let seen = 0;
-      const created = { gte: Math.floor(since.getTime() / 1000) - MPP_LOOKUP_MARGIN_S };
+      let pending: MppPaymentIntent | null = null;
+      const attempt = Math.floor(since.getTime() / 1000);
+      const created = { gte: attempt - MPP_LOOKUP_MARGIN_S, lte: attempt + MPP_LOOKUP_WINDOW_S };
       for await (const intent of stripe.paymentIntents.list({ created, limit: 100 }, requestOptions())) {
-        if (intent.metadata?.ref === ref && intent.metadata.payment_method === "mpp" && intent.status === "succeeded") {
-          return { id: intent.id, status: intent.status, amount: intent.amount_received || intent.amount, currency: intent.currency };
+        if (intent.metadata?.ref === ref && intent.metadata.payment_method === "mpp") {
+          const found = { id: intent.id, status: intent.status, amount: intent.amount_received || intent.amount, currency: intent.currency };
+          if (intent.status === "succeeded") return found;
+          if (!FAILED_INTENT.has(intent.status)) pending ??= found;
         }
         if (++seen >= MPP_LOOKUP_MAX) throw paymentError();
       }
-      return null;
+      return pending;
     } catch (error) {
       if (error instanceof AppError) throw error;
       throw paymentError();

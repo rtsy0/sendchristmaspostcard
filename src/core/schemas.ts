@@ -245,6 +245,7 @@ export const ERROR_CODES = [
   "live_mode_unavailable",
   "mpp_unavailable",
   "payment_required",
+  "payment_pending",
   "idempotency_conflict",
   "rate_limited",
   "payment_provider_error",

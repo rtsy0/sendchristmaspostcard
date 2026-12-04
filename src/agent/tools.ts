@@ -61,6 +61,16 @@ async function payWithMpp(input: Record<string, unknown>, context: RequestContex
   const paid = await payWithMppTool(String(input.ref), meta, context, Number(input.maxAmount));
   if (paid.kind === "paid") return { structured: { order: paid.order, receipt: paid.receipt }, meta: paid.meta };
   const { paymentRequired } = paid;
+  // Anything but a 402 is the payment provider failing, not a request to pay: paying again would not help.
+  if (paymentRequired.httpStatus !== 402) {
+    const structured = {
+      code: "payment_provider_error" as const,
+      message: "The payment could not be processed.",
+      hint: "Check the order status (get_order_status) before trying again.",
+      retryable: false,
+    };
+    return { structured, status: paymentRequired.httpStatus, errorCode: "payment_provider_error" };
+  }
   const structured = {
     code: "payment_required" as const,
     message: paymentRequired.problem?.detail ?? "Payment is required to pay this order.",

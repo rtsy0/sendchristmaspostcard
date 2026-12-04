@@ -143,6 +143,19 @@ export async function runOrderSweep(now: Date, { storage, payments, worker, reco
       for (const item of order.recipients) await op.updateRecipient(item.index, { status: "cancelled" });
       newlyExpired.push(order);
     });
+
+    // A machine payment whose result was lost can still succeed after the order was paid through Checkout, cancelled
+    // or expired. Looking it up records a refund for it. Awaiting orders are looked up above and on their next payment.
+    const unconfirmed = await db.select({ ref: orders.ref }).from(orders)
+      .where(and(isNotNull(orders.mppAttemptedAt), not(eq(orders.status, "awaiting_payment"))))
+      .orderBy(asc(orders.mppAttemptedAt)).limit(batches.reconcile.limit);
+    await processOrders(unconfirmed, async (op) => {
+      const { order } = op;
+      if (!order.mppAttemptedAt || order.status === "awaiting_payment") return;
+      const pending = order.stripeRefundRequestedIntentId;
+      await reconcileCheckout(op, now, true);
+      if (op.order.stripeRefundRequestedIntentId && !pending) newRefunds.push(order);
+    });
   }).catch(recordError);
 
   async function processWithReconciledRows(rows: { ref: string }[], fresh: { ref: string }[], limit: number, run: (op: OrderOperation) => Promise<void>) {

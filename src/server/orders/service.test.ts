@@ -931,7 +931,7 @@ describe.skipIf(!hasDb)("machine payments (MPP) with Postgres and sandbox paymen
     const f = mppSetup();
     const { ref } = await f.prepared();
     f.payments.chargeSharedToken.mockRejectedValueOnce(new SharedTokenChargeError("Stripe did not confirm the payment.", "unknown"));
-    expect((await f.pay(ref, await f.credential(ref, "spt_test_first"))).status).toBe(402);
+    await expect(f.pay(ref, await f.credential(ref, "spt_test_first"))).rejects.toMatchObject({ code: "payment_pending", opts: { retryable: false } });
     expect((await readOrder(ref))?.mppAttemptedAt).toBeInstanceOf(Date);
     f.payments.findMppPayment.mockResolvedValueOnce({ id: "pi_lost", status: "succeeded", amount: 650, currency: "eur" });
     await expect(f.pay(ref, await f.credential(ref, "spt_test_second"))).rejects.toMatchObject({ code: "order_not_payable" });
@@ -944,7 +944,7 @@ describe.skipIf(!hasDb)("machine payments (MPP) with Postgres and sandbox paymen
     const f = mppSetup();
     const { ref } = await f.prepared();
     f.payments.chargeSharedToken.mockRejectedValueOnce(new SharedTokenChargeError("Stripe did not confirm the payment.", "unknown"));
-    expect((await f.pay(ref, await f.credential(ref))).status).toBe(402);
+    await expect(f.pay(ref, await f.credential(ref))).rejects.toMatchObject({ code: "payment_pending" });
     f.payments.findMppPayment.mockResolvedValueOnce({ id: "pi_lost_partial", status: "succeeded", amount: 600, currency: "eur" });
     await expect(f.pay(ref, await f.credential(ref))).rejects.toMatchObject({ code: "order_not_payable" });
     expect(f.payments.chargeSharedToken).toHaveBeenCalledTimes(1);
@@ -1006,12 +1006,96 @@ describe.skipIf(!hasDb)("machine payments (MPP) with Postgres and sandbox paymen
     const f = mppSetup();
     const { ref } = await f.prepared();
     f.payments.chargeSharedToken.mockRejectedValueOnce(new SharedTokenChargeError("Stripe did not confirm the payment.", "unknown"));
-    expect((await f.pay(ref, await f.credential(ref))).status).toBe(402);
+    await expect(f.pay(ref, await f.credential(ref))).rejects.toMatchObject({ code: "payment_pending" });
     f.payments.findMppPayment.mockResolvedValue({ id: "pi_lost", status: "succeeded", amount: 650, currency: "eur" });
     f.clock.offset = 73 * 60 * 60 * 1000;
     await f.service.sweep(new Date(Date.now() + f.clock.offset));
     expect(await readOrder(ref)).toMatchObject({ paymentMethod: "mpp", stripePaymentIntentId: "pi_lost", mppAttemptedAt: null });
     expect((await readOrder(ref))?.status).not.toBe("expired");
+  });
+
+  it("never charges a second token while an earlier charge is unconfirmed, until the settle window passes", async () => {
+    const f = mppSetup();
+    const { ref } = await f.prepared();
+    f.payments.chargeSharedToken.mockRejectedValueOnce(new SharedTokenChargeError("Stripe did not confirm the payment.", "unknown"));
+    await expect(f.pay(ref, await f.credential(ref, "spt_test_first"))).rejects.toMatchObject({
+      code: "payment_pending", opts: { status: 409, retryable: false, hint: expect.stringContaining("Do not pay again") },
+    });
+    await expect(f.pay(ref, await f.credential(ref, "spt_test_second"))).rejects.toMatchObject({ code: "payment_pending" });
+    f.clock.offset = 20 * 60_000;
+    f.payments.findMppPayment.mockResolvedValueOnce({ id: "pi_slow", status: "processing", amount: 650, currency: "eur" });
+    await expect(f.pay(ref, await f.credential(ref, "spt_test_third"))).rejects.toMatchObject({ code: "payment_pending" });
+    expect(f.payments.chargeSharedToken).toHaveBeenCalledTimes(1);
+    expect((await readOrder(ref))?.mppAttemptedAt).toBeInstanceOf(Date);
+    // Nothing reached Stripe after the window: the attempt is cleared and a new token may pay.
+    expect((await f.pay(ref, await f.credential(ref, "spt_test_fourth"))).status).toBe(200);
+    expect(f.payments.chargeSharedToken).toHaveBeenCalledTimes(2);
+  });
+
+  it("stops looking up a cancelled order's charge that Stripe has held open for a day", async () => {
+    const f = mppSetup();
+    const { ref } = await f.prepared();
+    f.payments.chargeSharedToken.mockRejectedValueOnce(new SharedTokenChargeError("Stripe did not confirm the payment.", "unknown"));
+    await expect(f.pay(ref, await f.credential(ref))).rejects.toMatchObject({ code: "payment_pending" });
+    f.payments.findMppPayment.mockResolvedValue({ id: "pi_stuck", status: "requires_action", amount: 650, currency: "eur" });
+    await expect(f.service.cancelOrder(ref, f.ctx)).resolves.toMatchObject({ status: "cancelled" });
+    f.clock.offset = 60 * 60_000;
+    await f.service.sweep(new Date(Date.now() + f.clock.offset));
+    expect((await readOrder(ref))?.mppAttemptedAt).toBeInstanceOf(Date);
+    f.clock.offset = 25 * 60 * 60_000;
+    await f.service.sweep(new Date(Date.now() + f.clock.offset));
+    expect(await readOrder(ref)).toMatchObject({ status: "cancelled", mppAttemptedAt: null, stripeRefundRequestedIntentId: null });
+    expect(f.payments.refund).not.toHaveBeenCalled();
+  });
+
+  it("answers a charge Stripe leaves processing as pending, not as a request to pay again", async () => {
+    const f = mppSetup();
+    const { ref } = await f.prepared();
+    f.payments.chargeSharedToken.mockResolvedValueOnce({ id: "pi_processing", status: "processing", amount: 650, currency: "eur", replayed: false });
+    await expect(f.pay(ref, await f.credential(ref))).rejects.toMatchObject({ code: "payment_pending", opts: { retryable: false } });
+    expect((await readOrder(ref))?.mppAttemptedAt).toBeInstanceOf(Date);
+  });
+
+  it("refunds a lost MPP charge that succeeds after the order was paid through Checkout", async () => {
+    const f = mppSetup();
+    const { ref, sessionId } = await f.prepared();
+    f.payments.readChargeRefund.mockImplementation(f.notRefunded);
+    f.payments.chargeSharedToken.mockRejectedValueOnce(new SharedTokenChargeError("Stripe did not confirm the payment.", "unknown"));
+    await expect(f.pay(ref, await f.credential(ref))).rejects.toMatchObject({ code: "payment_pending" });
+    const { body, signature } = f.signPaid(ref, sessionId);
+    await f.service.handleStripeEvent("test", body, signature);
+    expect(await readOrder(ref)).toMatchObject({ paymentMethod: "checkout", stripePaymentIntentId: "pi_signed_fixture" });
+    f.payments.findMppPayment.mockResolvedValue({ id: "pi_late", status: "succeeded", amount: 650, currency: "eur" });
+    await f.service.sweep();
+    const stored = (await readOrder(ref))!;
+    expect(stored).toMatchObject({ stripePaymentIntentId: "pi_signed_fixture", mppAttemptedAt: null });
+    expect(f.payments.refund).toHaveBeenCalledWith("test", "pi_late", `scp-duplicate-refund-${stored.id}-pi_late`);
+  });
+
+  it("still cancels an order when looking up an unconfirmed charge fails", async () => {
+    const f = mppSetup();
+    const { ref } = await f.prepared();
+    f.payments.chargeSharedToken.mockRejectedValueOnce(new SharedTokenChargeError("Stripe did not confirm the payment.", "unknown"));
+    await expect(f.pay(ref, await f.credential(ref))).rejects.toMatchObject({ code: "payment_pending" });
+    f.payments.findMppPayment.mockRejectedValueOnce(new Error("Stripe unavailable"));
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    await expect(f.service.cancelOrder(ref, f.ctx)).resolves.toMatchObject({ status: "cancelled" });
+    expect((await readOrder(ref))?.mppAttemptedAt).toBeInstanceOf(Date);
+  });
+
+  it("refuses a live machine payment before charging when VAT cannot be calculated", async () => {
+    const f = mppSetup();
+    vi.stubEnv("LIVE_MODE_ENABLED", "true");
+    vi.stubEnv("STRIPE_LIVE_SECRET_KEY", "rk_live_fixture");
+    vi.stubEnv("PRINTONE_LIVE_API_KEY", "printone_fixture");
+    vi.stubEnv("STRIPE_PROFILE_ID", "profile_fixture");
+    const { ref } = await f.prepared({ ...input, mode: "live" });
+    f.payments.calculateSharedTokenTax.mockResolvedValue(null);
+    await expect(f.pay(ref, await f.credential(ref))).rejects.toMatchObject({
+      code: "mpp_unavailable", opts: { hint: expect.stringContaining(`${SITE_URL}/checkout/`) },
+    });
+    expect(f.payments.chargeSharedToken).not.toHaveBeenCalled();
+    expect(await readOrder(ref)).toMatchObject({ status: "awaiting_payment", mppAttemptedAt: null });
   });
 
   it("applies the agent's maxAmount on the MCP path", async () => {
