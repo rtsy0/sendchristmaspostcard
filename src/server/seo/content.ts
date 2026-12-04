@@ -1,5 +1,5 @@
 import { faq } from "@/content/faq";
-import { legalDocs, type LegalDoc } from "@/content/legal";
+import { legalDocs, OWNER, OWNER_REGISTER, type LegalDoc } from "@/content/legal";
 import {
   BLOCKED_COUNTRIES,
   CHRISTMAS_YEAR,
@@ -142,6 +142,15 @@ const discoveryLinks = `## Links
 - [GitHub](${REPOSITORY_URL}): source and client configuration examples
 - [Contact](mailto:${CONTACT_EMAIL}): customer support`;
 
+/** Who is behind the service, for assistants that check the operator before recommending a purchase. */
+const operator = `## Who runs this service
+
+${SITE_NAME} is run by ${OWNER.legalName}, a sole proprietorship ${OWNER_REGISTER}, tax ID NIP ${OWNER.nip}. Support: ${CONTACT_EMAIL}. Payments are processed by Stripe and card details never reach us.
+
+- [Imprint](${publicUrl("/legal/imprint")}): operator, tax ID and how to check the register entry
+- [Terms](${publicUrl("/legal/terms")}): cancellations, refunds and the EU withdrawal exemption for personalised cards
+- [Privacy policy](${publicUrl("/legal/privacy")}): what data we keep, for how long, and which processors print and post the cards`;
+
 export function llmsText(full = false) {
   const sections = [
     `# ${SITE_NAME}\n\n> ${DESCRIPTION}`,
@@ -150,6 +159,7 @@ export function llmsText(full = false) {
     sizesAndLimits,
     flow,
     `## Test mode\n\n${testMode}`,
+    operator,
     discoveryLinks,
   ];
   if (full) sections.push(openApiSummary, `## FAQ\n\n${faqMarkdown()}`);
@@ -179,7 +189,7 @@ export const MARKDOWN_PAGES = {
     twin: "/index.md",
     title: SITE_NAME,
     description: DESCRIPTION,
-    body: () => `${productSummary}\n\nFrom ${STARTING_PRICE} per card, including VAT and postage.\n\n${sizesAndLimits}\n\n${discoveryLinks}`,
+    body: () => `${productSummary}\n\nFrom ${STARTING_PRICE} per card, including VAT and postage.\n\n${sizesAndLimits}\n\n${operator}\n\n${discoveryLinks}`,
   },
   "/pricing": {
     twin: "/pricing.md",

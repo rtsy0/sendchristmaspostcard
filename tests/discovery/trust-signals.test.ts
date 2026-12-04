@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { imprintDoc, OWNER } from "@/content/legal";
+import { llmsText, pageMarkdown } from "@/server/seo/content";
 import { organizationJsonLd } from "@/server/seo/jsonld";
 
 const site = "https://sendchristmaspostcard.com";
@@ -29,5 +31,24 @@ describe("Organization JSON-LD trust signals", () => {
   it("gives a contact page and email for customer support", () => {
     expect(org.email).toBe("hello@sendchristmaspostcard.com");
     expect(org.contactPoint).toMatchObject({ url: `${site}/contact`, email: "hello@sendchristmaspostcard.com" });
+  });
+});
+
+describe("operator facts in agent-readable text", () => {
+  const texts = { "llms.txt": llmsText(), "llms-full.txt": llmsText(true), "index.md": pageMarkdown("/") };
+
+  it.each(Object.entries(texts))("%s says who runs the service and links the legal pages", (_, text) => {
+    expect(text).toContain("## Who runs this service");
+    expect(text).toContain(OWNER.legalName);
+    expect(text).toContain(`NIP ${OWNER.nip}`);
+    for (const page of ["imprint", "terms", "privacy"]) expect(text).toContain(`${site}/legal/${page}`);
+    expect(text).toContain("Stripe");
+  });
+});
+
+describe("imprint", () => {
+  it("links the public register so the tax ID can be checked", () => {
+    expect(imprintDoc.body).toContain("https://www.biznes.gov.pl/pl/wyszukiwarka-firm/");
+    expect(imprintDoc.body).toContain(OWNER.nip);
   });
 });
