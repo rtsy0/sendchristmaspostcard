@@ -13,36 +13,65 @@ per print.one product: `PRINTONE_CAMPAIGN_A6` (`POSTCARD_A6`) and `PRINTONE_CAMP
 (`POSTCARD_SQ15`). Portrait A6 cards share the A6 campaign: the adapter rotates their front onto
 print.one's landscape canvas.
 
-Each campaign's design is a fixed full-bleed frame. Its front page is
-`<img src="{{{file front}}}">` and its back page is `<img src="{{{file back}}}">`, both stretched to the
-full page, bleed included. For every card the adapter:
+Each campaign's design is a fixed full-bleed frame whose two pages show an image URL from the item's
+merge variables. For every card the adapter adds one campaign item:
+`POST /v3/campaigns/{campaignId}/items` with the recipient, `draft: false` and
+`mergeVariables: { front, back }`, where `front` and `back` are absolute signed URLs to our own
+print-file route. print.one fetches both images when it renders the mailing at the campaign's next
+send date. We store `providerOrderId = {campaignId}:{itemId}`, because every item endpoint needs both ids.
 
-1. **Uploads the files.** The card's own front and back go to `POST /v3/custom-files`, normalised to
-   print.one's exact canvas (see below). PNGs larger than 4 MB are sent as JPEG (quality 92, 4:4:4) to
-   save account storage. Names are `scp-{sha256(ref)[0:24]}-{index}-{front|back}-{contentHash}.{ext}`,
-   so the raw order reference never leaves our servers.
-2. **Adds a campaign item.** `POST /v3/campaigns/{campaignId}/items` with the recipient,
-   `draft: false` and `mergeVariables: { front, back, scpFiles }`. `front` and `back` are the uploaded
-   file names; `scpFiles` lists the two file ids so that they can be deleted later (v3 cannot list
-   custom files). The item then waits for the campaign's next send date.
+### Portal design (HTML mode)
 
-We store `providerOrderId = {campaignId}:{itemId}`, because every item endpoint needs both ids.
+Front page, exactly:
 
-**Why custom files and not image URLs.** A merge variable could also carry an image URL that print.one
-fetches while rendering. Our print files are private, and print.one renders a continuous campaign's
-mailing days after the item is added. A URL would have to be public, long-lived and always reachable,
-and a failed fetch fails the render. Custom files keep the artwork inside print.one.
+```html
+<div style="position:absolute;left:0;top:0;right:0;bottom:0;margin:0;padding:0;overflow:hidden"><img src="{{{front}}}" alt="" style="display:block;width:100%;height:100%;object-fit:fill;margin:0;padding:0;border:0"></div>
+```
+
+Back page, the same with `back`:
+
+```html
+<div style="position:absolute;left:0;top:0;right:0;bottom:0;margin:0;padding:0;overflow:hidden"><img src="{{{back}}}" alt="" style="display:block;width:100%;height:100%;object-fit:fill;margin:0;padding:0;border:0"></div>
+```
+
+Use triple braces. The v3 spec says designs are Handlebars HTML but does not say how values are escaped;
+`{{{…}}}` inserts the URL unescaped. Our URLs contain no `&`, `=`, `?` or quotes, so `{{front}}` would
+also work, but triple braces leave nothing to chance. Keep the PostNL address overlay on the back.
+
+### Print-file URLs
+
+```
+https://sendchristmaspostcard.com/api/fulfilment/files/{format}.{mode}.{blobId}.{exp}.{sig}/scp-{refHash}-{index}-{front|back}-{contentHash}.{png|jpg}
+```
+
+- `blobId` is the random 128-bit id of the card's private print render (`{mode}/print/{blobId}.png`).
+- `exp` is a Unix time, **30 days** after the item is created.
+- `sig` is `base64url(HMAC-SHA256(PRINT_FILE_URL_SECRET, "scp-print-file:v1\n" + name + "\n" + format + "\n" + blobKey + "\n" + exp))`.
+  Changing any part of the URL gives a 404, and without the secret no other card's URL can be made.
+- The route (`src/app/api/fulfilment/files/[token]/[file]/route.ts`, logic in
+  `src/server/fulfillment/print-files.ts`) reads the render and serves it normalised to print.one's
+  exact canvas (`prepareArtwork`). It answers with the image's content type,
+  `Cache-Control: private, no-store` and `X-Robots-Tag: noindex, nofollow, noarchive`; a bad or expired
+  signature, or a render that has been deleted, gives 404. Nothing is listed.
+- Files are at most 4 MB (Vercel limits a function response to about 4.5 MB): PNGs over 4 MB are sent
+  as JPEG (4:4:4, quality 92, then 85 and 78 if needed).
+- The render is kept until the order is redacted, 60 days after it reaches a final state, so a URL works
+  until it expires or the order is redacted, whichever comes first. A cancelled or refunded card's URL
+  keeps working until then; print.one does not print a cancelled item, so nothing is fetched.
+- If `PRINT_FILE_URL_SECRET` is unset (or shorter than 32 characters), live submissions fail with a
+  retryable error naming the variable before anything is sent to print.one, and the route answers 503.
 
 **Idempotency.** An item has no reference field we can set (`billingId` is campaign wide) and the item
-list can only be filtered by fields like `createdAt`. The reference is therefore the back file name,
-which is a merge variable the design needs anyway. Before creating, the adapter lists the campaign's
-non-draft items created in the last 25 hours and reuses any item whose back file name carries this
-order's hash and recipient index. When a create response is lost, `lookupSubmission` does the same in
-every configured campaign, from 10 minutes before the dispatch checkpoint. The order worker never calls
-`submit` again after a dispatch checkpoint, so this lookup is the main guarantee and the pre-create
-check is a backstop. An item that `failed` may be recreated; a cancelled one is never resubmitted. If
-the list is longer than 10 pages of 200 or comes back without merge variables, the adapter does not
-guess: `submit` refuses (retryable) and `lookupSubmission` reports "inconclusive".
+list can only be filtered by fields like `createdAt`. The reference is therefore the file name at the
+end of the back URL's path, `scp-{sha256(ref)[0:24]}-{index}-back-…`, so the raw order reference never
+leaves our servers. Before creating, the adapter lists the campaign's non-draft items created in the
+last 25 hours and reuses any item whose back URL carries this order's hash and recipient index. When a
+create response is lost, `lookupSubmission` does the same in every configured campaign, from 10 minutes
+before the dispatch checkpoint. The order worker never calls `submit` again after a dispatch checkpoint,
+so this lookup is the main guarantee and the pre-create check is a backstop. An item that `failed` may be
+recreated; a cancelled one is never resubmitted. If the list is longer than 10 pages of 200 or comes back
+without merge variables, the adapter does not guess: `submit` refuses (retryable) and
+`lookupSubmission` reports "inconclusive".
 
 **Status without webhooks.** Webhooks are a premium feature. The order sweep (every 10 minutes) polls
 `GET /v3/campaigns/{campaignId}/items/{itemId}` for every submitted or printed card, capped at
@@ -52,22 +81,17 @@ guess: `submit` refuses (retryable) and `lookupSubmission` reports "inconclusive
 
 | Purpose | Endpoint |
 |---|---|
-| Upload print files | `POST /v3/custom-files` (multipart field `file`, max 10 MB) |
 | Find existing items | `GET /v3/campaigns/{id}/items?filter.draft=$eq:false&filter.createdAt=$gte:…` |
 | Add an item | `POST /v3/campaigns/{id}/items` |
 | Item status | `GET /v3/campaigns/{id}/items/{itemId}` |
 | Cancel before printing | `POST /v3/campaigns/{id}/items/{itemId}/cancel` (412 = not cancellable) |
 | Address check | `POST /v3/address/validate` (premium; fails open if unavailable) |
-| Clean up print files | `GET /v3/campaigns/{id}/items?filter.createdAt=$btw:…`, `DELETE /v3/custom-files/{fileId}` |
 
 Authentication uses the `x-api-key` header. Rate limit: 150 requests per 10 minutes per endpoint.
 
-**File cleanup.** Every sweep lists the items created between 96 and 96.5 hours ago. For each one that
-is printed, cancelled or failed, it deletes the files named in `scpFiles` (404 counts as already gone).
-An item that is still in progress at that age keeps its files.
-
-**Proof.** `scripts/printone-v3-proof.ts` creates one draft item with sample artwork through the same
-code, saves its PDF preview, then cancels it and deletes its files. See the header of the script.
+**Proof.** `scripts/printone-v3-proof.ts` creates one draft item whose `front` and `back` are public
+image URLs (by default the sample files under `https://sendchristmaspostcard.com/print-examples/`),
+saves its PDF preview, then cancels it. See the header of the script.
 
 ## Artwork requirements (print.one)
 
@@ -76,7 +100,7 @@ code, saves its PDF preview, then cancels it and deletes its files. See the head
 | A6 postcard (`POSTCARD_A6`) | 1819 × 1311 px, landscape | 148 × 105 mm |
 | Square postcard (`POSTCARD_SQ15`) | 1819 × 1819 px | ~148 × 148 mm (print.one also says 146 mm) |
 
-- Use RGB/sRGB, never CMYK. Use 300 dpi and any browser image format (we send PNG or JPEG).
+- Use RGB/sRGB, never CMYK. Use 300 dpi and any browser image format (we serve PNG or JPEG, ≤ 4 MB).
 - **Back, reserved zone:** print.one prints the postage, delivery address, return address and
   postal barcodes here. Leave it blank. Measured on print.one's guide images, with pixels on the
   bleed canvas:
@@ -107,6 +131,7 @@ the next print run.
 | `PRINTONE_CAMPAIGN_A6` | Portal campaign id (`cmp_…`) for A6 cards, landscape and portrait. |
 | `PRINTONE_CAMPAIGN_SQUARE` | Portal campaign id for square cards. |
 | `PRINTONE_WEBHOOK_SECRET` | Optional webhook signing secret (webhooks are a premium feature). |
+| `PRINT_FILE_URL_SECRET` | **Required for live.** HMAC key for the print-file URLs, at least 32 random characters (`openssl rand -base64 48`). Rotating it breaks the URLs of cards not yet printed. |
 
 The finish (gloss or matte) is now a campaign setting in the portal.
 
