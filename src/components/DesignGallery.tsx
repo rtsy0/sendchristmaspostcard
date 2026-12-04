@@ -2,25 +2,24 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { createHref, type GalleryDesign } from "@/content/designs";
+import { createHref, designThumbnail, type GalleryDesign } from "@/content/designs";
+import type { Lang } from "@/core/constants";
 import { CardPreview } from "./CardPreview";
 import styles from "./DesignGallery.module.css";
 
-export type GalleryLang = { code: string; name: string; englishName: string; greeting: string };
+export type GalleryLang = { code: Lang; name: string; englishName: string; greeting: string };
 
 export type DesignGalleryProps = {
   designs: GalleryDesign[];
   langs: GalleryLang[];
-  /** Real thumbnail per design id, when available. */
-  thumbnails: Record<string, string | undefined>;
-  initialLang?: string;
+  initialLang?: Lang;
 };
 
 /**
  * The design grid with a greeting-language picker. Server-rendered in English; picking a
  * language rewrites the greetings and the /create links in the browser.
  */
-export function DesignGallery({ designs, langs, thumbnails, initialLang = "en" }: DesignGalleryProps) {
+export function DesignGallery({ designs, langs, initialLang = "en" }: DesignGalleryProps) {
   const [lang, setLang] = useState(initialLang);
   const current = langs.find((l) => l.code === lang) ?? langs[0];
   return (
@@ -47,11 +46,8 @@ export function DesignGallery({ designs, langs, thumbnails, initialLang = "en" }
           <li key={d.id} className={styles.item}>
             <Link href={createHref(d.id, current.code)} className={styles.link}>
               <CardPreview
-                src={thumbnails[d.id]}
-                alt={`${d.name} postcard design`}
-                motif={d.motif}
-                greeting={current.greeting}
-                greetingLang={current.code}
+                src={designThumbnail(d.id, current.code)}
+                alt={`${d.name} postcard design — ${current.greeting}`}
                 sizes="(max-width: 640px) 90vw, (max-width: 1100px) 45vw, 340px"
               />
               <span className={styles.meta}>

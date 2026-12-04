@@ -45,8 +45,12 @@ test("landing content is server-rendered (no JS needed)", async ({ browser }) =>
 test("gallery language picker switches greeting and CTA language", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("radio", { name: "Polski" }).check();
-  await expect(page.locator("#designs")).toContainText("Wesołych Świąt");
-  await expect(page.locator('#designs a[href*="lang=pl"]').first()).toBeVisible();
+  const card = page.locator('#designs a[href="/create?design=gilded-greeting&lang=pl"]');
+  await expect(card).toBeVisible();
+  const preview = card.getByRole("img", { name: /Wesołych Świąt/ });
+  await expect(preview).toHaveAttribute("src", /gilded-greeting%2Fpl\.png/);
+  await preview.scrollIntoViewIfNeeded();
+  await expect.poll(() => preview.evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
 });
 
 test("landing scripts use the request CSP nonce and expose structured data", async ({ page }) => {

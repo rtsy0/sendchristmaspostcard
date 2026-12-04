@@ -11,12 +11,13 @@ import { FaqList } from "@/components/FaqList";
 import { JsonLd } from "@/components/JsonLd";
 import { Postmark } from "@/components/Postmark";
 import { Section } from "@/components/Section";
-import { createHref, designThumbnail, FEATURED_DESIGN_ID, galleryDesigns } from "@/content/designs";
+import { createHref, designThumbnail, FEATURED_DESIGN_ID } from "@/content/designs";
 import { faq } from "@/content/faq";
 import { agentSurfaces, hero, steps } from "@/content/site";
+import { designs } from "@/designs/registry";
 import { englishLanguageName, FROM_PRICE, nativeLanguageName } from "@/lib/display";
 import { pageMetadata, SITE_URL } from "@/lib/site";
-import { serviceJsonLd } from "@/server/seo/jsonld";
+import { productJsonLd, serviceJsonLd } from "@/server/seo/jsonld";
 import styles from "./page.module.css";
 
 export const metadata = pageMetadata({
@@ -33,7 +34,8 @@ const galleryLangs: GalleryLang[] = LANGS.map((code) => ({
   greeting: GREETINGS[code].short,
 }));
 
-const thumbnails = Object.fromEntries(galleryDesigns.map((d) => [d.id, designThumbnail(d.id)]));
+const galleryDesigns = designs.filter(({ kind }) => kind === "design")
+  .map(({ id, name, description }) => ({ id, name, description }));
 const byId = Object.fromEntries(galleryDesigns.map((d) => [d.id, d]));
 const featured = byId[FEATURED_DESIGN_ID];
 const second = byId["village-dusk"] ?? galleryDesigns[1];
@@ -46,6 +48,9 @@ export default async function LandingPage() {
   return (
     <>
       <JsonLd data={serviceJsonLd()} nonce={nonce} />
+      {galleryDesigns.map((design) => (
+        <JsonLd key={design.id} data={productJsonLd({ ...design, thumbnailUrl: designThumbnail(design.id) })} nonce={nonce} />
+      ))}
       <section className={styles.hero} aria-labelledby="hero-title">
         <Container width="wide" className={styles.heroGrid}>
           <div className={styles.heroCopy}>
@@ -68,21 +73,15 @@ export default async function LandingPage() {
           <div className={styles.stage}>
             <div className={`${styles.deal} ${styles.dealBack}`}>
               <CardPreview
-                src={designThumbnail(second.id)}
-                alt={`${second.name} postcard design`}
-                motif={second.motif}
-                greeting={GREETINGS.de.short}
-                greetingLang="de"
+                src={designThumbnail(second.id, "de")}
+                alt={`${second.name} postcard design — ${GREETINGS.de.short}`}
                 priority
               />
             </div>
             <div className={`${styles.deal} ${styles.dealSide}`}>
               <CardPreview
-                src={designThumbnail(third.id)}
-                alt={`${third.name} postcard design`}
-                motif={third.motif}
-                greeting={GREETINGS.pl.short}
-                greetingLang="pl"
+                src={designThumbnail(third.id, "pl")}
+                alt={`${third.name} postcard design — ${GREETINGS.pl.short}`}
               />
             </div>
             <div className={`${styles.deal} ${styles.dealFront}`}>
@@ -90,9 +89,6 @@ export default async function LandingPage() {
                 flip
                 src={designThumbnail(featured.id)}
                 alt={`${featured.name} postcard design, front`}
-                motif={featured.motif}
-                greeting={GREETINGS.en.short}
-                greetingLang="en"
                 priority
               />
               <p className={styles.flipHint}>Hover or tap to turn it over</p>
@@ -151,7 +147,7 @@ export default async function LandingPage() {
             can also use your own photo.
           </p>
         </div>
-        <DesignGallery designs={galleryDesigns} langs={galleryLangs} thumbnails={thumbnails} />
+        <DesignGallery designs={galleryDesigns} langs={galleryLangs} />
       </Section>
 
       <Section tone="pine" labelledBy="agents-title" className={styles.agents}>
