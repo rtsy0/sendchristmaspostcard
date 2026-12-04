@@ -65,6 +65,15 @@ describe("discovery routes", () => {
     expect(await response.text()).not.toBe("");
   });
 
+  it("discloses conditional printing processors and the exact moderation fields in the privacy notice", async () => {
+    const privacy = await getRoute(getPrivacy, "/legal/privacy.md").text();
+    expect(privacy).toMatch(/\*\*print\.one\*\*.*printing and posting/i);
+    expect(privacy).toMatch(/\*\*Lob\*\*.*US cards.*when used/i);
+    expect(privacy).toMatch(/\*\*Stannp\*\*.*UK cards.*when used/i);
+    expect(privacy).toMatch(/\*\*OpenAI\*\*.*message text, the from line and any photo.*never sends recipient names or addresses/i);
+    expect(privacy).toContain("[[OWNER_LEGAL_NAME]], [[OWNER_ADDRESS]], tax ID (NIP) [[OWNER_NIP]]");
+  });
+
   it("publishes the REST and MCP entry points and test checkout card", async () => {
     const body = await getRoute(getLlms, "/llms.txt").text();
     expect(body).toContain(origin + "/openapi.json");

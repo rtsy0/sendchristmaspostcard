@@ -5,14 +5,14 @@ import { canonicalPayloadHash } from "@/core/hash";
 import { money } from "@/core/money";
 import { canTransition, transition } from "@/core/order-state";
 import { quote } from "@/core/pricing";
-import { PrepareInputSchema, QuoteInputSchema, type PrepareInput, type PreparedOrder, type Quote } from "@/core/schemas";
+import { AddressSchema, PrepareInputSchema, QuoteInputSchema, type PrepareInput, type PreparedOrder, type Quote } from "@/core/schemas";
 import { sanitizeText } from "@/core/text";
 import { AppError, type BlobStore, type Moderator, type RenderSpec, type RequestContext, type ResolvedFront } from "@/server/contracts";
 import type { NewRecipientRow } from "@/server/db/schema";
 import { createMockProvider, getFulfilmentProvider } from "@/server/fulfillment";
 import { parseProviderWebhook } from "@/server/fulfillment/provider-webhooks";
 import { routeFor } from "@/server/fulfillment/router";
-import { moderator } from "@/server/moderation";
+import { checkBlocklist, mergeVerdicts, moderator } from "@/server/moderation";
 import { ensureModeAvailable, stripePayments, verifyStripeEvent, type CheckoutState, type OrderPayments } from "@/server/payments/stripe";
 import { renderer } from "@/server/render";
 import { withIdempotency, IDEMPOTENCY_TTL_MS } from "@/server/security/idempotency";
@@ -59,6 +59,25 @@ function statusQuote(order: OrderRecord, now: Date): Quote {
     total: money(order.totalAmount, order.currency),
     lines: initial.lines.map((line, index) => ({ ...line, unitPrice: money(order.recipients[index].unitAmount, order.currency) })),
   };
+}
+
+const ADDRESS_CONTROL = /[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]/u;
+
+function validateAddressLines(input: unknown) {
+  if (!input || typeof input !== "object" || !("recipients" in input) || !Array.isArray(input.recipients)) return;
+  const fields = Object.keys(AddressSchema.shape) as (keyof typeof AddressSchema.shape)[];
+  input.recipients.slice(0, LIMITS.maxRecipients).forEach((recipient: unknown, index) => {
+    if (!recipient || typeof recipient !== "object" || !("address" in recipient)) return;
+    const address = recipient.address as Partial<Record<(typeof fields)[number], unknown>> | null;
+    for (const field of fields) {
+      const value = address?.[field];
+      if (typeof value === "string" && ADDRESS_CONTROL.test(value)) {
+        throw new AppError("validation_failed", "Address fields must be a single line without control characters.", {
+          status: 400, field: `recipients.${index}.address.${field}`, hint: "Use a single line of text in each address field.",
+        });
+      }
+    }
+  });
 }
 
 function sanitizeInput(input: PrepareInput, warnings: Set<string>): PrepareInput {
@@ -195,6 +214,7 @@ export function createOrderService({
   }
 
   async function prepareOrder(raw: unknown, ctx: RequestContext): Promise<PreparedOrder> {
+    validateAddressLines(raw);
     const parsed = PrepareInputSchema.safeParse(raw);
     if (!parsed.success) throw invalidInput(parsed.error.issues[0]?.path.join("."));
     const warnings = new Set<string>();
@@ -230,7 +250,11 @@ export function createOrderService({
           locale: input.locale,
           routeFor: (country) => routeFor(country, card.format, mode),
         });
-        const verdict = await moderation.checkText([card.message, card.from ?? "", ...routed.flatMap(({ address, message }) => [address.name, message])]);
+        const addresses = routed.flatMap(({ address }) => Object.values(address).filter((value) => typeof value === "string"));
+        const addressVerdict = checkBlocklist(addresses);
+        const texts = new Set([card.message, card.from ?? "", ...routed.map(({ message }) => message)]);
+        const verdict = addressVerdict.decision === "reject" ? addressVerdict
+          : mergeVerdicts(addressVerdict, await moderation.checkText([...texts]));
         if (verdict.decision === "reject") throw new AppError("content_rejected", "The postcard content could not be accepted.", { status: 422 });
 
         let front: ResolvedFront;

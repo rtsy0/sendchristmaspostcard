@@ -93,10 +93,12 @@ We do not use advertising or tracking cookies.
 We share data only with service providers who process it on our behalf under data processing agreements:
 
 - **Stripe** (payments): Stripe Payments Europe, Ltd., Ireland.
-- **print.one** (printing and posting): the Netherlands. They receive the print file and the recipient address.
+- **print.one** (printing and posting): the Netherlands. It receives the print file and the recipient's name and postal address.
+- **Lob** (printing and posting US cards, when used): it receives the print file and the recipient's name and postal address.
+- **Stannp** (printing and posting UK cards, when used): it receives the print file and the recipient's name and postal address.
 - **Vercel** (website hosting and file storage): Vercel Inc., USA.
 - **Neon** (database): Neon, Inc., USA, with data stored in the EU (Frankfurt).
-- **OpenAI** (automated content moderation, only if enabled): OpenAI, L.L.C., USA. It receives the message text and photo, but not addresses.
+- **OpenAI** (automated content moderation, only if enabled): OpenAI, L.L.C., USA. We send the message text, the from line and any photo for moderation. The service never sends recipient names or addresses to OpenAI.
 
 Transfers outside the EEA rely on the EU-US Data Privacy Framework or the European Commission's Standard Contractual Clauses.
 

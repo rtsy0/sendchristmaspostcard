@@ -6,7 +6,7 @@ import Stripe from "stripe";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/server/db/client";
 import { idempotencyKeys, orders, uploads } from "@/server/db/schema";
-import { createModerator } from "@/server/moderation";
+import { createModerator, createOpenAIModerator } from "@/server/moderation";
 import type { FulfilmentOrder, FulfilmentProvider, ProviderItemStatus } from "@/server/contracts";
 import type { OrderPayments } from "@/server/payments/stripe";
 import { createMemoryBlobStore } from "@/server/storage/blob";
@@ -25,7 +25,7 @@ const keys: string[] = [];
 const uploadIds: string[] = [];
 const WEBHOOK_SECRET = "whsec_task6_fixture";
 
-function setup() {
+function setup(moderation = createModerator()) {
   vi.stubEnv("IP_HASH_SALT", "order-test-only");
   vi.stubEnv("STRIPE_TEST_SECRET_KEY", "sk_test_fixture");
   vi.stubEnv("STRIPE_TEST_WEBHOOK_SECRET", WEBHOOK_SECRET);
@@ -58,7 +58,7 @@ function setup() {
   const storage = createMemoryBlobStore();
   const clock = { offset: 0 };
   const service = createOrderService({
-    payments, storage, moderation: createModerator(), provider: () => provider, now: () => new Date(Date.now() + clock.offset),
+    payments, storage, moderation, provider: () => provider, now: () => new Date(Date.now() + clock.offset),
   });
   function sign(event: object) {
     const body = JSON.stringify(event);
@@ -106,6 +106,39 @@ describe.skipIf(!hasDb)("orders with Postgres and sandbox payments", () => {
     expect(await service.prepareOrder(input, ctx)).toEqual(prepared);
     const status = JSON.stringify(await service.getOrderView(prepared.order.ref));
     expect(status).not.toMatch(/Ada Lovelace|Edsger Dijkstra|Example Lane|private Christmas message/);
+  });
+
+  it.each(["line1", "line2", "city", "state", "postalCode"])("applies the local blocklist to address %s", async (field) => {
+    const { service, ctx } = setup();
+    const suspect = { ...input.recipients[0].address, [field]: "watch your back" };
+    await expect(service.prepareOrder({ ...input, recipients: [{ address: suspect }] }, ctx))
+      .rejects.toMatchObject({ code: "content_rejected" });
+  });
+
+  it.each([
+    ["line1", "1 Example Road\nSuite 2"], ["line2", "Suite\t2"], ["name", "Private\u0000recipient"],
+    ["city", "New\u2028Town"], ["state", "Coast\u0085Region"], ["country", "DE\r"],
+  ])("rejects control characters or newlines in address %s", async (field, value) => {
+    const { service, ctx } = setup();
+    const multiline = { ...input.recipients[0].address, [field]: value };
+    await expect(service.prepareOrder({ ...input, recipients: [{ address: multiline }] }, ctx))
+      .rejects.toMatchObject({ code: "validation_failed", message: "Address fields must be a single line without control characters.",
+        opts: { field: `recipients.0.address.${field}` } });
+  });
+
+  it("sends only messages and the from line to OpenAI moderation", async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(Response.json({ results: [{ flagged: false, categories: {} }] }));
+    const { service, ctx } = setup(createModerator({ openai: createOpenAIModerator({ apiKey: "fixture", fetch }) }));
+    const from = "Your friends";
+    const override = "Season's greetings";
+    const prepared = await service.prepareOrder({ ...input, card: { ...input.card, from }, recipients: [
+      { address: input.recipients[0].address, message: override }, input.recipients[1],
+    ] }, ctx);
+    refs.push(prepared.order.ref);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(fetch.mock.calls[0][1]?.body)).input).toEqual([
+      { type: "text", text: input.card.message }, { type: "text", text: from }, { type: "text", text: override },
+    ]);
   });
 
   it("reuses an open checkout and creates a new one only after expiry", async () => {
