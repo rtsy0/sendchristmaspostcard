@@ -19,7 +19,7 @@ description: Everything AI agents read or install for sendchristmaspostcard — 
 | JSON-LD (Organization, Product, FAQ, shipping) | `src/server/seo/jsonld.ts` | `tests/discovery/jsonld.test.ts`, `trust-signals.test.ts` |
 | robots.txt, sitemap | `discovery.ts` (`robotsText`, `sitemapXml`) | |
 | Published product skill | `skills/send-christmas-postcard/SKILL.md` = `SKILL_MARKDOWN` in `content.ts` | `tests/discovery/skill-file.test.ts` keeps them identical |
-| MCP Registry entry | `server.json` | publish script below |
+| MCP Registry entry | `server.json`; its `version` equals `MCP_SERVER_VERSION` in `src/server/seo/site.ts` (serverInfo, server card) | `tests/discovery/server-listing.test.ts`, publish script below |
 | ChatGPT / Codex plugin | `plugins/chatgpt/` (manifest, skill copy, logo, review test cases) | sync test; build with `scripts/build-chatgpt-plugin.sh` → `dist/…zip` (not committed) |
 
 Rules from `AGENTS.md` that bind every surface:
@@ -30,13 +30,13 @@ Rules from `AGENTS.md` that bind every surface:
 ## Gotchas
 
 - **ARD identifiers** must match `^urn:air:[a-zA-Z0-9.-]+(:[a-zA-Z0-9._-]+)+$`, with only `:` between parts (`urn:air:sendchristmaspostcard.com:postcards:mcp`). This is a Lighthouse agentic-browsing audit.
-- **`pay_with_mpp`** appears only when `MPP_ENABLED=true`. Reviewers reject tools that always error.
+- **`pay_with_mpp`** appears only when `MPP_ENABLED=true`. Reviewers reject tools that always error. The MPP lines in the MCP instructions and in the serverInfo, server card, agent card and ARD descriptions (`serviceDescription` in `site.ts`) follow the same flag. Static listings (`server.json`, the ChatGPT plugin, SKILL.md) cannot follow it, so they stay neutral about MPP.
 - **Checkout links** are first-party: `sendchristmaspostcard.com/checkout/…`, which redirects to Stripe. They never contain the order reference.
 - **Installs count:** a `npx skills add rtsy0/sendchristmaspostcard` run counts toward the skills.sh listing. Test installs go into a scratch folder, and only when asked.
 
 ## Publishing to the MCP Registry
 
-1. Bump `version` in `server.json`; the registry rejects a version it already has. Commit and deploy if anything else changed (`ops-deploy`).
+1. Bump `version` in `server.json` and `MCP_SERVER_VERSION` in `src/server/seo/site.ts` together (a test keeps them equal); the registry rejects a version it already has. Commit and deploy if anything else changed (`ops-deploy`).
 2. Run `.claude/skills/agent-surfaces/scripts/publish-mcp-registry.sh`. It checks the live domain proof against the local key, logs in with HTTP domain auth and publishes. Keys: `ops-credentials`.
 
 Done when this shows the new version:
@@ -46,11 +46,11 @@ Done when this shows the new version:
 
 | Where | State |
 |---|---|
-| Official MCP Registry | `com.sendchristmaspostcard/postcards` v1.0.2 (published 2026-12-04) |
+| Official MCP Registry | `com.sendchristmaspostcard/postcards` v1.0.3 prepared, not yet published. v1.0.2 is live (published 2026-12-04). |
 | Glama | Verified via `glama.json` |
 | mcp.so | GitHub issue chatmcp/mcpso#8817 open. Faster route: the form at https://mcp.so/submit (sign in, "Remote Server"; free review or $39 instant). |
 | skills.sh | Listed only after real installs |
-| ChatGPT plugin directory | Package v1.0.1 ready (`scripts/build-chatgpt-plugin.sh`). Blocked on the owner's OpenAI identity verification and a demo video. |
+| ChatGPT plugin directory | Package v1.0.2 ready (`scripts/build-chatgpt-plugin.sh`); its review note explains `pay_with_mpp`. Blocked on the owner's OpenAI identity verification and a demo video. |
 | Claude connectors directory | Not submitted |
 
 The prioritised owner actions (reviews, delivery proof, Stripe public details, directories) are in `docs/findability-2026-12-04.md`.
