@@ -10,6 +10,7 @@ import { LangSchema } from "@/core/schemas";
 import { designs } from "@/designs/registry";
 import { nativeLanguageName } from "@/lib/display";
 import { pageMetadata } from "@/lib/site";
+import { liveOrdersEnabled } from "@/server/payments/stripe";
 import { CreateForm } from "./CreateForm";
 
 export const metadata = pageMetadata({ title: "Create a Christmas postcard", description: "Choose a design or upload a photo, then review the card before checkout.", path: "/create" });
@@ -28,14 +29,18 @@ export default async function CreatePage({ searchParams }: PageProps<"/create">)
   const language = LangSchema.safeParse(query.lang);
   const design = options.find(({ id, kind }) => id === query.design && kind === "design")?.id ?? FEATURED_DESIGN_ID;
   const territory = request.get("x-vercel-ip-country") ?? request.get("accept-language")?.split(",")[0].split(";")[0].split("-")[1] ?? "";
-  const liveEnabled = process.env.LIVE_MODE_ENABLED === "true" && Boolean(process.env.STRIPE_LIVE_SECRET_KEY && process.env.PRINTONE_LIVE_API_KEY);
+  const testEnabled = process.env.VERCEL_ENV !== "production";
+  const liveEnabled = liveOrdersEnabled();
+  if (!testEnabled && !liveEnabled) {
+    return <PageHeader title="Create a Christmas postcard" lead="Ordering is temporarily unavailable. Please try again later." />;
+  }
   return (
     <>
-      <PageHeader title="Create a Christmas postcard" lead="Choose the front, write your message, and add your recipients. You can review both sides before checkout." />
+      <PageHeader title="Create a Christmas postcard" lead="Choose the front, write your message, and add your recipients. Review both sides and the price before you pay." />
       <Container width="wide">
         <CreateForm designs={options.filter(({ kind }) => kind === "design")} frames={options.filter(({ kind }) => kind === "frame")}
           countries={countries} languages={languages} design={design} language={language.success ? language.data : "en"}
-          currency={territories[territory.toUpperCase()] ?? "EUR"} liveEnabled={liveEnabled} idempotencyKey={randomUUID()} />
+          currency={territories[territory.toUpperCase()] ?? "EUR"} liveEnabled={liveEnabled} testEnabled={testEnabled} idempotencyKey={randomUUID()} />
       </Container>
     </>
   );

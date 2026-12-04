@@ -7,6 +7,7 @@ import { ModeSchema } from "@/core/schemas";
 import { AppError } from "@/server/contracts";
 import { webContext } from "@/server/http/web-context";
 import { CHECKOUT_RETURN_PATH, checkoutReturnCookie } from "@/server/orders/checkout-return";
+import { ensureModeAvailable } from "@/server/payments/stripe";
 import { prepareOrder } from "@/server/orders/service";
 import { createUpload } from "@/server/uploads/service";
 
@@ -21,8 +22,12 @@ export async function prepareFromForm(_previous: CreateState, form: FormData): P
   let ref: string;
   try {
     const parsedMode = ModeSchema.safeParse(value("mode"));
+    if (process.env.VERCEL_ENV === "production" && parsedMode.data !== "live") {
+      return { error: "Please reload the order form and try again.", field: "mode" };
+    }
     if (!parsedMode.success) return { error: "Choose an order mode.", field: "mode" };
     const mode = parsedMode.data;
+    ensureModeAvailable(mode);
     const idempotencyKey = value("idempotencyKey");
     const context = await webContext("prepare", idempotencyKey);
     const greetingLang = value("greetingLang");

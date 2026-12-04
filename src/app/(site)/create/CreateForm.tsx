@@ -18,6 +18,7 @@ type Props = {
   language: Lang;
   currency: Currency;
   liveEnabled: boolean;
+  testEnabled: boolean;
   idempotencyKey: string;
 };
 
@@ -56,7 +57,7 @@ function RecipientFields({ index, countries }: { index: number; countries: Choic
   );
 }
 
-export function CreateForm({ designs, frames, countries, languages, design, language, currency, liveEnabled, idempotencyKey }: Props) {
+export function CreateForm({ designs, frames, countries, languages, design, language, currency, liveEnabled, testEnabled, idempotencyKey }: Props) {
   const permalink = `/create?${new URLSearchParams({ design, lang: language })}`;
   const [state, action, pending] = useActionState(prepareFromForm, {}, permalink);
   const [message, setMessage] = useState("");
@@ -64,7 +65,7 @@ export function CreateForm({ designs, frames, countries, languages, design, lang
   const [font, setFont] = useState("handwritten");
   const [orientation, setOrientation] = useState("landscape");
   const [fit, setFit] = useState<{ fits: boolean; lines: number; maxLines: number } | null>(null);
-  const [mode, setMode] = useState<Mode>("test");
+  const [mode, setMode] = useState<Mode>(testEnabled ? "test" : "live");
   const [upload, setUpload] = useState<{ id?: string; busy?: boolean; note?: string }>({});
   const uploadController = useRef<AbortController | null>(null);
 
@@ -117,14 +118,16 @@ export function CreateForm({ designs, frames, countries, languages, design, lang
       <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
       <input type="hidden" name="photoUploadId" value={upload.id ?? ""} />
       {state.error && <p className={styles.error} role="alert">{state.error}</p>}
-      <fieldset className={styles.panel}>
-        <legend>Order mode</legend>
-        <div className={styles.inline}>
-          <label htmlFor="mode-test"><input id="mode-test" type="radio" name="mode" value="test" checked={mode === "test"} onChange={() => changeMode("test")} /> Test mode</label>
-          {liveEnabled && <label htmlFor="mode-live"><input id="mode-live" type="radio" name="mode" value="live" checked={mode === "live"} onChange={() => changeMode("live")} /> Live mode</label>}
-        </div>
-        {mode === "test" && <p className={styles.hint}>Test cards use Stripe’s sandbox. No postcard is printed or mailed.</p>}
-      </fieldset>
+      {testEnabled ? (
+        <fieldset className={styles.panel}>
+          <legend>Order mode</legend>
+          <div className={styles.inline}>
+            <label htmlFor="mode-test"><input id="mode-test" type="radio" name="mode" value="test" checked={mode === "test"} onChange={() => changeMode("test")} /> Test mode</label>
+            {liveEnabled && <label htmlFor="mode-live"><input id="mode-live" type="radio" name="mode" value="live" checked={mode === "live"} onChange={() => changeMode("live")} /> Live mode</label>}
+          </div>
+          {mode === "test" && <p className={styles.hint}>Test cards use Stripe’s sandbox. No postcard is printed or mailed.</p>}
+        </fieldset>
+      ) : <input type="hidden" name="mode" value="live" />}
       <fieldset className={styles.panel}>
         <legend>Card front</legend>
         <div className={styles.inline}>

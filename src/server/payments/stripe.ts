@@ -27,9 +27,13 @@ export interface OrderPayments {
 
 const stripeClients = new Map<Mode, { key: string; stripe: Stripe }>();
 
+export function liveOrdersEnabled(): boolean {
+  return process.env.LIVE_MODE_ENABLED === "true" && Boolean(stripeKey("live") && process.env.PRINTONE_LIVE_API_KEY);
+}
+
 export function ensureModeAvailable(mode: Mode): void {
   if (mode === "test") return;
-  if (process.env.LIVE_MODE_ENABLED !== "true" || !stripeKey("live") || !process.env.PRINTONE_LIVE_API_KEY) {
+  if (!liveOrdersEnabled()) {
     throw new AppError("live_mode_unavailable", "Live orders are currently unavailable.", {
       status: 503, hint: 'Use mode "test" for now.',
     });
