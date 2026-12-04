@@ -201,6 +201,8 @@ export const DesignSummarySchema = z.object({
   thumbnailUrl: z.string().url(),
 });
 export type DesignSummary = z.infer<typeof DesignSummarySchema>;
+export const DesignsResultSchema = z.object({ designs: z.array(DesignSummarySchema) });
+export const CheckoutLinkSchema = z.object({ checkoutUrl: z.string().url(), expiresAt: z.string().datetime() });
 
 /** Error codes shared by every surface (REST problem+json `code`, MCP structured error `code`). */
 export const ERROR_CODES = [

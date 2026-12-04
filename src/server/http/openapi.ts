@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { BRAND, LIMITS } from "@/core/constants";
-import { ModeSchema, OrderViewSchema, PrepareInputSchema, PreparedOrderSchema, QuoteInputSchema, QuoteSchema, UploadInputSchema, UploadResultSchema } from "@/core/schemas";
+import { CheckoutLinkSchema, DesignsResultSchema, ModeSchema, OrderViewSchema, PrepareInputSchema, PreparedOrderSchema, QuoteInputSchema, QuoteSchema, UploadInputSchema, UploadResultSchema } from "@/core/schemas";
 import { SITE_URL } from "@/lib/site";
-import { CheckoutLinkSchema, CutoffsResultSchema, DesignsResultSchema, PricesResultSchema } from "./catalog";
+import { CutoffsResultSchema, PricesResultSchema } from "./catalog";
 import { ProblemSchema } from "./problem";
 
 function schema(value: z.ZodType, io: "input" | "output" = "output") {

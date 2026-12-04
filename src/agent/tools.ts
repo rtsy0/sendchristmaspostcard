@@ -1,0 +1,102 @@
+import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import type { McpServer } from "@modelcontextprotocol/server";
+import sharp from "sharp";
+import type { PreparedOrder } from "@/core/schemas";
+import { AppError, type RateLimitBucket, type RequestContext } from "@/server/contracts";
+import { catalogDesigns } from "@/server/http/catalog";
+import { cancelOrder, createCheckout, getOrderView, getPreview, prepareOrder, quoteOrder } from "@/server/orders/service";
+import { withIdempotency } from "@/server/security/idempotency";
+import { ipHash } from "@/server/security/ip";
+import { rateLimit } from "@/server/security/ratelimit";
+import { createUpload } from "@/server/uploads/service";
+import { PREVIEW_RESOURCE_URI, TOOL_NAMES, TOOL_SPECS, type ToolName } from "./tool-specs";
+
+const resourceMime = "text/html;profile=mcp-app";
+const ui = { ui: { resourceUri: PREVIEW_RESOURCE_URI } };
+const actionBuckets: Partial<Record<ToolName, RateLimitBucket>> = {
+  quote_postcard: "quote", upload_photo: "upload", prepare_postcard: "prepare", get_checkout_link: "checkout",
+  get_order_status: "status", cancel_order: "checkout", pay_with_mpp: "pay",
+};
+
+async function limitTool(name: ToolName, context: RequestContext, input: Record<string, unknown>) {
+  async function check(bucket: RateLimitBucket, key: string) {
+    const allowed = await rateLimit(bucket, key);
+    if (!allowed.ok) throw new AppError("rate_limited", "Too many tool calls.", { retryable: true, hint: `Retry after ${allowed.resetSeconds} seconds.` });
+  }
+  const key = ipHash(context.ip);
+  await check("mcp", key);
+  const bucket = actionBuckets[name];
+  if (bucket) {
+    await check(bucket, key);
+    if (typeof input.ref === "string") await check(bucket, `order-${ipHash(input.ref)}`);
+  }
+}
+
+async function previewImages(prepared: PreparedOrder) {
+  const urls = [prepared.previews.front, prepared.previews.backs[0]].filter(Boolean);
+  const images = await Promise.all(urls.map(async (url) => {
+    const id = new URL(url).pathname.split("/").at(-1);
+    const preview = id && await getPreview(id);
+    if (!preview) return null;
+    const data = await sharp(preview.data).resize({ width: 800, height: 800, fit: "inside", withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer();
+    return { type: "image" as const, mimeType: "image/jpeg", data: data.toString("base64") };
+  }));
+  return images.filter((image) => image !== null);
+}
+
+async function execute(name: ToolName, input: Record<string, unknown>, context: RequestContext) {
+  const key = typeof input.idempotencyKey === "string" ? input.idempotencyKey : context.idempotencyKey;
+  const ctx = { ...context, idempotencyKey: key };
+  const ref = typeof input.ref === "string" ? input.ref : "";
+  if (name === "list_designs") return catalogDesigns();
+  if (name === "quote_postcard") return quoteOrder(input);
+  if (name === "prepare_postcard") return prepareOrder(input, ctx);
+  if (name === "get_order_status") return getOrderView(ref);
+  if (name === "get_checkout_link") return createCheckout(ref, ctx);
+  if (name === "cancel_order") return cancelOrder(ref, ctx);
+  if (name === "upload_photo") {
+    const { mode, source } = TOOL_SPECS.upload_photo.inputSchema.parse(input);
+    const payload = { mode, source };
+    const hash = createHash("sha256").update(JSON.stringify(payload)).digest("hex");
+    const result = await withIdempotency("upload", key, hash, async () => ({ status: 201, body: await createUpload(payload, ctx) }));
+    return result.body;
+  }
+  const order = await getOrderView(ref);
+  throw new AppError("mpp_unavailable", "Machine payments are unavailable for this order.", {
+    status: 409, hint: order.checkoutUrl ?? "Request a hosted checkout link for the order.",
+  });
+}
+
+export function registerPostcardTools(server: McpServer, context: RequestContext) {
+  for (const name of TOOL_NAMES) {
+    const { title, description, inputSchema, outputSchema, annotations } = TOOL_SPECS[name];
+    server.registerTool(name, {
+      title, description, inputSchema, outputSchema, annotations,
+      _meta: name === "prepare_postcard" ? ui : undefined,
+    }, async (input: Record<string, unknown>) => {
+      try {
+        await limitTool(name, context, input);
+        const structured = await execute(name, input, context);
+        const text = { type: "text" as const, text: JSON.stringify(structured) };
+        if (name !== "prepare_postcard") return { structuredContent: structured, content: [text] };
+        const images = await previewImages(structured as PreparedOrder).catch(() => []);
+        return { structuredContent: structured, content: [text, ...images], _meta: ui };
+      } catch (error) {
+        const app = error instanceof AppError ? error : new AppError("internal_error", "The tool call could not be completed.", { retryable: true });
+        const structured = { code: app.code, message: app.message, hint: app.opts.hint, retryable: app.opts.retryable ?? false };
+        return { isError: true, structuredContent: structured, content: [{ type: "text" as const, text: JSON.stringify(structured) }] };
+      }
+    });
+  }
+
+  server.registerResource("Postcard preview", PREVIEW_RESOURCE_URI, { mimeType: resourceMime }, async () => ({
+    contents: [{
+      uri: PREVIEW_RESOURCE_URI,
+      mimeType: resourceMime,
+      text: await readFile(path.join(process.cwd(), "src/agent/ui/postcard-preview.html"), "utf8"),
+      _meta: { ui: { prefersBorder: true } },
+    }],
+  }));
+}
