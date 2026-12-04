@@ -46,7 +46,7 @@ Done when this shows the new version:
 
 | Where | State |
 |---|---|
-| Official MCP Registry | `com.sendchristmaspostcard/postcards` v1.0.3 prepared, not yet published. v1.0.2 is live (published 2026-12-04). |
+| Official MCP Registry | `com.sendchristmaspostcard/postcards` v1.0.3 (published 2026-12-04) |
 | Glama | Verified via `glama.json` |
 | mcp.so | GitHub issue chatmcp/mcpso#8817 open. Faster route: the form at https://mcp.so/submit (sign in, "Remote Server"; free review or $39 instant). |
 | skills.sh | Listed only after real installs |
