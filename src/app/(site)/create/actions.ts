@@ -49,7 +49,7 @@ export async function prepareFromForm(_previous: CreateState, form: FormData): P
       return { address, message: value(`recipient.${index}.message`) };
     }).filter(({ address, message }, index) => index === 0 || message || Object.values(address).some(Boolean));
     const prepared = await prepareOrder({
-      mode, currency: value("currency"), buyerEmail: value("buyerEmail"),
+      mode, buyerEmail: value("buyerEmail"),
       card: { front, orientation: value("orientation"), message: value("message"), from: value("from"), font: value("font") },
       recipients,
     }, context);

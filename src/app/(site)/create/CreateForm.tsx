@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useActionState, useEffect, useRef, useState } from "react";
-import { CURRENCIES, LIMITS, type Currency, type Lang, type Mode } from "@/core/constants";
+import { LIMITS, type Lang, type Mode } from "@/core/constants";
 import type { GalleryDesign } from "@/content/designs";
 import { designThumbnail } from "@/content/designs";
 import { prepareFromForm } from "./actions";
@@ -16,7 +16,6 @@ type Props = {
   languages: Choice[];
   design: string;
   language: Lang;
-  currency: Currency;
   liveEnabled: boolean;
   testEnabled: boolean;
   idempotencyKey: string;
@@ -57,7 +56,7 @@ function RecipientFields({ index, countries }: { index: number; countries: Choic
   );
 }
 
-export function CreateForm({ designs, frames, countries, languages, design, language, currency, liveEnabled, testEnabled, idempotencyKey }: Props) {
+export function CreateForm({ designs, frames, countries, languages, design, language, liveEnabled, testEnabled, idempotencyKey }: Props) {
   const permalink = `/create?${new URLSearchParams({ design, lang: language })}`;
   const [state, action, pending] = useActionState(prepareFromForm, {}, permalink);
   const [message, setMessage] = useState("");
@@ -177,9 +176,9 @@ export function CreateForm({ designs, frames, countries, languages, design, lang
       <fieldset className={styles.panel}>
         <legend>Checkout details</legend>
         <div className={styles.fields}>
-          <label htmlFor="currency">Currency<select id="currency" name="currency" defaultValue={currency}>{CURRENCIES.map((id) => <option key={id}>{id}</option>)}</select></label>
-          <label htmlFor="buyerEmail">Email (optional)<input id="buyerEmail" name="buyerEmail" type="email" autoComplete="email" maxLength={254} /></label>
+          <label htmlFor="buyerEmail">Email (optional)<input id="buyerEmail" name="buyerEmail" type="email" autoComplete="email" maxLength={254} aria-describedby="buyerEmail-hint" /></label>
         </div>
+        <p id="buyerEmail-hint" className={styles.hint}>Stripe asks for an email for your receipt when you pay. Enter it here and it is filled in for you.</p>
       </fieldset>
       <button className={styles.primary} type="submit" disabled={pending || upload.busy}>{pending ? "Preparing previews…" : "Prepare previews"}</button>
     </form>
