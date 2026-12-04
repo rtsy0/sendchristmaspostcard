@@ -66,6 +66,11 @@ function requestOptions(options: Stripe.RequestOptions = {}): Stripe.RequestOpti
 
 const zoneName = { europe: "Europe delivery", world: "worldwide delivery" };
 
+/**
+ * Automatic tax shows "Tax: enter address to calculate" until Checkout has an address. Prices are VAT-inclusive,
+ * so the address only splits the VAT out of the total. Stripe has no setting to show inclusive tax without one.
+ */
+const vatNotice = "Prices include VAT. Your address only splits out the VAT; the total does not change.";
 /** Shown above the pay button so the seller named at checkout matches the imprint. */
 const sellerNotice = `${BRAND} is a service of ${OWNER.legalName} (sole proprietorship, Poland, NIP ${OWNER.nip}). Questions about this order: ${CONTACT_EMAIL}.`;
 
@@ -94,11 +99,14 @@ export const stripePayments: OrderPayments = {
           product_data: { name: `Christmas postcard: ${zoneName[zone]}` },
         },
       })),
-      adaptive_pricing: { enabled: false },
+      // Stripe may show the payer the total in their own currency (e.g. PLN, SEK). The session, PaymentIntent, tax
+      // and refunds stay in the order currency, so the paid-amount check and VAT reporting are unchanged.
+      adaptive_pricing: { enabled: true },
       automatic_tax: { enabled: true },
       allow_promotion_codes: false,
-      custom_text: { submit: { message: sellerNotice } },
+      custom_text: { submit: { message: `${vatNotice} ${sellerNotice}` } },
       billing_address_collection: "auto",
+      // Checkout always asks for an email (for the receipt); a known one is prefilled.
       customer_email: input.buyerEmail ?? undefined,
       client_reference_id: input.ref,
       metadata,

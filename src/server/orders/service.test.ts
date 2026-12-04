@@ -73,11 +73,11 @@ function setup(moderation = createModerator()) {
     const signature = new Stripe("sk_test_fixture").webhooks.generateTestHeaderString({ payload: body, secret: WEBHOOK_SECRET });
     return { body, signature };
   }
-  function signPaid(ref: string, id: string, type = "checkout.session.completed") {
+  function signPaid(ref: string, id: string, type = "checkout.session.completed", extra: object = {}) {
     return sign({
       type, livemode: false, data: { object: {
         id, object: "checkout.session", client_reference_id: ref, metadata: { ref, mode: "test" },
-        payment_status: "paid", payment_intent: "pi_signed_fixture", currency: "eur", amount_total: 650,
+        payment_status: "paid", payment_intent: "pi_signed_fixture", currency: "eur", amount_total: 650, ...extra,
       } },
     });
   }
@@ -240,6 +240,21 @@ describe.skipIf(!hasDb)("orders with Postgres and sandbox payments", () => {
     expect(await service.getOrderView(order.ref)).toMatchObject({ status: "submitted" });
     expect(provider.submit).toHaveBeenCalledTimes(2);
     await expect(service.createCheckout(order.ref, ctx)).rejects.toMatchObject({ code: "order_not_payable" });
+  });
+
+  it("accepts a payment made in the payer's own currency through Adaptive Pricing", async () => {
+    const { service, ctx, payments, provider, signPaid } = setup();
+    const { order } = await service.prepareOrder(input, ctx);
+    refs.push(order.ref);
+    const { id } = await payments.createCheckout.mock.results[0].value;
+    // Stripe keeps the session in the integration currency and reports the converted amount separately.
+    const { body, signature } = signPaid(order.ref, id, "checkout.session.completed", {
+      presentment_details: { presentment_amount: 3008, presentment_currency: "pln" },
+    });
+    await service.handleStripeEvent("test", body, signature);
+    expect(await service.getOrderView(order.ref)).toMatchObject({ status: "submitted", total: { amount: 650, currency: "EUR" } });
+    expect(provider.submit).toHaveBeenCalled();
+    expect(payments.refund).not.toHaveBeenCalled();
   });
 
   it("rejects a message that fits the Netherlands but not Germany for the German recipient only", async () => {
