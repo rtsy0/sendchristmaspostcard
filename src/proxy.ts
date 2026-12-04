@@ -83,7 +83,7 @@ export function isUnknownPage(pathname: string) {
   const [, first, second] = two;
   // Otherwise `/.well-known/x` and `/xx/file.ext` fall into the `[lang]/[slug]` catch and stream a soft 404 (200).
   if (first === ".well-known") return !KNOWN_WELL_KNOWN.has(second);
-  if (first === "designs") return !second.includes("."); // public thumbnails live at /designs/<id>.png
+  if (first === "designs" || first === "print-examples") return !second.includes("."); // static images: /designs/<id>.png, /print-examples/<side>.png
   if (TWO_SEGMENT_PASSTHROUGH.has(first) && !second.endsWith(".md")) return false;
   return !KNOWN_TWO_SEGMENT.has(path);
 }

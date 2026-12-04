@@ -55,6 +55,11 @@ describe("discovery proxy", () => {
     },
   );
 
+  it("serves the print example images but 404s unknown print-examples pages", () => {
+    expect(isUnknownPage("/print-examples/a6-front.png")).toBe(false);
+    expect(isUnknownPage("/print-examples/nope")).toBe(true);
+  });
+
   it("never treats a real page or route handler as unknown", () => {
     const samples: Record<string, string> = { "[lang]": "pl", "[slug]": "kartki-swiateczne", "[kind]": "api", "[ref]": "scp_test_" + "0".repeat(32), "[id]": "robin", "[image]": "thumb.png", "[provider]": "lob", "[mode]": "test", "[...path]": "x" };
     const root = path.join(process.cwd(), "src/app");
