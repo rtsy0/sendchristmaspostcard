@@ -65,20 +65,47 @@ export function quote(input: QuoteInput, now: Date, opts: QuoteOptions = {}): Qu
   };
 }
 
-/** Fixed planning FX rates: EUR per 1 unit of currency. Only for the margin check, never for charging. */
+/** Fixed planning FX rates: EUR per 1 unit of currency (ECB, 2026-12-03). Only for the margin check, never for charging. */
 export const MARGIN_FX_EUR_PER_UNIT: Record<Currency, number> = {
   EUR: 1,
-  USD: 0.92,
-  GBP: 1.17,
-  PLN: 0.234,
-  CHF: 1.06,
-  CZK: 0.0398,
-  DKK: 0.134,
-  SEK: 0.087,
+  USD: 0.9236,
+  GBP: 1.199,
+  PLN: 0.2256,
+  CHF: 1.0885,
+  CZK: 0.0411,
+  DKK: 0.1338,
+  SEK: 0.0891,
 };
 
-/** Stripe fee assumption: 1.5% + €0.25 per charge. */
-export const STRIPE_FEE = { percent: 0.015, fixedEurCents: 25 } as const;
+/**
+ * Stripe Poland fee assumption per charge. Card rate by where buyers of that currency usually bank
+ * (EEA 1.5%, UK 2.5%, international 3.25%), plus 0.5% Stripe Tax, plus 2% conversion when the charge
+ * currency is not a settlement currency, plus 1 zł fixed.
+ */
+export const STRIPE_FEE = {
+  cardPercent: { EUR: 0.015, PLN: 0.015, CZK: 0.015, DKK: 0.015, SEK: 0.015, GBP: 0.025, USD: 0.0325, CHF: 0.0325 },
+  taxPercent: 0.005,
+  fxPercent: 0.02,
+  settlementCurrencies: ["PLN"],
+  fixedEurCents: 23,
+} as const satisfies {
+  cardPercent: Record<Currency, number>;
+  taxPercent: number;
+  fxPercent: number;
+  settlementCurrencies: readonly Currency[];
+  fixedEurCents: number;
+};
+
+export function stripeFeeEurCents(currency: Currency, grossEurCents: number): number {
+  const fx = (STRIPE_FEE.settlementCurrencies as readonly Currency[]).includes(currency) ? 0 : STRIPE_FEE.fxPercent;
+  return grossEurCents * (STRIPE_FEE.cardPercent[currency] + STRIPE_FEE.taxPercent + fx) + STRIPE_FEE.fixedEurCents;
+}
+
+/**
+ * VAT assumed inside the price, per zone. Europe: PL 23% (most EU destination rates are at or below it).
+ * World: 0%, exports outside the EU/UK under local registration thresholds.
+ */
+const MARGIN_VAT_RATE: Record<Zone, number> = { europe: VAT_RATE, world: 0 };
 
 /**
  * Net per single-card order, in EUR cents, after VAT, Stripe fee and fulfilment.
@@ -102,9 +129,8 @@ export function marginCheck(
   return CURRENCIES.flatMap((currency) =>
     ZONES.map((zone) => {
       const grossEurCents = PRICES[currency][zone] * MARGIN_FX_EUR_PER_UNIT[currency];
-      const exVat = grossEurCents / (1 + VAT_RATE);
-      const stripeFee = grossEurCents * STRIPE_FEE.percent + STRIPE_FEE.fixedEurCents;
-      const net = exVat - stripeFee - worstCost[zone];
+      const exVat = grossEurCents / (1 + MARGIN_VAT_RATE[zone]);
+      const net = exVat - stripeFeeEurCents(currency, grossEurCents) - worstCost[zone];
       return { currency, zone, netEurCents: Math.round(net * 100) / 100 };
     }),
   );

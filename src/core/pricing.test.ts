@@ -19,13 +19,13 @@ function codeOf(fn: () => unknown): string | undefined {
 describe("quote", () => {
   it("prices DE (europe) + US (world) in EUR", () => {
     const q = quote({ countries: ["DE", "US"], currency: "EUR" }, NOW);
-    expect(q.total.amount).toBe(675);
+    expect(q.total.amount).toBe(674);
     expect(q.total.currency).toBe("EUR");
-    expect(q.total.formatted).toBe("€6.75");
+    expect(q.total.formatted).toBe("€6.74");
     expect(q.lines[0].zone).toBe("europe");
     expect(q.lines[0].unitPrice.amount).toBe(325);
     expect(q.lines[1].zone).toBe("world");
-    expect(q.lines[1].unitPrice.amount).toBe(350);
+    expect(q.lines[1].unitPrice.amount).toBe(349);
     expect(q.taxIncluded).toBe(true);
     expect(q.notes).toContain("Prices include VAT");
   });
@@ -33,7 +33,7 @@ describe("quote", () => {
   it("returns one line per card, in input order, with duplicates", () => {
     const q = quote({ countries: ["NL", "NL", "JP"], currency: "EUR" }, NOW);
     expect(q.lines.map((l) => l.country)).toEqual(["NL", "NL", "JP"]);
-    expect(q.total.amount).toBe(325 + 325 + 350);
+    expect(q.total.amount).toBe(325 + 325 + 349);
   });
 
   it("normalizes lowercase country codes", () => {
@@ -103,10 +103,10 @@ describe("marginCheck", () => {
     }
   });
 
-  it("matches the spec's worked example (EUR europe ≈ €0.45)", () => {
+  it("matches the worked example (EUR europe at 23% VAT ≈ €0.40)", () => {
     const row = marginCheck().find((r) => r.currency === "EUR" && r.zone === "europe")!;
-    expect(row.netEurCents).toBeGreaterThan(40);
-    expect(row.netEurCents).toBeLessThan(50);
+    expect(row.netEurCents).toBeGreaterThan(35);
+    expect(row.netEurCents).toBeLessThan(45);
   });
 });
 

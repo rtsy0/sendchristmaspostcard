@@ -85,7 +85,7 @@ it("advertises output schemas the default SDK validator accepts for real results
     const { tools } = await client.listTools();
     const validator = new AjvJsonSchemaValidator();
     const line = {
-      country: "CH", zone: "europe", unitPrice: { amount: 325, currency: "CHF", formatted: "CHF 3.25" },
+      country: "CH", zone: "europe", unitPrice: { amount: 350, currency: "CHF", formatted: "CHF 3.50" },
       orderBy: "2026-12-15T22:59:00.000Z", estimatedDeliveryDays: [2, 4], likelyArrivesBeforeChristmas: true,
     };
     const quote = { lines: [line], total: line.unitPrice, taxIncluded: true, nextPrintRun: "2026-12-07T05:00:00.000Z", notes: [] };

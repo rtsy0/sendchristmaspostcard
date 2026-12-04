@@ -80,18 +80,20 @@ export const BLOCKED_COUNTRIES = ["RU", "BY", "KP", "IR", "SY", "CU"] as const;
 
 /**
  * Retail prices per card, VAT-inclusive, in MINOR units, per buyer currency and destination zone.
- * Owner decision: round local prices, 0.25–0.50 under PieterPost (€3.50 / €4.00 abroad).
+ * Owner decision (2026-12-04): EUR stays 0.25 under PieterPost (€3.50); local charm price points per
+ * market; USD flat at $3.49 because US cards go via Lob (cheapest route). CHF/CZK/DKK/SEK raised so
+ * 21–25% destination VAT still leaves ≥ €0.50 per card. PLN cannot go lower (break-even ≈ 12 zł).
  * Costs (print.one A6, excl. VAT): NL 1.59, DE 1.84, Europe 1.89, World 2.09 EUR.
  */
 export const PRICES: Record<Currency, Record<Zone, number>> = {
-  EUR: { europe: 325, world: 350 },
-  USD: { europe: 375, world: 399 },
-  GBP: { europe: 275, world: 299 },
+  EUR: { europe: 325, world: 349 },
+  USD: { europe: 349, world: 349 },
+  GBP: { europe: 299, world: 329 },
   PLN: { europe: 1399, world: 1499 },
-  CHF: { europe: 325, world: 350 },
-  CZK: { europe: 7900, world: 8500 },
-  DKK: { europe: 2400, world: 2600 },
-  SEK: { europe: 3500, world: 3900 },
+  CHF: { europe: 350, world: 390 },
+  CZK: { europe: 8900, world: 9900 },
+  DKK: { europe: 2900, world: 3200 },
+  SEK: { europe: 3900, world: 4500 },
 };
 
 /** Assumed fulfilment cost per card in EUR cents excl. VAT (A6 FAST, 1–100 tier). */
