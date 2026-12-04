@@ -1,11 +1,10 @@
 import { z } from "zod";
 import { CURRENCIES, CUTOFF_RULES, LOCAL_CUTOFF_RULES, LOCAL_ROUTES, PRICES } from "@/core/constants";
 import { money } from "@/core/money";
-import { CurrencySchema, DesignSummarySchema, FormatSchema, MoneySchema } from "@/core/schemas";
+import { CurrencySchema, FormatSchema, MoneySchema } from "@/core/schemas";
 import { designSummaries } from "@/designs/registry";
 import { SITE_URL } from "@/lib/site";
 
-export const DesignsResultSchema = z.object({ designs: z.array(DesignSummarySchema) });
 export const PricesResultSchema = z.object({ taxIncluded: z.literal(true), prices: z.array(z.object({
   currency: CurrencySchema, europe: MoneySchema, world: MoneySchema,
 })) });
@@ -15,7 +14,6 @@ export const CutoffsResultSchema = z.object({
   cutoffs: z.array(z.object({ countries: z.union([z.array(z.string()), z.enum(["europe-rest", "world-rest"])]), ...cutoffFields })),
   local: z.array(z.object({ provider: z.enum(["lob", "stannp"]), countries: z.array(z.string()), formats: z.array(FormatSchema), ...cutoffFields })),
 });
-export const CheckoutLinkSchema = z.object({ checkoutUrl: z.string().url(), expiresAt: z.string().datetime() });
 
 export function catalogDesigns() {
   return { designs: designSummaries(SITE_URL) };

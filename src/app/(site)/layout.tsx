@@ -1,5 +1,6 @@
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
+import { WebMcpTools } from "@/components/webmcp/WebMcpTools";
 
 export default function SiteLayout({ children }: LayoutProps<"/">) {
   return (
@@ -8,6 +9,7 @@ export default function SiteLayout({ children }: LayoutProps<"/">) {
         Skip to content
       </a>
       <SiteHeader />
+      <WebMcpTools />
       <main id="main">{children}</main>
       <SiteFooter />
     </>

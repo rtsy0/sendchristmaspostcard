@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Postcard preview</title>
+<style>
+  :root { color-scheme: light; font-family: system-ui, sans-serif; color: #173a32; background: #f7f0e2; }
+  body { margin: 0; padding: 1rem; }
+  h1 { margin: 0 0 .4rem; font: 1.65rem Georgia, serif; }
+  p { margin: .4rem 0 1rem; }
+  section { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: .75rem; }
+  figure { margin: 0; }
+  img { display: block; width: 100%; border-radius: .4rem; }
+  figcaption { margin-top: .35rem; }
+  button { margin-top: 1rem; background: #972b41; color: #fff; padding: .65rem .85rem; border: 0; border-radius: .35rem; font: inherit; cursor: pointer; }
+  button[hidden] { display: none; }
+</style>
+<main>
+  <h1>Postcard preview</h1>
+  <p id="status" role="status">Waiting for the prepared order.</p>
+  <section id="cards" aria-label="Card previews"></section>
+  <button id="checkout" type="button" hidden>Open Stripe Checkout</button>
+</main>
+<script>
+  const status = document.getElementById('status');
+  const cards = document.getElementById('cards');
+  const button = document.getElementById('checkout');
+  let checkout;
+  let sequence = 1;
+  const send = (method, params, id) => window.parent.postMessage({
+    jsonrpc: '2.0', method, ...(params === undefined ? {} : { params }), ...(id === undefined ? {} : { id }),
+  }, '*');
+
+  function render(result) {
+    const data = result?.structuredContent;
+    cards.replaceChildren();
+    button.hidden = true;
+    checkout = undefined;
+    if (!data?.order || result.isError) {
+      status.textContent = 'A prepared order is unavailable.';
+      return;
+    }
+    const total = data.quote?.total?.formatted;
+    const mode = data.order.mode === 'test' ? 'Test order' : 'Review your order';
+    status.textContent = typeof total === 'string' ? `${mode} · ${total}` : mode;
+
+    const images = result.content?.filter((item) => item?.type === 'image' && item.mimeType === 'image/jpeg') ?? [];
+    images.slice(0, 2).forEach(({ data: bytes }, index) => {
+      if (typeof bytes !== 'string' || bytes.length > 1000000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(bytes)) return;
+      const figure = document.createElement('figure');
+      const image = document.createElement('img');
+      const caption = document.createElement('figcaption');
+      image.alt = index === 0 ? 'Front of the postcard' : 'Back of the first postcard';
+      image.src = `data:image/jpeg;base64,${bytes}`;
+      caption.textContent = image.alt;
+      figure.append(image, caption);
+      cards.append(figure);
+    });
+    try {
+      const url = new URL(data.payment?.checkoutUrl);
+      if (url.protocol === 'https:' && url.hostname === 'checkout.stripe.com' && !url.username && !url.password) {
+        checkout = url.href;
+        button.hidden = false;
+      }
+    } catch { /* No hosted checkout link is available. */ }
+  }
+
+  window.addEventListener('message', (event) => {
+    if (event.source !== window.parent || event.data?.jsonrpc !== '2.0') return;
+    if (event.data.id === 'initialize-preview' && event.data.result) send('ui/notifications/initialized');
+    if (event.data.method === 'ui/notifications/tool-result') render(event.data.params);
+  });
+  button.addEventListener('click', () => {
+    if (checkout) send('ui/open-link', { url: checkout }, sequence++);
+  });
+  send('ui/initialize', {
+    appInfo: { name: 'Postcard preview', version: '1.0.0' }, appCapabilities: {}, protocolVersion: '2026-01-26',
+  }, 'initialize-preview');
+  new ResizeObserver(() => send('ui/notifications/size-changed', {
+    height: document.documentElement.scrollHeight, width: document.documentElement.scrollWidth,
+  })).observe(document.querySelector('main'));
+</script>
+</html>
