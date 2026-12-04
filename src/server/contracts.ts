@@ -59,7 +59,7 @@ export interface Renderer {
   renderFront(spec: RenderSpec): Promise<Buffer>;
   renderBack(spec: RenderSpec): Promise<Buffer>;
   /** Deterministic layout check; used by prepare before any rendering. */
-  measureMessage(input: { message: string; from?: string; font: FontId; format: Format; orientation: Orientation }): {
+  measureMessage(input: Pick<RenderSpec, "message" | "from" | "font" | "format" | "orientation" | "printProfile">): {
     fits: boolean;
     lines: number;
     maxLines: number;

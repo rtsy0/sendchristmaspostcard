@@ -159,8 +159,6 @@ function accentFor(spec: RenderSpec): string {
   return getDesign(id)?.accent ?? "#1f5c4a";
 }
 
-type MessageMeasureInput = Parameters<Renderer["measureMessage"]>[0] & { printProfile?: PrintProfile };
-
 export const renderer = {
   async renderFront(spec) {
     const profile = profileFor(spec);
@@ -196,7 +194,7 @@ export const renderer = {
     return rasterise(compose(content, g, spec), spec.purpose === "print" ? profile : undefined);
   },
 
-  measureMessage(input: MessageMeasureInput) {
+  measureMessage(input) {
     const profile = input.printProfile ?? printProfileFor("printone", input.format);
     const l = layoutMessage(input, backGeometry(profile).message);
     return { fits: l.fits, lines: l.lines.length + l.fromLines.length, maxLines: l.maxLines, unsupportedChars: l.unsupported };
