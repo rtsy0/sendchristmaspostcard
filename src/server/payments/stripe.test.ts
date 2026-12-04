@@ -62,3 +62,21 @@ it("can verify, look up and refund existing live payments after live ordering is
   await expect(stripePayments.readCheckout("live", "cs_fixture")).resolves.toMatchObject({ status: "complete" });
   await expect(stripePayments.refund("live", "pi_fixture", "fixture")).resolves.toBeUndefined();
 });
+
+it("names the seller on the Stripe Checkout page so it matches the imprint", async () => {
+  vi.stubEnv("STRIPE_TEST_SECRET_KEY", "sk_test_fixture");
+  const create = vi.spyOn(stripeFor("test").checkout.sessions, "create").mockResolvedValue({
+    id: "cs_test_fixture", url: "https://checkout.stripe.com/fixture", status: "open", expires_at: 1893456000,
+  } as Stripe.Response<Stripe.Checkout.Session>);
+  await stripePayments.createCheckout("test", {
+    ref: "scp_test_" + "1".repeat(32), quote: quote({ countries: ["DE"], currency: "EUR" }, new Date()),
+    buyerEmail: null, expiresAt: new Date(1893456000000),
+  }, "fixture");
+  const submit = create.mock.calls[0][0]?.custom_text?.submit;
+  const message = submit ? submit.message : "";
+  expect(message).toContain("Send Christmas Postcard");
+  expect(message).toContain("Roman Tsyolkovskyi");
+  expect(message).toContain("5273168534");
+  expect(message).toContain("hello@sendchristmaspostcard.com");
+  expect(message.length).toBeLessThanOrEqual(1200);
+});

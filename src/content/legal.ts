@@ -14,7 +14,9 @@ export const OWNER = {
   country: "PL",
 } as const;
 /** The registered address is public in CEIDG; the site shows the register instead of repeating it. */
-const OWNER_REGISTER = "registered in Poland's business register (CEIDG)";
+export const OWNER_REGISTER = "registered in Poland's business register (CEIDG)";
+/** The official CEIDG company search. It has no stable deep link per entry, so readers search by NIP. */
+export const REGISTER_SEARCH_URL = "https://www.biznes.gov.pl/pl/wyszukiwarka-firm/";
 
 const UPDATED = "2026-12-04";
 const DOMAIN = SITE_URL.replace(/^https?:\/\//, "");
@@ -131,6 +133,8 @@ ${OWNER.legalName}
 Sole proprietorship ${OWNER_REGISTER}
 
 Tax ID (NIP): ${OWNER.nip}
+
+Register entry: search for NIP ${OWNER.nip} in the [CEIDG company search](${REGISTER_SEARCH_URL}) (Polish government site).
 
 Email: ${CONTACT_EMAIL}
 Website: ${DOMAIN}
