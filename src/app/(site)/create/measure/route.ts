@@ -11,7 +11,7 @@ const Input = z.object({
 });
 
 export function POST(request: Request) {
-  return apiRoute(request, "quote", async () => {
+  return apiRoute(request, "measure_message", async () => {
     const parsed = Input.safeParse(await jsonBody(request, 4096));
     if (!parsed.success) throw new AppError("validation_failed", "Invalid message layout input.", { status: 400 });
     const { fits, lines, maxLines } = renderer.measureMessage(parsed.data);

@@ -4,10 +4,11 @@ import path from "node:path";
 import type { McpServer } from "@modelcontextprotocol/server";
 import sharp from "sharp";
 import { publicError } from "@/core/input-errors";
-import type { PreparedOrder } from "@/core/schemas";
+import type { ErrorCode, PreparedOrder } from "@/core/schemas";
 import { SITE_URL } from "@/lib/site";
 import { AppError, type RateLimitBucket, type RequestContext } from "@/server/contracts";
 import { catalogDesigns } from "@/server/http/catalog";
+import { recordTraffic } from "@/server/http/traffic";
 import { cancelOrder, createCheckout, getOrderView, getPreview, prepareOrder, quoteOrder } from "@/server/orders/service";
 import { withIdempotency } from "@/server/security/idempotency";
 import { ipHash } from "@/server/security/ip";
@@ -81,6 +82,9 @@ export function registerPostcardTools(server: McpServer, context: RequestContext
       inputSchema: { "~standard": { ...inputSchema["~standard"], validate: (input: unknown) => ({ value: input }) } },
       _meta: name === "prepare_postcard" || name === "get_checkout_link" ? ui : undefined,
     }, async (input) => {
+      const start = performance.now();
+      let status = 200;
+      let errorCode: ErrorCode | undefined;
       try {
         await limitTool(name, context, input);
         const structured = await execute(name, parseToolInput(name, input), context);
@@ -90,8 +94,12 @@ export function registerPostcardTools(server: McpServer, context: RequestContext
         const images = await previewImages(structured as PreparedOrder).catch(() => []);
         return { structuredContent: structured, content: [text, ...images], _meta: ui };
       } catch (error) {
-        const { details: structured } = publicError(error);
+        const { status: errorStatus, details: structured } = publicError(error);
+        status = errorStatus;
+        errorCode = structured.code;
         return { isError: true, structuredContent: structured, content: [{ type: "text" as const, text: JSON.stringify(structured) }] };
+      } finally {
+        recordTraffic("scp.mcp.tool", name, start, status, errorCode);
       }
     });
   }

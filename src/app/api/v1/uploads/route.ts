@@ -25,7 +25,7 @@ async function uploadBody(request: Request): Promise<unknown> {
 }
 
 export function POST(request: Request) {
-  return apiRoute(request, "upload", async (context) => {
+  return apiRoute(request, "upload_photo", async (context) => {
     const input = await uploadBody(request);
     const hash = createHash("sha256").update(JSON.stringify(input)).digest("hex");
     const result = await withIdempotency("upload", context.idempotencyKey, hash, async () => ({

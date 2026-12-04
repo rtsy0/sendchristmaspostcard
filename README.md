@@ -127,4 +127,12 @@ Add this to `.cursor/mcp.json` in your project or `~/.cursor/mcp.json` for a glo
 curl -fsS -H 'Accept: text/markdown' https://sendchristmaspostcard.com/
 ```
 
+## API and MCP traffic in Vercel
+
+- **Request volume.** Open the production project's **Observability → CDN Requests** view and compare `/mcp` and `/api/v1/*`. This includes cached catalog requests. Use **Functions** for route-level invocations and errors. [Vercel Observability](https://vercel.com/docs/observability/insights)
+- **REST operations.** In **Logs**, select **Production** and search for `scp.rest.request`. Each request handled by the shared REST rate limiter records the operation, HTTP status, duration in milliseconds, and an application error code when available.
+- **MCP tools.** Search for `scp.mcp.tool` in the same view. A tool result can contain an error inside HTTP 200. Use the event's `outcome` and `errorCode` to diagnose it. `status` describes the tool result, while Vercel's request status describes the transport. MCP initialization, discovery, and resource reads are counted in CDN requests. [Vercel Runtime Logs](https://vercel.com/docs/logs/runtime)
+
+Add an operation name or error code to either log search to narrow it. Server errors use Vercel's Error severity. Application log messages contain fixed labels and timings and omit request URLs, headers, payloads, and private order references.
+
 Contact [hello@sendchristmaspostcard.com](mailto:hello@sendchristmaspostcard.com). This repository uses the [MIT License](./LICENSE).
