@@ -70,10 +70,10 @@ export const PhotoFrontSchema = z.object({
   uploadId: z.string().min(1).max(64).describe("Id returned by upload_photo / POST /api/v1/uploads."),
   fit: z
     .enum(PHOTO_FITS)
-    .default("frame")
-    .describe('"frame" = photo inside a festive frame (any aspect ratio, no cropping, no white bars). "cover" = fill the card, centre-crop. "full" = fill the card edge to edge, letterboxed with a blurred fill.'),
-  frameDesignId: z.string().max(64).optional().describe('Frame style for fit="frame". Defaults to a classic frame.'),
-  greetingLang: LangSchema.optional().describe("Adds a greeting banner to the frame."),
+    .default("cover")
+    .describe('"cover" (default) = plain photo with no frame, filling the card edge to edge and centre-cropped to its shape (an image of 1819 × 1311 px landscape or 1311 × 1819 px portrait fits exactly). "full" = the whole photo, uncropped, centred on a blurred copy of itself. "frame" = the whole photo inside a festive frame (see frameDesignId).'),
+  frameDesignId: z.string().max(64).optional().describe('Only for fit="frame": a design id of kind "frame" from list_designs. Defaults to frame-evergreen. Ignored by "cover" and "full".'),
+  greetingLang: LangSchema.optional().describe('Optional greeting caption; omit it for no caption (the default). Prints the greeting in this language inside the frame for fit="frame", or as white text on a dark band along the bottom of the photo for "cover" and "full".'),
 });
 export const FrontSchema = z.discriminatedUnion("type", [DesignFrontSchema, PhotoFrontSchema]);
 export type Front = z.infer<typeof FrontSchema>;

@@ -380,6 +380,26 @@ describe.skipIf(!hasDb)("orders with Postgres and sandbox payments", () => {
     expect(payments.refund).toHaveBeenCalledTimes(1);
   });
 
+  it("warns when a frame is named without fit \"frame\", since photo fronts now default to a plain photo", async () => {
+    const { service, ctx, storage } = setup();
+    const id = `up_${randomUUID().replaceAll("-", "")}`;
+    uploadIds.push(id);
+    const blobKey = `test/upload/${id}.jpg`;
+    await storage.putPrivate(blobKey, await sharp({ create: { width: 400, height: 320, channels: 3, background: "#456721" } }).jpeg().toBuffer(), "image/jpeg");
+    await db.insert(uploads).values({ id, mode: "test", blobKey, width: 400, height: 320, sha256: "fixture", expiresAt: new Date(Date.now() + 3600000) });
+    const prepare = async (front: Record<string, unknown>) => {
+      const idempotencyKey = randomUUID();
+      keys.push(idempotencyKey);
+      const prepared = await service.prepareOrder({ ...input, card: { ...input.card, front: { type: "photo", uploadId: id, ...front } } }, { ...ctx, idempotencyKey });
+      refs.push(prepared.order.ref);
+      return prepared.warnings;
+    };
+    const ignored = expect.stringMatching(/frameDesignId is ignored.*fit.*"frame"/);
+    expect(await prepare({ frameDesignId: "frame-lights" })).toContainEqual(ignored);
+    expect(await prepare({ fit: "frame", frameDesignId: "frame-lights" })).not.toContainEqual(ignored);
+    expect(await prepare({})).not.toContainEqual(ignored);
+  });
+
   it("rejects live preparation when live mode is disabled", async () => {
     const { service, ctx } = setup();
     await expect(service.prepareOrder({ ...input, mode: "live" }, ctx)).rejects.toMatchObject({ code: "live_mode_unavailable" });
