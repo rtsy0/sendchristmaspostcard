@@ -91,7 +91,10 @@ Authentication uses the `x-api-key` header. Rate limit: 150 requests per 10 minu
 
 **Proof.** `scripts/printone-v3-proof.ts` creates one draft item whose `front` and `back` are public
 image URLs (by default the sample files under `https://sendchristmaspostcard.com/print-examples/`),
-saves its PDF preview, then cancels it. See the header of the script.
+finds it in the campaign listing (`filter.draft=$eq:true`) and reports its status. Drafts created via the
+API are not addressable by id (`GET`, `/preview` and `/cancel` answer 404), so the script cannot fetch a
+PDF preview or cancel the draft: delete it in the print.one portal. It never sends an item. See the header
+of the script.
 
 ## Artwork requirements (print.one)
 

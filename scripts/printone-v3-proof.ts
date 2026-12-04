@@ -1,5 +1,5 @@
 /**
- * print.one v3 proof: one DRAFT item through the exact request path the live adapter uses, then cleanup.
+ * print.one v3 proof: one DRAFT item through the exact request path the live adapter uses. It never sends a card.
  *
  *   PRINTONE_PROOF_CAMPAIGN=cmp_… PRINTONE_API_KEY=… npx tsx scripts/printone-v3-proof.ts
  *
@@ -10,17 +10,19 @@
  *       https://sendchristmaspostcard.com/print-examples/a6-{front|back}.png
  *       (print.one fetches the URLs itself, so localhost does not work)
  *   PRINTONE_PROOF_OUT=<dir>               default: a new folder under the OS temp dir
- *   PRINTONE_PROOF_KEEP=1                  leave the draft in place
  *
  * What it does:
  *   1. GET the campaign and print its products, finishes, designs and status.
  *   2. Check that both image URLs answer 200 with an image, and save a copy of each.
  *   3. POST one item with `draft: true`, a sample Dutch recipient and mergeVariables { front, back } = the
- *      two URLs, built with the production buildItemRequest. A draft is never delivered unless someone
- *      calls …/items/{id}/send, which this script never does.
- *   4. List the campaign's draft items to check that `mergeVariables.back` comes back unchanged (the
- *      adapter's duplicate check reads our token from it), then poll the item's PDF preview and save it.
- *   5. Cancel the draft (unless PRINTONE_PROOF_KEEP=1).
+ *      two URLs, built with the production buildItemRequest. The request is refused locally unless it is a
+ *      draft without a send date. A draft is never delivered unless someone calls …/items/{id}/send, which
+ *      this script never does.
+ *   4. Find the draft in the campaign item listing (`filter.draft`), report its status, and check that
+ *      `mergeVariables.back` comes back unchanged (the adapter's duplicate check reads our token from it).
+ *   5. Print how to remove the draft. print.one v3 does not address API drafts by id: GET /items/{id},
+ *      …/preview and …/cancel all answer 404. So the script cannot fetch a PDF preview or cancel the
+ *      draft; it has to be deleted in the print.one portal.
  * The API key is never printed or written to disk.
  */
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
@@ -30,6 +32,7 @@ import sharp from "sharp";
 import type { Format } from "@/core/constants";
 import { PRINTONE_CANVAS, buildItemRequest, createPrintOneClient } from "@/server/fulfillment/printone";
 import type { PrintOneCampaign, PrintOneItem, PrintOnePage } from "@/server/fulfillment/printone-types";
+import { assertDraftRequest, draftCleanupGuidance, draftListQueries, summarizeListedDraft } from "./printone-proof-helpers";
 
 const SAMPLE_BASE = "https://sendchristmaspostcard.com/print-examples";
 
@@ -58,7 +61,6 @@ async function main() {
   const campaignId = env("PRINTONE_PROOF_CAMPAIGN");
   const format: Format = "a6";
   if (!apiKey || !campaignId) throw new Error("Set PRINTONE_API_KEY and PRINTONE_PROOF_CAMPAIGN.");
-  const keep = env("PRINTONE_PROOF_KEEP") === "1";
   const frontUrl = env("PRINTONE_PROOF_FRONT_URL") ?? `${SAMPLE_BASE}/${format}-front.png`;
   const backUrl = env("PRINTONE_PROOF_BACK_URL") ?? `${SAMPLE_BASE}/${format}-back.png`;
   const out = env("PRINTONE_PROOF_OUT") ?? await mkdtemp(path.join(tmpdir(), "printone-proof-"));
@@ -91,6 +93,7 @@ async function main() {
       address: { name: "Proef Ontvanger", line1: "Damrak 1", postalCode: "1012 LG", city: "Amsterdam", country: "NL" },
       frontUrl, backUrl, draft: true,
     });
+    assertDraftRequest(request);
     const created = await client.addItem(campaignId, request);
     if (!created.ok) throw new Error(`POST item failed: HTTP ${created.status} ${JSON.stringify(created.body)}`);
     item = data<PrintOneItem>(created.body)!;
@@ -102,42 +105,27 @@ async function main() {
     console.log("Draft item:", JSON.stringify(report.item, null, 2));
     if (item.draft !== true) console.warn("WARNING: print.one did not mark the item as a draft. Cancel it in the portal now.");
 
-    // 4a. Does the list view carry the back URL unchanged? (duplicate check depends on it)
-    const listed = await client.listItems(campaignId, {
-      "filter.draft": "$eq:true", "filter.createdAt": `$gte:${new Date(createdAt.getTime() - 10 * 60_000).toISOString()}`, limit: "200",
-    });
-    const mine = (listed.body as PrintOnePage<PrintOneItem> | null)?.data?.find((i) => i.id === item!.id);
-    report.listCheck = { httpStatus: listed.status, found: Boolean(mine), backUnchanged: mine?.mergeVariables?.back === backUrl, frontUnchanged: mine?.mergeVariables?.front === frontUrl };
-    console.log("List check:", JSON.stringify(report.listCheck));
-
-    // 4b. Preview PDF (print.one renders asynchronously; 404 until ready)
-    for (let attempt = 1; attempt <= 24; attempt++) {
-      const preview = await client.previewItem(campaignId, item.id);
-      if (preview.pdf) {
-        const file = path.join(out, "item-preview.pdf");
-        await writeFile(file, preview.pdf);
-        report.preview = { file, bytes: preview.pdf.length, attempts: attempt };
-        break;
-      }
-      report.preview = { httpStatus: preview.status, attempts: attempt };
-      if (preview.status !== 404 && preview.status !== 0) break;
-      await new Promise((resolve) => setTimeout(resolve, 5_000));
+    // 4. Drafts are only visible in the campaign listing with a draft filter (GET /items/{id} answers 404).
+    const since = new Date(createdAt.getTime() - 10 * 60_000);
+    const attempts: { query: string; httpStatus: number }[] = [];
+    for (const query of draftListQueries(since)) {
+      const listed = await client.listItems(campaignId, query);
+      attempts.push({ query: `filter.draft=${query["filter.draft"]}`, httpStatus: listed.status });
+      if (!listed.ok) continue;
+      report.listCheck = { attempts, ...summarizeListedDraft(listed.body as PrintOnePage<PrintOneItem> | null, { itemId: item.id, frontUrl, backUrl }) };
+      break;
     }
-    console.log("Preview:", JSON.stringify(report.preview));
-    const after = await client.getItem(campaignId, item.id);
-    const latest = data<PrintOneItem>(after.body);
-    report.itemAfterPreview = { httpStatus: after.status, status: latest?.status, friendlyStatus: latest?.friendlyStatus, errors: latest?.errors, warnings: latest?.warnings };
+    report.listCheck ??= { attempts, found: false };
+    console.log("List check:", JSON.stringify(report.listCheck));
   } finally {
-    // 5. Cleanup
-    if (!keep && item) {
-      const res = await client.cancelItem(campaignId, item.id);
-      report.cleanup = { cancelItem: res.status };
-      console.log("Cleanup:", JSON.stringify(report.cleanup));
-      if (!res.ok) console.warn("Draft was not cancelled. Cancel it in the portal.");
+    // 5. Cleanup has to happen by hand: the API cannot preview, cancel or delete an API draft.
+    if (item) {
+      report.cleanup = { manual: true, itemId: item.id, guidance: draftCleanupGuidance(campaignId, item.id) };
+      console.warn(draftCleanupGuidance(campaignId, item.id).join("\n"));
     }
     report.finishedAt = new Date().toISOString();
     await writeFile(path.join(out, "report.json"), JSON.stringify(report, null, 2));
-    console.log(`Saved artwork, preview and report.json in ${out}`);
+    console.log(`Saved artwork and report.json in ${out}`);
   }
 }
 
