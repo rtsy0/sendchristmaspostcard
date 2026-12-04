@@ -1,0 +1,260 @@
+import {
+  BLOCKED_COUNTRIES,
+  CHRISTMAS_YEAR,
+  CURRENCIES,
+  CUTOFF_RULES,
+  FORMATS,
+  LIMITS,
+  LOCAL_CUTOFF_RULES,
+  LOCAL_ROUTES,
+  PRICES,
+  PRINT_SPECS,
+} from "@/core/constants";
+import { COUNTRY_NAMES } from "@/core/countries";
+import { formatMoney } from "@/core/money";
+import {
+  CONTACT_EMAIL,
+  DESCRIPTION,
+  DISCOVERY_PATHS,
+  REPOSITORY_URL,
+  SITE_NAME,
+  SKILL_DESCRIPTION,
+  SKILL_NAME,
+  TEST_CARD,
+  publicUrl,
+} from "./site";
+
+function countryNames(countries: readonly string[]) {
+  return countries.map((code) => COUNTRY_NAMES[code]).join(", ");
+}
+
+export const STARTING_PRICE = formatMoney(PRICES.EUR.europe, "EUR");
+
+const productSummary = `${DESCRIPTION} Choose a design or upload a photo, add a message and a recipient address, and preview both sides before checkout. Cards are printed in the Netherlands, the US or the UK depending on destination.`;
+const testMode = `Use \`mode: "test"\` for a sandbox order. Pay with Stripe's test card ${TEST_CARD}, any future expiry date and any three-digit CVC. Test orders are never printed or mailed. Use \`mode: "live"\` only when live ordering is available and the customer wants a real, paid order.`;
+
+function priceAndCutoffTables() {
+  const priceRows = CURRENCIES.map((currency) =>
+    `| ${currency} | ${formatMoney(PRICES[currency].europe, currency)} | ${formatMoney(PRICES[currency].world, currency)} |`,
+  );
+  const baselineCutoffs = CUTOFF_RULES.map(({ countries, orderBy, deliveryDays }) => {
+    const destination = typeof countries !== "string"
+      ? countryNames(countries)
+      : countries === "europe-rest" ? "Other European destinations" : "Other worldwide destinations";
+    return `| ${destination} | ${orderBy} | ${deliveryDays.join("–")} |`;
+  });
+  const localCutoffs = LOCAL_ROUTES.flatMap(({ provider, countries, formats }) =>
+    LOCAL_CUTOFF_RULES[provider]
+      .filter((rule) => rule.countries.some((country) => countries.includes(country)))
+      .map(({ countries, orderBy, deliveryDays }) =>
+        `| ${countryNames(countries)} (${formats.map((format) => format.toUpperCase()).join(", ")}) | ${orderBy} | ${deliveryDays.join("–")} |`,
+      ),
+  );
+
+  return [
+    "## Prices",
+    "Prices are per postcard and include printing, postage and VAT. The checkout currency is fixed when you prepare an order.",
+    ["| Currency | Europe | Rest of world |", "| --- | ---: | ---: |", ...priceRows].join("\n"),
+    `## Christmas ${CHRISTMAS_YEAR} order-by dates`,
+    "Order by 23:59 Europe/Warsaw on the listed date for likely delivery before Christmas. Delivery estimates are business days after printing.",
+    [
+      "| Destination | Order by | Delivery estimate |",
+      "| --- | --- | --- |",
+      ...baselineCutoffs,
+    ].join("\n"),
+    "These later cutoffs apply when the local print route is active for the destination and format. The order's quote gives its current estimate.",
+    ["| Local route | Order by | Delivery estimate |", "| --- | --- | --- |", ...localCutoffs].join("\n"),
+    `Service is unavailable for ${countryNames(BLOCKED_COUNTRIES)}.`,
+  ].join("\n\n");
+}
+
+const formatSummary = FORMATS.map((format) => {
+  const label = format === "a6" ? "Classic A6 (landscape or portrait)" : "Square";
+  return `${label}: ${PRINT_SPECS[format].trimMm.join(" × ")} mm`;
+}).join(". ");
+
+const sizesAndLimits = `## Sizes and limits
+
+${formatSummary}. US local production uses a 4 × 6 in classic postcard.
+
+Up to ${LIMITS.maxRecipients} recipients per order, ${LIMITS.maxMessageChars} characters per message and ${LIMITS.maxFromChars} characters for the optional From line. Photo uploads support JPEG, PNG, WebP and HEIC and are limited to ${LIMITS.maxUploadBytes / (1024 * 1024)} MB. A photo can be framed, centre-cropped or fitted with a blurred background.`;
+
+const flow = `## Send a postcard in three calls
+
+1. **Quote** with REST \`POST /api/v1/quotes\` or MCP \`quote_postcard\`. Send one country code per card and the buyer currency. Read the total, order-by dates and delivery estimates.
+2. **Prepare** with REST \`POST /api/v1/orders\` or MCP \`prepare_postcard\`. Supply the explicit mode, card and recipient addresses. Review the front and back previews and pass \`payment.checkoutUrl\` to the human for Stripe Checkout. Prepare does not charge or print a card.
+3. **Check status** with REST \`GET /api/v1/orders/{ref}\` or MCP \`get_order_status\` after the human pays. Keep the order reference and preview URLs private. The status view omits recipient names, addresses and messages.
+
+Choose a design with \`GET /api/v1/designs\` or \`list_designs\`, or upload a photo with \`POST /api/v1/uploads\` or \`upload_photo\` before preparing.`;
+
+const operations = [
+  ["GET /api/v1/designs", "list_designs", "Browse card designs and photo frames."],
+  ["POST /api/v1/uploads", "upload_photo", "Upload a photo and receive an upload ID."],
+  ["POST /api/v1/quotes", "quote_postcard", "Get VAT-inclusive totals and delivery estimates."],
+  ["POST /api/v1/orders", "prepare_postcard", "Prepare an order with previews and hosted checkout."],
+  ["GET /api/v1/orders/{ref}", "get_order_status", "Retrieve the order's status using its private reference."],
+  ["POST /api/v1/orders/{ref}/checkout", "get_checkout_link", "Get a Stripe Checkout link for a payable order."],
+  ["POST /api/v1/orders/{ref}/pay", "pay_with_mpp", "Pay with Machine Payments Protocol where enabled and explicitly authorized."],
+  ["POST /api/v1/orders/{ref}/cancel", "cancel_order", "Request cancellation before submission to print."],
+  ["GET /api/v1/cutoffs", "—", "Read destination cutoffs and delivery estimates."],
+  ["GET /api/v1/prices", "—", "Read the currency and destination price table."],
+] as const;
+
+export const MCP_TOOL_NAMES = operations.map(([, tool]) => tool).filter((tool) => tool !== "—");
+
+function operationTable(mcpOnly = false) {
+  const header = mcpOnly
+    ? ["| MCP tool | Purpose |", "| --- | --- |"]
+    : ["| REST | MCP tool | Purpose |", "| --- | --- | --- |"];
+  const rows = mcpOnly
+    ? operations.filter(([, tool]) => tool !== "—").map(([, tool, purpose]) => `| \`${tool}\` | ${purpose} |`)
+    : operations.map(([rest, tool, purpose]) => `| \`${rest}\` | \`${tool}\` | ${purpose} |`);
+  return [...header, ...rows].join("\n");
+}
+
+const openApiSummary = `## OpenAPI 3.1 operation summary
+
+[OpenAPI JSON](${publicUrl(DISCOVERY_PATHS.openApi)}) is the machine-readable contract. Guest REST calls need no API key. Send JSON unless using the multipart photo upload. Send an \`Idempotency-Key\` on order writes and reuse it only when retrying the same operation. Errors use RFC 9457 problem details, with a \`code\` and actionable error information.
+
+${operationTable()}`;
+
+export type FaqEntry = { question: string; answer: string };
+
+export const FAQ_SUMMARY: readonly FaqEntry[] = [
+  {
+    question: "How much does a postcard cost?",
+    answer: `Postcards start at ${STARTING_PRICE} per card to Europe. The price includes printing, postage and VAT. Use the pricing table or request a quote for your currency and destinations.`,
+  },
+  {
+    question: "Will it arrive before Christmas?",
+    answer: "The order-by date depends on the destination and format. A quote provides the estimate and indicates whether delivery before Christmas is likely.",
+  },
+  {
+    question: "Can I try the service without sending a card?",
+    answer: testMode,
+  },
+  {
+    question: "Can I cancel or get a refund?",
+    answer: "Cancel before submission to print for a full refund. If one recipient is rejected during address or moderation checks, that card is refunded. Request a free reprint or a refund for a lost or damaged card within 30 days. If you ordered by the published cutoff and it has not arrived by December 31, request a free resend or a refund.",
+  },
+  {
+    question: "What happens if the address is undeliverable?",
+    answer: "Undeliverable postcards are not returned. You can add a short From line to the card.",
+  },
+];
+
+export function faqMarkdown(entries: readonly FaqEntry[] = FAQ_SUMMARY) {
+  return entries.map(({ question, answer }) => `### ${question}\n\n${answer}`).join("\n\n");
+}
+
+const discoveryLinks = `## Links
+
+- [OpenAPI 3.1](${publicUrl(DISCOVERY_PATHS.openApi)}): REST endpoints and schemas
+- [MCP Streamable HTTP endpoint](${publicUrl(DISCOVERY_PATHS.mcp)}): guest tool access
+- [Agent quickstart](${publicUrl("/agents.md")}): REST and MCP workflow
+- [Pricing and Christmas cutoffs](${publicUrl("/pricing.md")}): VAT-inclusive prices and delivery estimates
+- [Authentication](${publicUrl("/auth.md")}): guest access and payment
+- [FAQ](${publicUrl("/faq.md")}): shipping, test orders and refunds
+- [Agent skill](${publicUrl(DISCOVERY_PATHS.skill)}): instructions for preparing a postcard
+- [API catalog](${publicUrl(DISCOVERY_PATHS.apiCatalog)}): machine-readable endpoint index
+- [GitHub](${REPOSITORY_URL}): source and client configuration examples
+- [Contact](mailto:${CONTACT_EMAIL}): customer support`;
+
+export function llmsText(full = false) {
+  const sections = [
+    `# ${SITE_NAME}\n\n> ${DESCRIPTION}`,
+    productSummary,
+    priceAndCutoffTables(),
+    sizesAndLimits,
+    flow,
+    `## Test mode\n\n${testMode}`,
+    discoveryLinks,
+  ];
+  if (full) sections.push(openApiSummary, `## FAQ\n\n${faqMarkdown()}`);
+  else sections.push(`## Optional\n\n- [Full agent reference](${publicUrl("/llms-full.txt")}): REST operation summary and FAQ`);
+  return sections.join("\n\n") + "\n";
+}
+
+const authSummary = `REST and MCP guest access require no account, login, API key or OAuth. Keep the private order reference, hosted checkout link and preview URLs with the person placing the order. The reference grants access to that order's status and supported order actions.
+
+Stripe hosts checkout. If Machine Payments Protocol is enabled, use it only after the payer explicitly authorizes the amount. Orders require an explicit mode.
+
+${testMode}`;
+
+const mcpIntro = `Connect to [${publicUrl(DISCOVERY_PATHS.mcp)}](${publicUrl(DISCOVERY_PATHS.mcp)}) using Streamable HTTP. No credentials are required. Use \`tools/list\` to retrieve tool schemas and \`tools/call\` to invoke a tool.`;
+
+export const MARKDOWN_PAGES = {
+  "/": {
+    twin: "/index.md",
+    title: SITE_NAME,
+    description: DESCRIPTION,
+    body: () => `${productSummary}\n\nFrom ${STARTING_PRICE} per card, including VAT and postage.\n\n${sizesAndLimits}\n\n${discoveryLinks}`,
+  },
+  "/pricing": {
+    twin: "/pricing.md",
+    title: "Postcard pricing and Christmas cutoffs",
+    description: "VAT-inclusive postcard prices, delivery estimates and order-by dates.",
+    body: priceAndCutoffTables,
+  },
+  "/auth": {
+    twin: "/auth.md",
+    title: "Authentication and payments",
+    description: "Guest access, private order references and test checkout.",
+    body: () => authSummary,
+  },
+  "/agents": {
+    twin: "/agents.md",
+    title: "Send Christmas Postcard for agents",
+    description: "Quote, prepare and track a postcard through REST or MCP.",
+    body: () => `${flow}\n\n## Test mode\n\n${testMode}\n\n${discoveryLinks}`,
+  },
+  "/faq": {
+    twin: "/faq.md",
+    title: "Frequently asked questions",
+    description: "Answers about postcard prices, delivery and refunds.",
+    body: () => faqMarkdown(),
+  },
+  "/docs/api": {
+    twin: "/docs/api.md",
+    title: "REST API quickstart",
+    description: "REST endpoints for sending Christmas postcards.",
+    body: () => `${flow}\n\n${openApiSummary}\n\n## Test mode\n\n${testMode}`,
+  },
+  "/docs/mcp": {
+    twin: "/docs/mcp.md",
+    title: "MCP quickstart",
+    description: "Connect an MCP client and use the postcard tools.",
+    body: () => `${mcpIntro}\n\n${operationTable(true)}\n\n${flow}\n\n## Test mode\n\n${testMode}`,
+  },
+} satisfies Record<string, { twin: string; title: string; description: string; body: () => string }>;
+
+export type MarkdownPage = keyof typeof MARKDOWN_PAGES;
+
+export function getMarkdownPage(path: string): MarkdownPage | undefined {
+  return Object.hasOwn(MARKDOWN_PAGES, path) ? path as MarkdownPage : undefined;
+}
+
+export function pageMarkdown(path: MarkdownPage) {
+  const { title, description, body } = MARKDOWN_PAGES[path];
+  return `---\ntitle: ${JSON.stringify(title)}\ndescription: ${JSON.stringify(description)}\n---\n\n# ${title}\n\n${body()}\n`;
+}
+
+export const SKILL_MARKDOWN = `---
+name: ${SKILL_NAME}
+description: ${SKILL_DESCRIPTION}
+---
+
+# Send Christmas Postcard
+
+${flow}
+
+## Confirm details
+
+Ask for missing address fields. Confirm the recipient, design or photo, message and mode with the user before preparing. Review the back preview for each recipient before handing over the hosted checkout link. Keep references and signed previews private.
+
+## Test orders
+
+${testMode}
+
+${discoveryLinks}
+`;
