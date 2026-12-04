@@ -31,7 +31,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/o/
   }
   const { order, quote, backs } = review;
   const payable = order.status === "awaiting_payment";
-  const cancellable = ["awaiting_payment", "paid", "held_for_review", "submitted"].includes(order.status);
+  const cancellable = ["awaiting_payment", "paid", "held_for_review", "submitted", "failed"].includes(order.status);
   return (
     <>
       <PageHeader title="Your postcard order" lead={statusLabels[order.status]} />
@@ -40,7 +40,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/o/
           {order.mode === "test" && <p className={styles.notice}><strong>TEST order</strong> · Use <strong>4242 4242 4242 4242</strong> in Stripe Checkout. No postcard will be printed or mailed.</p>}
           {query.paid === "1" && payable && <p role="status">Waiting for Stripe to confirm the payment. <a href={`/o/${ref}`}>Refresh status</a></p>}
           {query.checkout && <p className={styles.error} role="alert">Checkout is currently unavailable. Try again if this order is still awaiting payment.</p>}
-          {query.cancel && <p className={styles.error} role="alert">{query.cancel === "confirmation" ? "Confirm cancellation before submitting." : "This order could not be fully cancelled."}</p>}
+          {query.cancel && <p className={styles.error} role="alert">{query.cancel === "confirmation" ? "Confirm cancellation before submitting." : "No remaining card could be cancelled."}</p>}
           <section aria-label="Order progress" className={styles.panel}>
             <h2>Order status</h2>
             {stages.includes(order.status) ? (
@@ -61,8 +61,8 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/o/
             <h2>Order total · {quote.total.formatted}</h2>
             <table className={styles.summaryTable}>
               <thead><tr><th>Destination</th><th>Status</th><th>Price</th></tr></thead>
-              <tbody>{order.recipients.map(({ index, country, status }) => (
-                <tr key={index}><td>{COUNTRY_NAMES[country] ?? country}</td><td>{status.replaceAll("_", " ")}</td><td>{quote.lines[index]?.unitPrice.formatted}</td></tr>
+              <tbody>{order.recipients.map(({ index, country, status, refundStatus }) => (
+                <tr key={index}><td>{COUNTRY_NAMES[country] ?? country}</td><td>{status.replaceAll("_", " ")}{refundStatus === "pending" ? " · Refund pending" : refundStatus === "refunded" ? " · Refunded" : ""}</td><td>{quote.lines[index]?.unitPrice.formatted}</td></tr>
               ))}</tbody>
             </table>
             {quote.notes.map((note) => <p key={note} className={styles.hint}>{note}</p>)}

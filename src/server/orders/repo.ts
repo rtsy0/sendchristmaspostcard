@@ -3,6 +3,7 @@ import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, or, sql } from "drizz
 import type { Mode, ProviderName } from "@/core/constants";
 import { AppError } from "@/server/contracts";
 import { db } from "@/server/db/client";
+import type { ChargeRefund } from "@/server/payments/stripe";
 import { orderEvents, orders, recipients, type NewOrderRow, type NewRecipientRow, type OrderRow, type RecipientRow } from "@/server/db/schema";
 
 export type OrderRecord = OrderRow & { recipients: RecipientRow[] };
@@ -34,6 +35,24 @@ export async function readOrder(ref: string): Promise<OrderRecord | null> {
   if (!order) return null;
   const items = await db.select().from(recipients).where(eq(recipients.orderId, order.id)).orderBy(asc(recipients.index));
   return { ...order, recipients: items };
+}
+
+// A refund webhook must be able to record the Stripe fact while another request owns the order lease.
+export async function storeChargeRefund(ref: string, mode: Mode, intent: string, observed: ChargeRefund) {
+  const match = and(eq(orders.ref, ref), eq(orders.mode, mode),
+    or(isNull(orders.stripePaymentIntentId), eq(orders.stripePaymentIntentId, intent)));
+  const fields = { intent: orders.stripePaymentIntentId, refunds: orders.stripeChargeRefunds };
+  if (!observed.full && !observed.amount) {
+    const [row] = await db.select(fields).from(orders).where(match);
+    return row;
+  }
+  const [row] = await db.update(orders).set({
+    stripeChargeRefunds: sql`${orders.stripeChargeRefunds} || jsonb_build_object(${intent}::text, jsonb_build_object(
+      'amount', greatest(coalesce((${orders.stripeChargeRefunds} -> ${intent}::text ->> 'amount')::integer, 0), ${observed.amount}::integer),
+      'full', coalesce((${orders.stripeChargeRefunds} -> ${intent}::text ->> 'full')::boolean, false) or ${observed.full}::boolean
+    ))`,
+  }).where(match).returning(fields);
+  return row;
 }
 
 export async function findDraftRef(mode: Mode, key: string, since: Date) {

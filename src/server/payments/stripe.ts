@@ -16,7 +16,7 @@ export interface OrderPayments {
   readCheckout(mode: Mode, id: string): Promise<CheckoutState>;
   readChargeRefund(mode: Mode, paymentIntentId: string): Promise<ChargeRefund>;
   expireCheckout(mode: Mode, id: string): Promise<void>;
-  refund(mode: Mode, paymentIntentId: string, key: string, amount?: number): Promise<void>;
+  refund(mode: Mode, paymentIntentId: string, key: string, amount?: number, reconcile?: boolean): Promise<void>;
 }
 
 const stripeClients = new Map<Mode, { key: string; stripe: Stripe }>();
@@ -136,10 +136,17 @@ export const stripePayments: OrderPayments = {
       if (status !== "expired") throw new AppError("order_not_cancellable", "The checkout is no longer open.", { status: 409 });
     }
   },
-  async refund(mode, paymentIntentId, key, amount) {
+  async refund(mode, paymentIntentId, key, amount, reconcile = false) {
     const stripe = stripeFor(mode);
     try {
-      const refund = await stripe.refunds.create({ payment_intent: paymentIntentId, amount }, { idempotencyKey: key });
+      if (reconcile) {
+        for await (const refund of stripe.refunds.list({ payment_intent: paymentIntentId, limit: 100 })) {
+          if (refund.metadata?.scp_operation === key && refund.status !== "failed" && refund.status !== "canceled") return;
+        }
+      }
+      const refund = await stripe.refunds.create({
+        payment_intent: paymentIntentId, amount, metadata: { scp_operation: key },
+      }, { idempotencyKey: key });
       if (refund.status === "failed" || refund.status === "canceled") throw paymentError(false);
     } catch (error) {
       if (error instanceof AppError) throw error;

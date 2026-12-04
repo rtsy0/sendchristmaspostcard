@@ -4,7 +4,7 @@ import { nextPrintRun } from "@/core/cutoffs";
 import { transition } from "@/core/order-state";
 import type { BlobStore } from "@/server/contracts";
 import { db } from "@/server/db/client";
-import { orders, uploads } from "@/server/db/schema";
+import { orders, recipients, uploads } from "@/server/db/schema";
 import type { CheckoutState, OrderPayments } from "@/server/payments/stripe";
 import { purgeIdempotencyKeys } from "@/server/security/idempotency";
 import { acceptsTrackingStatus, advanceOrderStatus, type createFulfilmentWorker } from "./fulfil";
@@ -34,11 +34,12 @@ async function redact(op: OrderOperation, now: Date, storage: BlobStore) {
   });
 }
 
-export async function runOrderSweep(now: Date, { storage, payments, worker, reconcileCheckout }: {
+export async function runOrderSweep(now: Date, { storage, payments, worker, reconcileCheckout, resumeWholeRefund }: {
   storage: BlobStore;
   payments: OrderPayments;
   worker: ReturnType<typeof createFulfilmentWorker>;
   reconcileCheckout: (op: OrderOperation, at: Date) => Promise<CheckoutState | null>;
+  resumeWholeRefund: (op: OrderOperation) => Promise<void>;
 }) {
   const deadline = Date.now() + 40_000;
   const paidBefore = new Date(now.getTime() - 10 * 60 * 1000);
@@ -50,10 +51,16 @@ export async function runOrderSweep(now: Date, { storage, payments, worker, reco
         isNull(orders.checkoutReconciledAt), lte(orders.checkoutReconciledAt, new Date(now.getTime() - CHECKOUT_RECONCILE_INTERVAL_MS)),
       )),
     ))).orderBy(asc(sql`coalesce(${orders.checkoutReconciledAt}, ${orders.createdAt})`)),
-    db.select({ ref: orders.ref }).from(orders).where(and(eq(orders.status, "paid"), lte(orders.updatedAt, paidBefore)))
-      .orderBy(asc(orders.updatedAt)).limit(25),
-    db.select({ ref: orders.ref }).from(orders).where(inArray(orders.status, ["submitted", "printed"]))
-      .orderBy(asc(orders.updatedAt)).limit(50),
+    db.select({ ref: orders.ref }).from(orders).where(and(lte(orders.updatedAt, paidBefore), or(
+      inArray(orders.status, ["paid", "failed"]),
+      and(isNotNull(orders.stripeRefundRequestedIntentId), sql`${orders.status} <> 'refunded'`),
+      sql`exists (select 1 from ${recipients} where ${recipients.orderId} = ${orders.id}
+        and (${recipients.cancelRequestedAt} is not null or (${recipients.refundRequestedAt} is not null and ${recipients.refundedAt} is null)))`,
+    ))).orderBy(asc(orders.updatedAt)).limit(25),
+    db.select({ ref: orders.ref }).from(orders).where(and(inArray(orders.status, ["submitted", "printed", "paid", "failed"]),
+      sql`exists (select 1 from ${recipients} where ${recipients.orderId} = ${orders.id}
+        and ${recipients.providerOrderId} is not null and ${recipients.status} in ('submitted', 'printed'))`,
+    )).orderBy(asc(orders.updatedAt)).limit(50),
     db.select({ ref: orders.ref }).from(orders).where(and(isNull(orders.piiPurgedAt), or(
       eq(orders.status, "expired"),
       and(eq(orders.status, "cancelled"), isNull(orders.paidAt), lte(orders.expiresAt, now)),
@@ -64,12 +71,15 @@ export async function runOrderSweep(now: Date, { storage, payments, worker, reco
       .orderBy(asc(uploads.expiresAt)).limit(50),
   ]);
   const results = { processed: 0, failed: 0, uploadsDeleted: 0 };
-  for (const { ref } of [...awaitingPayment, ...redacting, ...ready, ...tracking]) {
+  const refs = new Set([...awaitingPayment, ...ready, ...tracking, ...redacting].map(({ ref }) => ref));
+  for (const ref of refs) {
     if (Date.now() >= deadline) break;
     try {
       await withOrderOperation(ref, async (op) => {
         const { order } = op;
-        if (order.status === "awaiting_payment") {
+        if (order.stripeRefundRequestedIntentId && order.status !== "refunded") {
+          await resumeWholeRefund(op);
+        } else if (order.status === "awaiting_payment") {
           const session = await reconcileCheckout(op, now);
           if (order.status !== "awaiting_payment" || order.expiresAt > now) return;
           if (order.stripeCheckoutSessionId && (!session || session.status === "complete" || session.status === null)) return;
@@ -80,23 +90,31 @@ export async function runOrderSweep(now: Date, { storage, payments, worker, reco
           await op.update({ status: transition(order.status, "expire") });
           for (const item of order.recipients) await op.updateRecipient(item.index, { status: "cancelled" });
           await redact(op, now, storage);
-        } else if (order.status === "paid") {
-          await worker.submitPaid(op);
-        } else if (order.status === "submitted" || order.status === "printed") {
+        } else if (order.status === "failed" && order.updatedAt <= retentionBefore && order.recipients.every((item) =>
+          !item.cancelRequestedAt && (!item.refundRequestedAt || item.refundedAt)
+          && !["pending", "submitted", "printed"].includes(item.status) && (item.status !== "failed" || item.providerOrderId))) {
+          await redact(op, now, storage);
+        } else if (["paid", "failed", "submitted", "printed", "held_for_review"].includes(order.status)) {
           for (const item of order.recipients) {
-            if (!item.providerOrderId || !["submitted", "printed"].includes(item.status)) continue;
-            await op.renew();
-            const adapter = worker.adapterFor(order, item);
-            const { status } = await adapter.status(item.providerOrderId);
-            const next = adapter.name === "printone" && item.status === "printed" && status === "printed"
-              && nextPrintRun(item.updatedAt) <= now ? "mailed" : status;
-            if (acceptsTrackingStatus(item.status, next)) {
-              if (next === "cancelled" || next === "rejected") await worker.refundRecipient(op, item);
-              await op.updateRecipient(item.index, { status: next });
+            try {
+              if (item.cancelRequestedAt || (item.refundRequestedStatus && !item.refundedAt)) {
+                await worker.cancelRecipient(op, item);
+              }
+              if (!item.providerOrderId || !["submitted", "printed"].includes(item.status)) continue;
+              await op.renew();
+              const adapter = worker.adapterFor(order, item);
+              const { status } = await adapter.status(item.providerOrderId);
+              const next = adapter.name === "printone" && item.status === "printed" && status === "printed"
+                && nextPrintRun(item.updatedAt) <= now ? "mailed" : status;
+              if (acceptsTrackingStatus(item.status, next)) await worker.applyProviderStatus(op, item, next);
+            } catch {
+              results.failed++;
+              await op.event("recipient_sweep_interrupted", { index: item.index });
             }
           }
-          await advanceOrderStatus(op);
-          // Rotate processed orders through a bounded daily batch even if the carrier has no update.
+          await worker.submitPaid(op, now);
+          await advanceOrderStatus(op, now);
+          // Rotate orders through a bounded daily batch even if there is no update.
           await op.update({});
         } else if (order.status === "expired"
             || (order.status === "cancelled" && !order.paidAt && order.expiresAt <= now)

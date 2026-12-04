@@ -20,8 +20,8 @@ import { ipHash } from "@/server/security/ip";
 import { blobStore, newBlobKey } from "@/server/storage/blob";
 import { getUpload } from "@/server/uploads/service";
 import { acceptsTrackingStatus, advanceOrderStatus, createFulfilmentWorker, type ProviderForOrder } from "./fulfil";
-import { markFullyRefunded, readChargeRefund, recordChargeRefund } from "./refunds";
-import { findDraftRef, findPreview, findProviderRecipient, insertOrder, missingOrder, readOrder, withOrderOperation, type OrderOperation, type OrderRecord } from "./repo";
+import { markFullyRefunded, readChargeRefund } from "./refunds";
+import { findDraftRef, findPreview, findProviderRecipient, insertOrder, missingOrder, readOrder, storeChargeRefund, withOrderOperation, type OrderOperation, type OrderRecord } from "./repo";
 import { CHECKOUT_RECONCILE_INTERVAL_MS, runOrderSweep } from "./sweep";
 import { orderView, previewUrl } from "./views";
 
@@ -48,7 +48,7 @@ function unpayable() {
 }
 
 function notCancellable() {
-  return new AppError("order_not_cancellable", "At least one postcard can no longer be cancelled.", { status: 409 });
+  return new AppError("order_not_cancellable", "No remaining postcard could be cancelled.", { status: 409 });
 }
 
 function statusQuote(order: OrderRecord, now: Date): Quote {
@@ -105,7 +105,7 @@ export function createOrderService({
   moderation = moderator,
   provider = (mode, name, readBlob) => name === "mock" && mode === "test"
     ? pinnedMock
-    : getFulfilmentProvider(mode, { provider: name === "mock" ? "printone" : name, readBlob }),
+    : getFulfilmentProvider(mode, { provider: name === "mock" ? "printone" : name, readBlob, existingOrder: true }),
   now = () => new Date(),
 }: OrderServiceDeps = {}) {
   async function mustReadBlob(key: string) {
@@ -181,7 +181,7 @@ export function createOrderService({
       const existingAttempt = order.stripeCheckoutSessionId && attempt && order.stripeCheckoutExpiresAt && order.stripeCheckoutExpiresAt > attempt;
       if (!attempt || existingAttempt || attempt.getTime() + CHECKOUT_TTL_MS <= earliestExpiry) {
         attempt = new Date(Math.max(at.getTime(), (attempt?.getTime() ?? 0) + 1));
-        await update({ checkoutAttemptedAt: attempt, stripeCheckoutSessionId: null, stripeCheckoutUrl: null, stripeCheckoutExpiresAt: null });
+        await update({ checkoutAttemptedAt: attempt, stripeCheckoutSessionId: null, stripeCheckoutUrl: null, stripeCheckoutExpiresAt: null, checkoutReconciledAt: null });
       }
       const key = createHash("sha256").update(`${order.ref}:${attempt.toISOString()}`).digest("hex");
       const expiresAt = new Date(Math.min(attempt.getTime() + CHECKOUT_TTL_MS, order.expiresAt.getTime()));
@@ -306,17 +306,30 @@ export function createOrderService({
     });
   }
 
-  async function refundWhole(op: OrderOperation, paymentIntentId = op.order.stripePaymentIntentId) {
+  async function refundWhole(op: OrderOperation, paymentIntentId = op.order.stripePaymentIntentId, disposition: "cancelled" | "rejected" = "cancelled") {
+    const { order } = op;
     if (!paymentIntentId) throw new AppError("payment_provider_error", "Payment reference is missing.", { status: 502 });
-    await op.update({ stripeRefundRequestedIntentId: paymentIntentId });
-    await op.renew();
-    await payments.refund(op.order.mode, paymentIntentId, `scp-full-refund-${op.order.id}-${paymentIntentId}`);
+    const retry = order.stripeRefundRequestedIntentId === paymentIntentId;
+    if (!retry) await op.update({ stripeRefundRequestedIntentId: paymentIntentId, stripeRefundDisposition: disposition });
+    if (!retry || !(await readChargeRefund(op, payments, paymentIntentId)).full) {
+      await op.renew();
+      await payments.refund(order.mode, paymentIntentId, `scp-full-refund-${order.id}-${paymentIntentId}`);
+    }
+    await markFullyRefunded(op, paymentIntentId);
+  }
+
+  async function resumeWholeRefund(op: OrderOperation) {
+    const { order } = op;
+    if (order.stripeRefundRequestedIntentId && order.status !== "refunded") {
+      await refundWhole(op, order.stripeRefundRequestedIntentId);
+    }
   }
 
   async function cancelOrder(ref: string, ctx: RequestContext) {
     return withOrderOperation(ref, async (op) => {
       const { order } = op;
       if (order.status === "cancelled" || order.status === "refunded") return orderView(order, now());
+      await op.event("cancellation_requested", { surface: ctx.surface });
       if (order.status === "awaiting_payment") {
         if (order.stripeCheckoutSessionId) {
           await op.renew();
@@ -324,31 +337,23 @@ export function createOrderService({
         }
         for (const { index } of order.recipients) await op.updateRecipient(index, { status: "cancelled" });
         await op.update({ status: transition(order.status, "cancel"), stripeCheckoutUrl: null });
-      } else if ((order.status === "paid" || order.status === "held_for_review") && order.recipients.every((item) => !item.submitStartedAt)) {
+      } else if (order.stripeRefundRequestedIntentId) {
+        await resumeWholeRefund(op);
+      } else if ((order.status === "paid" || order.status === "held_for_review") && order.recipients.every((item) => !item.submitStartedAt && item.status === "pending")) {
         await refundWhole(op);
-        for (const { index } of order.recipients) await op.updateRecipient(index, { status: "cancelled" });
-        await op.update({ status: "refunded" });
-      } else if (order.status === "submitted" || order.status === "paid") {
-        let allStopped = true;
+      } else if (["submitted", "paid", "failed", "printed", "held_for_review"].includes(order.status)) {
+        let stopped = false;
         for (const item of order.recipients) {
-          if (item.status === "cancelled" || item.status === "rejected") continue;
-          if ((!item.providerOrderId && item.submitStartedAt) || item.status === "printed" || item.status === "mailed") {
-            allStopped = false;
-            continue;
+          const previousStatus = item.status;
+          try {
+            if (await fulfilment.cancelRecipient(op, item)) stopped = true;
+          } catch {
+            if (previousStatus !== item.status && ["cancelled", "rejected"].includes(item.status)) stopped = true;
+            await op.event("recipient_cancellation_interrupted", { index: item.index });
           }
-          if (item.providerOrderId) {
-            await op.renew();
-            const adapter = fulfilment.adapterFor(order, item);
-            if (!(await adapter.cancel(item.providerOrderId)).cancelled) {
-              allStopped = false;
-              continue;
-            }
-          }
-          await fulfilment.refundRecipient(op, item);
-          await op.updateRecipient(item.index, { status: "cancelled" });
         }
-        if (!allStopped) throw notCancellable();
-        await op.update({ status: "refunded" });
+        if (!stopped) throw notCancellable();
+        await advanceOrderStatus(op, now());
       } else throw notCancellable();
       await op.event(order.status, { surface: ctx.surface });
       return orderView(order, now());
@@ -366,9 +371,7 @@ export function createOrderService({
         await op.event("review_approved");
         await fulfilment.submitPaid(op);
       } else {
-        await refundWhole(op);
-        for (const { index } of order.recipients) await op.updateRecipient(index, { status: "rejected" });
-        await op.update({ status: transition(order.status, "reject") });
+        await refundWhole(op, order.stripePaymentIntentId, "rejected");
         await op.event("review_rejected");
       }
       return orderView(order, now());
@@ -382,13 +385,11 @@ export function createOrderService({
       const charge = event.data.object;
       const ref = charge.metadata?.ref;
       const intent = typeof charge.payment_intent === "string" ? charge.payment_intent : charge.payment_intent?.id;
-      if (!ref || !intent || (!charge.refunded && !charge.amount_refunded) || !await readOrder(ref)) return;
-      await withOrderOperation(ref, async (op) => {
-        const { order } = op;
-        if (order.mode !== mode || (order.stripePaymentIntentId && order.stripePaymentIntentId !== intent)) return;
-        const refund = await recordChargeRefund(op, intent, { full: charge.refunded, amount: charge.amount_refunded ?? 0 });
-        if (refund.full && order.stripePaymentIntentId === intent) await markFullyRefunded(op, intent);
-      });
+      if (!ref || !intent || (!charge.refunded && !charge.amount_refunded)) return;
+      const saved = await storeChargeRefund(ref, mode, intent, { full: charge.refunded, amount: charge.amount_refunded ?? 0 });
+      if (saved?.intent === intent && saved.refunds[intent]?.full) {
+        await withOrderOperation(ref, (op) => markFullyRefunded(op, intent));
+      }
       return;
     }
     if (event.type !== "checkout.session.completed" && event.type !== "checkout.session.async_payment_succeeded"
@@ -424,7 +425,6 @@ export function createOrderService({
     const mismatched = session.currency !== order.currency.toLowerCase() || session.amount_total !== order.totalAmount;
     if (mismatched || order.status === "cancelled" || order.status === "expired") {
       await refundWhole(op, intent);
-      await markFullyRefunded(op, intent);
       if (mismatched) await op.event("payment_amount_mismatch");
       return;
     }
@@ -460,24 +460,38 @@ export function createOrderService({
         if (order.status === "refunded") return;
         const item = order.recipients.find(({ index }) => index === target.index);
         if (!item || item.provider !== name || item.providerOrderId !== providerOrderId || !acceptsTrackingStatus(item.status, status)) return;
-        if (status === "cancelled" || status === "rejected") await fulfilment.refundRecipient(op, item);
-        await op.updateRecipient(item.index, { status });
+        await fulfilment.applyProviderStatus(op, item, status);
         await advanceOrderStatus(op);
       });
     }
   }
 
+  async function adminRecover(ref: string, index: number, decision: "retry" | "refund", confirmedUnsent = false) {
+    return withOrderOperation(ref, async (op) => {
+      const { order } = op;
+      const item = order.recipients.find((recipient) => recipient.index === index);
+      if (!item || !order.paidAt || order.status === "refunded" || order.stripeRefundRequestedIntentId) throw notCancellable();
+      if (decision === "retry") {
+        await fulfilment.adminRetry(op, item);
+      } else if (!await fulfilment.adminRefund(op, item, confirmedUnsent)) {
+        throw notCancellable();
+      }
+      await advanceOrderStatus(op, now());
+      return orderView(order, now());
+    });
+  }
+
   function sweep(at = now()) {
-    return runOrderSweep(at, { storage, payments, worker: fulfilment, reconcileCheckout });
+    return runOrderSweep(at, { storage, payments, worker: fulfilment, reconcileCheckout, resumeWholeRefund });
   }
 
   return {
-    prepareOrder, getOrderView, getOrderReview, getPreview, createCheckout, submitOrder, cancelOrder, adminDecide,
+    prepareOrder, getOrderView, getOrderReview, getPreview, createCheckout, submitOrder, cancelOrder, adminDecide, adminRecover,
     handleStripeEvent, handleFulfilmentEvent, sweep,
   };
 }
 
 export const {
-  prepareOrder, getOrderView, getOrderReview, getPreview, createCheckout, submitOrder, cancelOrder, adminDecide,
+  prepareOrder, getOrderView, getOrderReview, getPreview, createCheckout, submitOrder, cancelOrder, adminDecide, adminRecover,
   handleStripeEvent, handleFulfilmentEvent, sweep,
 } = createOrderService();

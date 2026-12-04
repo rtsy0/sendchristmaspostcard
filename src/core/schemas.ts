@@ -141,7 +141,12 @@ export const OrderViewSchema = z.object({
   createdAt: z.string(),
   total: MoneySchema,
   cards: z.number().int(),
-  recipients: z.array(z.object({ index: z.number().int(), country: z.string(), status: RecipientStatusSchema })),
+  recipients: z.array(z.object({
+    index: z.number().int(),
+    country: z.string(),
+    status: RecipientStatusSchema,
+    refundStatus: z.enum(["pending", "refunded"]).optional().describe("Refund outcome for a cancelled or rejected card, when known."),
+  })),
   statusUrl: z.string().url(),
   checkoutUrl: z.string().url().nullable().describe("Stripe-hosted payment page (when awaiting payment)."),
   frontPreviewUrl: z.string().url().nullable(),

@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/server/db/client";
 import { idempotencyKeys, orders, uploads } from "@/server/db/schema";
 import { createModerator } from "@/server/moderation";
-import type { FulfilmentProvider } from "@/server/contracts";
+import type { FulfilmentOrder, FulfilmentProvider, ProviderItemStatus } from "@/server/contracts";
 import type { OrderPayments } from "@/server/payments/stripe";
 import { createMemoryBlobStore } from "@/server/storage/blob";
 import { createOrderService } from "./service";
@@ -42,13 +42,18 @@ function setup() {
     expireCheckout: vi.fn(),
     refund: vi.fn(),
   };
-  const provider: FulfilmentProvider = {
-    name: "mock",
-    submit: vi.fn<FulfilmentProvider["submit"]>(async ({ items }) => items.map(({ recipientIndex }) => ({
-      recipientIndex, providerOrderId: `mock_${recipientIndex}`, status: "submitted",
-    }))),
-    status: vi.fn(),
-    cancel: vi.fn(),
+  const dispatch = vi.fn();
+  const provider = {
+    name: "mock" as const,
+    tracksDispatch: true as const,
+    submit: vi.fn(async ({ items }: FulfilmentOrder, beforeDispatch?: (index: number) => Promise<void>): Promise<ProviderItemStatus[]> => {
+      await beforeDispatch?.(items[0].recipientIndex);
+      dispatch();
+      return items.map(({ recipientIndex }) => ({ recipientIndex, providerOrderId: `mock_${recipientIndex}`, status: "submitted" }));
+    }),
+    status: vi.fn<FulfilmentProvider["status"]>().mockResolvedValue({ status: "submitted" }),
+    cancel: vi.fn<FulfilmentProvider["cancel"]>(),
+    lookupSubmission: vi.fn(),
   };
   const storage = createMemoryBlobStore();
   const clock = { offset: 0 };
@@ -73,7 +78,7 @@ function setup() {
       metadata: { ref }, payment_intent: "pi_signed_fixture", refunded: true, amount_refunded: 650,
     } } });
   }
-  return { service, ctx, payments, provider, signPaid, signRefund, storage, clock };
+  return { service, ctx, payments, provider, dispatch, signPaid, signRefund, storage, clock };
 }
 
 function paidCheckout(ref: string, id: string, mode = "test") {
@@ -164,7 +169,7 @@ describe.skipIf(!hasDb)("orders with Postgres and sandbox payments", () => {
   });
 
   it.each(["when applying payment", "before dispatch"])("checks the latest Stripe charge for refunds %s", async (when) => {
-    const { service, ctx, payments, provider, signPaid } = setup();
+    const { service, ctx, payments, dispatch, signPaid } = setup();
     const { order } = await service.prepareOrder(input, ctx);
     refs.push(order.ref);
     const { id } = await payments.createCheckout.mock.results[0].value;
@@ -173,7 +178,32 @@ describe.skipIf(!hasDb)("orders with Postgres and sandbox payments", () => {
     const payment = signPaid(order.ref, id);
     await service.handleStripeEvent("test", payment.body, payment.signature);
     expect(await service.getOrderView(order.ref)).toMatchObject({ status: "refunded" });
-    expect(provider.submit).not.toHaveBeenCalled();
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
+  it("records a refund while payment verification is still holding the order lease", async () => {
+    const { service, ctx, payments, dispatch, signPaid, signRefund } = setup();
+    const { order } = await service.prepareOrder(input, ctx);
+    refs.push(order.ref);
+    const { id } = await payments.createCheckout.mock.results[0].value;
+    const entered = Promise.withResolvers<void>();
+    const verified = Promise.withResolvers<{ amount: number; full: boolean }>();
+    payments.readChargeRefund.mockImplementationOnce(async () => {
+      entered.resolve();
+      return verified.promise;
+    });
+    const payment = signPaid(order.ref, id);
+    const processing = service.handleStripeEvent("test", payment.body, payment.signature);
+    await Promise.race([entered.promise, processing]);
+    try {
+      const refund = signRefund(order.ref);
+      await service.handleStripeEvent("test", refund.body, refund.signature);
+    } finally {
+      verified.resolve({ amount: 0, full: false });
+      await processing;
+    }
+    expect(await service.getOrderView(order.ref)).toMatchObject({ status: "refunded" });
+    expect(dispatch).not.toHaveBeenCalled();
   });
 
   it("refunds a late payment without submitting a cancelled order", async () => {
@@ -235,6 +265,18 @@ describe.skipIf(!hasDb)("orders with Postgres and sandbox payments", () => {
     expect(await service.getOrderView(order.ref)).toMatchObject({ status: "submitted" });
   });
 
+  it("refunds a reconciled Checkout whose amount disagrees with the stored order", async () => {
+    const { service, ctx, payments, dispatch } = setup();
+    const { order } = await service.prepareOrder(input, ctx);
+    refs.push(order.ref);
+    const { id } = await payments.createCheckout.mock.results[0].value;
+    const session = { ...paidCheckout(order.ref, id), amount_total: 649 };
+    payments.readCheckout.mockResolvedValue(session);
+    expect(await service.getOrderView(order.ref)).toMatchObject({ status: "refunded" });
+    expect(payments.refund).toHaveBeenCalledTimes(1);
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
   it("limits status reads to one Checkout lookup per order per 30 seconds", async () => {
     const { service, ctx, clock, payments, provider } = setup();
     const { order } = await service.prepareOrder(input, ctx);
@@ -263,6 +305,122 @@ describe.skipIf(!hasDb)("orders with Postgres and sandbox payments", () => {
     expect(provider.submit).not.toHaveBeenCalled();
     await expect(service.cancelOrder(order.ref, ctx)).resolves.toMatchObject({ status: "refunded" });
     expect(payments.refund).toHaveBeenCalledTimes(1);
+  });
+
+  async function pay(fixture: ReturnType<typeof setup>) {
+    const { service, ctx, payments, signPaid } = fixture;
+    const { order } = await service.prepareOrder(input, ctx);
+    refs.push(order.ref);
+    const { id } = await payments.createCheckout.mock.results[0].value;
+    const { body, signature } = signPaid(order.ref, id);
+    // An interrupted webhook is retried by Stripe and the sweep.
+    await service.handleStripeEvent("test", body, signature).catch(() => undefined);
+    return order.ref;
+  }
+
+  it("backs off a pre-dispatch failure and retries it in the safe window", async () => {
+    const fixture = setup();
+    fixture.provider.submit.mockRejectedValueOnce(new Error("artwork upload interrupted"));
+    const ref = await pay(fixture);
+    fixture.clock.offset = 11 * 60_000;
+    await fixture.service.sweep();
+    expect((await fixture.service.getOrderView(ref)).recipients.map(({ status }) => status)).toEqual(["pending", "submitted"]);
+    fixture.clock.offset = 16 * 60_000;
+    await fixture.service.sweep();
+    expect(await fixture.service.getOrderView(ref)).toMatchObject({ status: "submitted" });
+    expect(fixture.payments.refund).not.toHaveBeenCalled();
+  });
+
+  it("refunds a confirmed unsent recipient when the sweep is outside the retry window", async () => {
+    const fixture = setup();
+    fixture.provider.submit.mockRejectedValueOnce(new Error("template lookup interrupted"));
+    const ref = await pay(fixture);
+    fixture.clock.offset = 24 * 60 * 60_000;
+    await fixture.service.sweep();
+    expect((await fixture.service.getOrderView(ref)).recipients.map(({ status }) => status)).toEqual(["cancelled", "submitted"]);
+    expect(fixture.payments.refund).toHaveBeenCalledTimes(1);
+    expect(fixture.provider.submit).toHaveBeenCalledTimes(2);
+  });
+
+  it("recovers a lost provider response by reference outside the safe window", async () => {
+    const fixture = setup();
+    fixture.provider.submit.mockImplementationOnce(async ({ items }, beforeDispatch) => {
+      await beforeDispatch?.(items[0].recipientIndex);
+      throw new Error("provider response lost");
+    });
+    fixture.provider.lookupSubmission.mockResolvedValue({ recipientIndex: 0, providerOrderId: "mock_recovered", status: "submitted" });
+    const ref = await pay(fixture);
+    fixture.clock.offset = 24 * 60 * 60_000;
+    await fixture.service.sweep();
+    expect(await fixture.service.getOrderView(ref)).toMatchObject({ status: "submitted" });
+    expect(fixture.provider.lookupSubmission).toHaveBeenCalledTimes(1);
+    expect(fixture.provider.submit).toHaveBeenCalledTimes(2);
+    expect(fixture.payments.refund).not.toHaveBeenCalled();
+  });
+
+  it("returns a partial cancellation and verifies a lost provider cancellation before retry", async () => {
+    const fixture = setup();
+    const ref = await pay(fixture);
+    fixture.provider.cancel.mockResolvedValueOnce({ cancelled: true }).mockRejectedValueOnce(new Error("cancel response lost"));
+    const result = await fixture.service.cancelOrder(ref, fixture.ctx);
+    expect(result.recipients).toMatchObject([{ status: "cancelled", refundStatus: "refunded" }, { status: "submitted" }]);
+    fixture.provider.status.mockResolvedValueOnce({ status: "cancelled" });
+    await expect(fixture.service.cancelOrder(ref, fixture.ctx)).resolves.toMatchObject({ status: "refunded" });
+    expect(fixture.provider.cancel).toHaveBeenCalledTimes(2);
+    expect(fixture.payments.refund).toHaveBeenCalledTimes(2);
+  });
+
+  it("returns a pending card refund after the provider confirms cancellation and Stripe fails", async () => {
+    const fixture = setup();
+    const ref = await pay(fixture);
+    fixture.provider.cancel.mockResolvedValueOnce({ cancelled: true }).mockResolvedValueOnce({ cancelled: false });
+    fixture.payments.refund.mockRejectedValueOnce(new Error("temporarily unavailable"));
+    await expect(fixture.service.cancelOrder(ref, fixture.ctx)).resolves.toMatchObject({
+      recipients: [{ status: "cancelled", refundStatus: "pending" }, { status: "submitted" }],
+    });
+    fixture.clock.offset = 11 * 60_000;
+    await fixture.service.sweep();
+    expect((await fixture.service.getOrderView(ref)).recipients[0]).toMatchObject({ status: "cancelled", refundStatus: "refunded" });
+    expect(fixture.provider.cancel).toHaveBeenCalledTimes(2);
+  });
+
+  it("rejects cancellation if no recipient can be stopped", async () => {
+    const fixture = setup();
+    const ref = await pay(fixture);
+    fixture.provider.cancel.mockResolvedValue({ cancelled: false });
+    await expect(fixture.service.cancelOrder(ref, fixture.ctx)).rejects.toMatchObject({
+      code: "order_not_cancellable", opts: { status: 409 },
+    });
+    expect(fixture.payments.refund).not.toHaveBeenCalled();
+  });
+
+  it("lets admin resolve an inconclusive submission only after confirming the card was unsent", async () => {
+    const fixture = setup();
+    fixture.provider.submit.mockImplementationOnce(async ({ items }, beforeDispatch) => {
+      await beforeDispatch?.(items[0].recipientIndex);
+      throw new Error("provider response lost");
+    });
+    const ref = await pay(fixture);
+    fixture.clock.offset = 24 * 60 * 60_000;
+    await fixture.service.sweep();
+    await expect(fixture.service.getOrderView(ref)).resolves.toMatchObject({ status: "failed" });
+    await expect(fixture.service.adminRecover(ref, 0, "refund")).rejects.toMatchObject({ code: "order_not_cancellable" });
+    await expect(fixture.service.adminRecover(ref, 0, "refund", true)).resolves.toMatchObject({
+      status: "submitted", recipients: [{ status: "cancelled", refundStatus: "refunded" }, { status: "submitted" }],
+    });
+    expect(fixture.payments.refund).toHaveBeenCalledTimes(1);
+    expect(fixture.provider.submit).toHaveBeenCalledTimes(2);
+  });
+
+  it("lets a customer cancel a confirmed unsent recipient without a provider id", async () => {
+    const fixture = setup();
+    fixture.provider.submit.mockRejectedValueOnce(new Error("artwork upload interrupted"));
+    fixture.provider.cancel.mockResolvedValue({ cancelled: false });
+    const ref = await pay(fixture);
+    const result = await fixture.service.cancelOrder(ref, fixture.ctx);
+    expect(result.recipients.map(({ status }) => status)).toEqual(["cancelled", "submitted"]);
+    expect(fixture.provider.cancel).toHaveBeenCalledTimes(1);
+    expect(fixture.payments.refund).toHaveBeenCalledTimes(1);
   });
 
   it("expires an unpaid order on the retention sweep", async () => {

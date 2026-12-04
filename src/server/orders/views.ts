@@ -1,7 +1,7 @@
 import { money } from "@/core/money";
 import type { OrderView } from "@/core/schemas";
 import { SITE_URL } from "@/lib/site";
-import type { StoredOrder } from "@/server/contracts";
+import type { OrderRecord } from "./repo";
 
 export const PREVIEW_KEY_RE = /^(test|live)\/preview\/([a-f0-9]{32})\.png$/;
 
@@ -11,7 +11,9 @@ export function previewUrl(key: string): string {
   return `${SITE_URL}/api/v1/previews/${id}.png`;
 }
 
-export function orderView(order: StoredOrder, now: Date): OrderView {
+type RecipientView = OrderView["recipients"][number] & { refundStatus?: "pending" | "refunded" };
+
+export function orderView(order: OrderRecord, now: Date): OrderView {
   const payable = order.status === "awaiting_payment" && order.expiresAt > now;
   return {
     ref: order.ref,
@@ -20,7 +22,12 @@ export function orderView(order: StoredOrder, now: Date): OrderView {
     createdAt: order.createdAt.toISOString(),
     total: money(order.totalAmount, order.currency),
     cards: order.recipients.length,
-    recipients: order.recipients.map(({ index, country, status }) => ({ index, country, status })),
+    recipients: order.recipients.map(({ index, country, status, refundedAt, refundRequestedAt }) => {
+      const view: RecipientView = { index, country, status };
+      if (refundedAt || (order.status === "refunded" && ["cancelled", "rejected"].includes(status))) view.refundStatus = "refunded";
+      else if (refundRequestedAt) view.refundStatus = "pending";
+      return view;
+    }),
     statusUrl: `${SITE_URL}/o/${order.ref}`,
     checkoutUrl: payable && order.stripeCheckoutExpiresAt && order.stripeCheckoutExpiresAt > now ? order.stripeCheckoutUrl : null,
     frontPreviewUrl: order.frontPreviewKey && order.expiresAt > now ? previewUrl(order.frontPreviewKey) : null,
