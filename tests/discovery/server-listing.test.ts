@@ -12,6 +12,7 @@ vi.mock("next/server", async (importOriginal) => ({
 
 /** The MCP Registry entry. Static: it is published once per version and cached by directories. */
 const registry = JSON.parse(readFileSync("server.json", "utf8"));
+const plugin = JSON.parse(readFileSync("plugins/chatgpt/plugin.json", "utf8"));
 const REGISTRY_DESCRIPTION_LIMIT = 100; // server.schema.json (2025-12-11): ServerDetail.description maxLength
 const mentionsMpp = /\bMPP\b|Machine Payments Protocol|pay_with_mpp/;
 
@@ -67,5 +68,13 @@ describe("whole-server listings", () => {
       expect(rest.description).toMatch(/machine payments \(MPP\)/);
       expect(rest.representativeQueries).toContain("Pay for a prepared postcard order with a Machine Payments Protocol credential.");
     }
+  });
+
+  it("keeps MPP out of the ChatGPT plugin's user-facing copy and tells reviewers ChatGPT cannot pay with it", () => {
+    const { interface: listing, review } = plugin.extensions["com.openai"];
+    const userFacing = [plugin.description, listing.shortDescription, listing.longDescription, ...listing.capabilities].join("\n");
+    expect(userFacing).not.toMatch(mentionsMpp);
+    expect(review.commerce_description).toContain("pay_with_mpp");
+    expect(review.commerce_description).toMatch(/payment always happens on an external Stripe-hosted checkout page/);
   });
 });
