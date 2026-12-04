@@ -2,6 +2,7 @@ import { allGuides, guideFor, guideTwinPath } from "@/content/guides";
 import { COMPARE_HUB_PATH, STAMP_PRICES_PATH } from "@/content/guides/compare";
 import { COUNTRY_HUB_PATH } from "@/content/guides/countries";
 import { DEADLINES_HUB_PATH } from "@/content/guides/deadlines";
+import { HOWTO_HUB_PATH } from "@/content/guides/howto";
 import { faq } from "@/content/faq";
 import { legalDocs, OWNER, OWNER_REGISTER, type LegalDoc } from "@/content/legal";
 import {
@@ -154,7 +155,7 @@ ${SITE_NAME} is run by ${OWNER.legalName}, a sole proprietorship ${OWNER_REGISTE
 
 /** Guide pages for people, as markdown twins: the hubs in llms.txt, every guide in llms-full.txt. */
 function guidesSection(full: boolean) {
-  const hubs = [COUNTRY_HUB_PATH, DEADLINES_HUB_PATH, COMPARE_HUB_PATH, STAMP_PRICES_PATH];
+  const hubs = [HOWTO_HUB_PATH, COUNTRY_HUB_PATH, DEADLINES_HUB_PATH, COMPARE_HUB_PATH, STAMP_PRICES_PATH];
   const guides = full ? allGuides() : hubs.map((path) => guideFor(path)!);
   const lines = guides.map((guide) => `- [${guide.title}](${publicUrl(guideTwinPath(guide))}): ${guide.description}`);
   return `## Guides

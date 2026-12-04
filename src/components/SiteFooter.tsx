@@ -17,6 +17,7 @@ const COLUMNS = [
   {
     title: "Guides",
     links: [
+      { href: "/how-to", label: "Send with Claude or ChatGPT" },
       { href: "/send-christmas-postcard-to", label: "Send a card abroad" },
       { href: "/christmas-mailing-deadlines", label: "Christmas mailing deadlines" },
       { href: "/compare", label: "Compare postcard prices" },

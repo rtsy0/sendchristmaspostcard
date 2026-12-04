@@ -186,3 +186,34 @@ describe("membership rows", () => {
     expect(cheaperThanUs("uk")).not.toContain("Touchnote membership");
   });
 });
+
+describe("how-to guides", () => {
+  it("has a hub and one page per assistant, each registered", async () => {
+    const { HOWTO_HUB_PATH, HOWTO_SLUGS, howtoGuidePath } = await import("./howto");
+    expect(guideFor(HOWTO_HUB_PATH)?.kind).toBe("howto");
+    for (const slug of HOWTO_SLUGS) expect(guideFor(howtoGuidePath(slug))?.kind, slug).toBe("howto");
+  });
+
+  it("points every client at our MCP URL with the same server name", async () => {
+    const { SITE_URL } = await import("@/lib/site");
+    const dev = guideFor("/how-to/connect-postcards-mcp-server")!;
+    expect(dev.body).toContain(`claude mcp add --transport http postcards ${SITE_URL}/mcp`);
+    expect(dev.body).toContain(`codex mcp add postcards --url ${SITE_URL}/mcp`);
+    expect(dev.body).toContain(`"serverUrl": "${SITE_URL}/mcp"`);
+    const claude = guideFor("/how-to/send-a-postcard-with-claude")!;
+    expect(claude.cta?.href).toBe(`https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=postcards&connectorUrl=${encodeURIComponent(`${SITE_URL}/mcp`)}`);
+  });
+
+  it("keeps fenced code blocks free of blank lines so Prose renders them", () => {
+    for (const guide of allGuides()) {
+      for (const block of guide.body.split("\n\n")) {
+        const fences = (block.match(/```/g) ?? []).length;
+        expect(fences % 2, `${guide.path}: ${block.slice(0, 60)}`).toBe(0);
+      }
+    }
+  });
+
+  it("never sends people to test mode", () => {
+    for (const guide of allGuides()) expect(guide.body, guide.path).not.toMatch(/"test"|test mode|free test/i);
+  });
+});
