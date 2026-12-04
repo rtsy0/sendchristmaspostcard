@@ -1,0 +1,136 @@
+import { createHash } from "node:crypto";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { GET as getAgentCard } from "@/app/.well-known/agent-card.json/route";
+import { GET as getSkills } from "@/app/.well-known/agent-skills/index.json/route";
+import { GET as getSkill } from "@/app/.well-known/agent-skills/send-christmas-postcard/SKILL.md/route";
+import { GET as getAiCatalog } from "@/app/.well-known/ai-catalog.json/route";
+import { GET as getApiCatalog } from "@/app/.well-known/api-catalog/route";
+import { GET as getArd } from "@/app/.well-known/ard.json/route";
+import { GET as getRegistryAuth } from "@/app/.well-known/mcp-registry-auth/route";
+import { GET as getAgents } from "@/app/agents.md/route";
+import { GET as getAuth } from "@/app/auth.md/route";
+import { GET as getApiDocs } from "@/app/docs/api.md/route";
+import { GET as getMcpDocs } from "@/app/docs/mcp.md/route";
+import { GET as getFaq } from "@/app/faq.md/route";
+import { GET as getIndex } from "@/app/index.md/route";
+import { GET as getLlms } from "@/app/llms.txt/route";
+import { GET as getLlmsFull } from "@/app/llms-full.txt/route";
+import { GET as getPricing } from "@/app/pricing.md/route";
+import { GET as getRobots } from "@/app/robots.txt/route";
+import { GET as getSitemap } from "@/app/sitemap.xml/route";
+
+vi.mock("next/server", async (importOriginal) => ({
+  ...await importOriginal<typeof import("next/server")>(),
+  connection: vi.fn().mockResolvedValue(undefined),
+}));
+
+const origin = "https://sendchristmaspostcard.com";
+function getRoute<T>(get: (request: Request) => T, path: string) {
+  return get(new Request(origin + path));
+}
+const registryPath = "/.well-known/mcp-registry-auth";
+
+describe("discovery routes", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it.each([
+    ["/llms.txt", "text/plain", getLlms],
+    ["/llms-full.txt", "text/plain", getLlmsFull],
+    ["/index.md", "text/markdown", getIndex],
+    ["/pricing.md", "text/markdown", getPricing],
+    ["/auth.md", "text/markdown", getAuth],
+    ["/agents.md", "text/markdown", getAgents],
+    ["/faq.md", "text/markdown", getFaq],
+    ["/docs/api.md", "text/markdown", getApiDocs],
+    ["/docs/mcp.md", "text/markdown", getMcpDocs],
+    ["/robots.txt", "text/plain", getRobots],
+    ["/sitemap.xml", "application/xml", getSitemap],
+    ["/.well-known/agent-card.json", "application/json", getAgentCard],
+    ["/.well-known/api-catalog", "application/linkset+json", getApiCatalog],
+    ["/.well-known/ard.json", "application/json", getArd],
+    ["/.well-known/ai-catalog.json", "application/ai-catalog+json", getAiCatalog],
+    ["/.well-known/agent-skills/index.json", "application/json", getSkills],
+    ["/.well-known/agent-skills/send-christmas-postcard/SKILL.md", "text/markdown", getSkill],
+  ] as const)("%s serves %s", async (path, mediaType, get) => {
+    const response = await getRoute(get, path);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")?.split(";")[0]).toBe(mediaType);
+    if (mediaType === "text/markdown") expect(response.headers.get("vary")).toContain("Accept");
+    expect(await response.text()).not.toBe("");
+  });
+
+  it("publishes the REST and MCP entry points and test checkout card", async () => {
+    const body = await getRoute(getLlms, "/llms.txt").text();
+    expect(body).toContain(origin + "/openapi.json");
+    expect(body).toContain(origin + "/mcp");
+    expect(body).toContain("4242 4242 4242 4242");
+  });
+
+  it("describes baseline and conditional local Christmas pricing and cutoffs", async () => {
+    const pricing = await getRoute(getPricing, "/pricing.md").text();
+    expect(pricing).toMatch(/EUR\s*\|\s*€3\.25\s*\|\s*€3\.50/);
+    expect(pricing).toMatch(/United States.*2026-12-14/);
+    expect(pricing).toMatch(/United Kingdom.*2026-12-18/);
+    expect(pricing).toContain("23:59 Europe/Warsaw");
+  });
+
+  it("allows crawlers and expresses the desired content use", async () => {
+    const body = await getRoute(getRobots, "/robots.txt").text();
+    expect(body).toContain("User-agent: *");
+    expect(body).toContain("Allow: /");
+    expect(body).toContain("Content-Signal: search=yes, ai-input=yes, ai-train=no");
+    expect(body).toContain("Sitemap: " + origin + "/sitemap.xml");
+  });
+
+  it("advertises a named postcard agent with skills and an HTTPS URL", async () => {
+    const card = await getRoute(getAgentCard, "/.well-known/agent-card.json").json();
+    expect(card).toMatchObject({
+      name: "Send Christmas Postcard",
+      description: expect.stringMatching(/postcards/i),
+      skills: expect.arrayContaining([expect.objectContaining({ id: "send_christmas_postcard" })]),
+      url: origin + "/mcp",
+    });
+  });
+
+  it("provides an RFC 9727 linkset with endpoint bookmarks and an OpenAPI description", async () => {
+    const response = getRoute(getApiCatalog, "/.well-known/api-catalog");
+    expect(response.headers.get("content-type")).toContain('profile="https://www.rfc-editor.org/info/rfc9727"');
+    const catalog = await response.json();
+    expect(catalog.linkset).toEqual(expect.arrayContaining([
+      {
+        anchor: origin + "/.well-known/api-catalog",
+        item: expect.arrayContaining([{ href: origin + "/api/v1/designs" }, { href: origin + "/mcp" }]),
+      },
+      expect.objectContaining({
+        anchor: origin + "/api/v1/designs",
+        "service-desc": expect.arrayContaining([expect.objectContaining({ href: origin + "/openapi.json" })]),
+      }),
+    ]));
+    for (const { anchor, ...relations } of catalog.linkset) {
+      expect(new URL(anchor).protocol).toBe("https:");
+      for (const targets of Object.values(relations) as Array<Array<{ href: string }>>) {
+        expect(Array.isArray(targets)).toBe(true);
+        for (const target of targets) expect(new URL(target.href).protocol).toBe("https:");
+      }
+    }
+  });
+
+  it("publishes the digest of the bytes served by the SKILL.md route", async () => {
+    const index = await getRoute(getSkills, "/.well-known/agent-skills/index.json").json();
+    const [skill] = index.skills;
+    const body = await getRoute(getSkill, skill.url).text();
+    expect(body).toContain("name: send-christmas-postcard");
+    expect(skill.digest).toBe("sha256:" + createHash("sha256").update(body).digest("hex"));
+  });
+
+  it("returns the configured registry proof or 404 when unset", async () => {
+    vi.stubEnv("MCP_REGISTRY_AUTH", "v=MCPv1; k=ed25519; p=fixture");
+    const configured = await getRoute(getRegistryAuth, registryPath);
+    expect(configured.status).toBe(200);
+    expect(configured.headers.get("content-type")).toBe("text/plain; charset=utf-8");
+    expect(await configured.text()).toBe("v=MCPv1; k=ed25519; p=fixture");
+
+    vi.stubEnv("MCP_REGISTRY_AUTH", undefined);
+    expect((await getRoute(getRegistryAuth, registryPath)).status).toBe(404);
+  });
+});
