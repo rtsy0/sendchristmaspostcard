@@ -11,6 +11,12 @@ export type Mode = (typeof MODES)[number];
 
 export const CURRENCIES = ["EUR", "USD", "GBP", "PLN", "CHF", "CZK", "DKK", "SEK"] as const;
 export type Currency = (typeof CURRENCIES)[number];
+/**
+ * Currencies new orders are charged in; the destinations decide which (orderCurrency in ./currency).
+ * The others stay in CURRENCIES only so stored orders still parse.
+ */
+export const OFFERED_CURRENCIES = ["EUR", "USD", "GBP"] as const satisfies readonly Currency[];
+export type OfferedCurrency = (typeof OFFERED_CURRENCIES)[number];
 
 export const FORMATS = ["a6"] as const;
 export type Format = (typeof FORMATS)[number];
