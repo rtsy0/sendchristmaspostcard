@@ -10,6 +10,7 @@ import {
 import { COUNTRY_NAMES } from "@/core/countries";
 import { CURRENCY_RULE } from "@/core/currency";
 import { formatMoney } from "@/core/money";
+import { PHOTO_SIZE_GUIDANCE } from "@/core/photo-size";
 import { CUTOFF_EXPLANATION, DESTINATION_PRICES, cutoffMarkdownTable } from "@/lib/display";
 import {
   CONTACT_EMAIL,
@@ -59,7 +60,7 @@ const sizesAndLimits = `## Sizes and limits
 
 ${formatSummary}. US local production uses a 4 × 6 in classic postcard.
 
-Up to ${LIMITS.maxRecipients} recipients per order, ${LIMITS.maxMessageChars} characters per message and ${LIMITS.maxFromChars} characters for the optional From line. Photo uploads support JPEG, PNG, WebP and HEIC and are limited to ${LIMITS.maxUploadBytes / (1024 * 1024)} MB. A photo can be framed, centre-cropped or fitted with a blurred background.`;
+Up to ${LIMITS.maxRecipients} recipients per order, ${LIMITS.maxMessageChars} characters per message and ${LIMITS.maxFromChars} characters for the optional From line. Photo uploads support JPEG, PNG, WebP and HEIC and are limited to ${LIMITS.maxUploadBytes / (1024 * 1024)} MB. A photo fills the card edge to edge by default; a festive frame, a blurred background that keeps the whole photo, and a greeting caption are optional.`;
 
 const flow = `## Send a postcard in three calls
 
@@ -68,6 +69,8 @@ const flow = `## Send a postcard in three calls
 3. **Check status** with REST \`GET /api/v1/orders/{ref}\` or MCP \`get_order_status\` after the human pays. Keep the order reference and preview URLs private. The status view omits recipient names, addresses and messages.
 
 Choose a design with \`GET /api/v1/designs\` or \`list_designs\`, or upload a photo with \`POST /api/v1/uploads\` or \`upload_photo\` before preparing.
+
+A photo front prints the photo edge to edge, centre-cropped, with no frame or caption unless you set \`fit\` or \`greetingLang\`. ${PHOTO_SIZE_GUIDANCE}
 
 ${CHECKOUT_NOTE}`;
 

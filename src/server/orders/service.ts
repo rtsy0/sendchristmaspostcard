@@ -74,6 +74,10 @@ function sanitizeInput(input: PrepareInput, warnings: Set<string>): PrepareInput
     return result.text;
   }
   const { card } = input;
+  // Photo fronts used to default to fit "frame"; a frame named without it is now ignored, so say so.
+  if (card.front.type === "photo" && card.front.fit !== "frame" && card.front.frameDesignId) {
+    warnings.add(`frameDesignId is ignored because fit is "${card.front.fit}"; set fit to "frame" to print the photo in that frame.`);
+  }
   if (input.locale) {
     try { Intl.getCanonicalLocales(input.locale); }
     catch { throw invalidInput("locale"); }

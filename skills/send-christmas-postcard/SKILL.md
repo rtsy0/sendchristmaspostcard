@@ -17,6 +17,8 @@ Use Send Christmas Postcard when a user wants a real, printed Christmas postcard
 
 Choose a design with `GET /api/v1/designs` or `list_designs`, or upload a photo with `POST /api/v1/uploads` or `upload_photo` before preparing.
 
+A photo front prints the photo edge to edge, centre-cropped, with no frame or caption unless you set `fit` or `greetingLang`. Ideal photo size: 1819 × 1311 px for landscape or 1311 × 1819 px for portrait (A6 at 300 dpi, including a 35 px edge that is trimmed off). Other shapes are centre-cropped to fill the card; use fit "full" or a frame to keep the whole photo.
+
 The checkout page asks the payer for an email for the receipt; pass `buyerEmail` when preparing to fill it in. Stripe can show the payer the total converted into their own currency; the order amount and currency do not change.
 
 ## Confirm details

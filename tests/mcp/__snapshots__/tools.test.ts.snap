@@ -7,7 +7,7 @@ exports[`lists seven annotated tools through Streamable HTTP within the schema b
     "name": "list_designs",
   },
   {
-    "description": "Use only when the user wants their own photo on the front. Accepts a public HTTPS URL or base64 bytes (JPEG, PNG, WebP, HEIC, max 15 MB) and an explicit mode. Returns an uploadId for prepare_postcard, pixel size, a preview URL and quality warnings.",
+    "description": "Use only when the user wants their own photo on the front. Accepts a public HTTPS URL or base64 bytes (JPEG, PNG, WebP, HEIC, max 15 MB) and an explicit mode. Returns an uploadId for prepare_postcard, pixel size, a preview URL and quality warnings. Ideal photo size: 1819 × 1311 px for landscape or 1311 × 1819 px for portrait (A6 at 300 dpi, including a 35 px edge that is trimmed off). Other shapes are centre-cropped to fill the card; use fit "full" or a frame to keep the whole photo.",
     "name": "upload_photo",
   },
   {

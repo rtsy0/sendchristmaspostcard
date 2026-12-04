@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { CURRENCY_RULE } from "@/core/currency";
 import { addressLineError, addressRequirementError, inputError } from "@/core/input-errors";
+import { PHOTO_SIZE_GUIDANCE } from "@/core/photo-size";
 import { CheckoutLinkSchema, DesignsResultSchema, OrderViewSchema, PrepareInputSchema, PreparedOrderSchema, QuoteInputSchema, QuoteSchema, UploadInputSchema, UploadResultSchema } from "@/core/schemas";
 
 const OrderRefInput = z.object({ ref: z.string().regex(/^scp_(test|live)_[a-f0-9]{32}$/).describe("Private order reference returned by prepare_postcard.") });
@@ -16,7 +17,7 @@ export const TOOL_SPECS = {
     inputSchema: z.object({}), outputSchema: DesignsResultSchema, annotations: ReadOnly, method: "GET", path: "/api/v1/designs",
   },
   upload_photo: {
-    title: "Upload a photo", description: "Use only when the user wants their own photo on the front. Accepts a public HTTPS URL or base64 bytes (JPEG, PNG, WebP, HEIC, max 15 MB) and an explicit mode. Returns an uploadId for prepare_postcard, pixel size, a preview URL and quality warnings.",
+    title: "Upload a photo", description: `Use only when the user wants their own photo on the front. Accepts a public HTTPS URL or base64 bytes (JPEG, PNG, WebP, HEIC, max 15 MB) and an explicit mode. Returns an uploadId for prepare_postcard, pixel size, a preview URL and quality warnings. ${PHOTO_SIZE_GUIDANCE}`,
     inputSchema: UploadInputSchema.extend({ idempotencyKey }), outputSchema: UploadResultSchema, annotations: { ...Writes, openWorldHint: true }, method: "POST", path: "/api/v1/uploads",
   },
   quote_postcard: {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import sharp from "sharp";
-import { printPixelSize, type Format, type Orientation } from "@/core/constants";
+import sharp, { type Region } from "sharp";
+import { PRINT_SPECS, printPixelSize, type Format, type Orientation } from "@/core/constants";
+import { PhotoFrontSchema } from "@/core/schemas";
 import type { RenderSpec } from "@/server/contracts";
 import { AppError } from "@/server/contracts";
 import { designs } from "@/designs/registry";
@@ -150,6 +151,65 @@ describe("photo fits", () => {
     const row = Math.round(info.height / 2);
     const i = (row * info.width + Math.round(info.width / 2)) * 3;
     expect(data[i]).toBeLessThan(60);
+  });
+});
+
+describe("plain photo template (the default photo front)", () => {
+  const blue = [58, 110, 165];
+  const solid = (width: number, height: number) =>
+    sharp({ create: { width, height, channels: 3, background: { r: blue[0], g: blue[1], b: blue[2] } } }).jpeg({ quality: 100 }).toBuffer();
+  const plainFront = async (over: Record<string, unknown> = {}): Promise<RenderSpec["front"]> => {
+    const { uploadId: _id, ...front } = PhotoFrontSchema.parse({ type: "photo", uploadId: "up_fixture", ...over });
+    void _id;
+    return { ...front, image: await solid(1600, 1200) };
+  };
+  // stats() reads the input image, so drop the preview's alpha channel by hand.
+  const channelRange = async (png: Buffer) => (await sharp(png).stats()).channels.slice(0, 3).map(({ min, max }) => [min, max]);
+
+  it.each([["print"], ["preview"]] as const)("covers the whole %s with the photo: no frame, caption or banner", async (purpose) => {
+    for (const [, orientation] of FORMATS) {
+      const png = await renderer.renderFront(base({ purpose, orientation, front: await plainFront() }));
+      const ranges = await channelRange(png);
+      ranges.forEach(([min, max], channel) => {
+        expect(min, `${orientation} channel ${channel} min`).toBeGreaterThanOrEqual(blue[channel] - 4);
+        expect(max, `${orientation} channel ${channel} max`).toBeLessThanOrEqual(blue[channel] + 4);
+      });
+    }
+  });
+
+  it("adds the greeting caption on a dark band only when greetingLang is set", async () => {
+    const png = await renderer.renderFront(base({ purpose: "preview", front: await plainFront({ greetingLang: "en" }) }));
+    const { width, height } = await sharp(png).metadata();
+    const band = await sharp(png).extract({ left: 0, top: Math.round(height * 0.8), width, height: height - Math.round(height * 0.8) }).png().toBuffer();
+    const [r, g, b] = await channelRange(band);
+    expect(Math.min(r[0], g[0], b[0])).toBeLessThan(blue[0] - 10); // darkened band
+    expect(Math.min(r[1], g[1], b[1])).toBeGreaterThan(235); // white caption text
+  });
+});
+
+describe("preview honesty", () => {
+  const meanDifference = async (a: Buffer, b: Buffer) => {
+    const [x, y] = await Promise.all([a, b].map((png) => sharp(png).removeAlpha().raw().toBuffer()));
+    let total = 0;
+    for (let i = 0; i < x.length; i++) total += Math.abs(x[i] - y[i]);
+    return total / x.length;
+  };
+
+  it.each(FORMATS)("the %s %s cover preview is the print file's trim box, crop included", async (format, orientation) => {
+    const front: RenderSpec["front"] = { type: "photo", fit: "cover", image: await photo(2400, 1000) };
+    const [print, preview] = await Promise.all([
+      renderer.renderFront(base({ format, orientation, front })),
+      renderer.renderFront(base({ format, orientation, front, purpose: "preview" })),
+    ]);
+    const full = await sharp(print).metadata();
+    const shown = await sharp(preview).metadata();
+    const bleed = Math.round((PRINT_SPECS[format].bleedMm / 25.4) * PRINT_SPECS[format].dpi);
+    const trim = { left: bleed, top: bleed, width: full.width - 2 * bleed, height: full.height - 2 * bleed };
+    const scaled = (region: Region) => sharp(print).extract(region).resize(shown.width, shown.height, { fit: "fill" }).png().toBuffer();
+    const honest = await meanDifference(await scaled(trim), preview);
+    const untrimmed = await meanDifference(await scaled({ left: 0, top: 0, width: full.width, height: full.height }), preview);
+    expect(honest).toBeLessThan(1.5);
+    expect(untrimmed).toBeGreaterThan(honest * 2);
   });
 });
 
