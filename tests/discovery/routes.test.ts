@@ -82,7 +82,7 @@ describe("discovery routes", () => {
   });
 
   it("publishes the REST and MCP entry points and test checkout card", async () => {
-    const body = await getRoute(getLlms, "/llms.txt").text();
+    const body = await (await getRoute(getLlms, "/llms.txt")).text();
     expect(body).toContain(origin + "/openapi.json");
     expect(body).toContain(origin + "/mcp");
     expect(body).toContain("4242 4242 4242 4242");

@@ -10,6 +10,7 @@ import {
 } from "@/core/constants";
 import { COUNTRY_NAMES } from "@/core/countries";
 import { formatMoney } from "@/core/money";
+import { mppEnabled } from "@/server/payments/mpp";
 import { cutoffRows, formatPrice } from "@/lib/display";
 import {
   CONTACT_EMAIL,
@@ -85,27 +86,40 @@ const operations = [
   ["POST /api/v1/orders", "prepare_postcard", "Prepare an order with previews and hosted checkout."],
   ["GET /api/v1/orders/{ref}", "get_order_status", "Retrieve the order's status using its private reference."],
   ["POST /api/v1/orders/{ref}/checkout", "get_checkout_link", "Get a Stripe Checkout link for a payable order."],
-  ["POST /api/v1/orders/{ref}/pay", "pay_with_mpp", "Pay with Machine Payments Protocol where enabled and explicitly authorized."],
+  ["POST /api/v1/orders/{ref}/pay", "pay_with_mpp", "Pay by card with a Machine Payments Protocol credential the user approved."],
   ["POST /api/v1/orders/{ref}/cancel", "cancel_order", "Request cancellation before submission to print."],
   ["GET /api/v1/cutoffs", "—", "Read destination cutoffs and delivery estimates."],
   ["GET /api/v1/prices", "—", "Read the currency and destination price table."],
 ] as const;
 
 function operationTable(mcpOnly = false) {
+  const listed = operations.filter(([, tool]) => tool !== "pay_with_mpp" || mppEnabled());
   const header = mcpOnly
     ? ["| MCP tool | Purpose |", "| --- | --- |"]
     : ["| REST | MCP tool | Purpose |", "| --- | --- | --- |"];
   const rows = mcpOnly
-    ? operations.filter(([, tool]) => tool !== "—").map(([, tool, purpose]) => `| \`${tool}\` | ${purpose} |`)
-    : operations.map(([rest, tool, purpose]) => `| \`${rest}\` | \`${tool}\` | ${purpose} |`);
+    ? listed.filter(([, tool]) => tool !== "—").map(([, tool, purpose]) => `| \`${tool}\` | ${purpose} |`)
+    : listed.map(([rest, tool, purpose]) => `| \`${rest}\` | \`${tool}\` | ${purpose} |`);
   return [...header, ...rows].join("\n");
 }
 
-const openApiSummary = `## OpenAPI 3.1 operation summary
+const openApiSummary = () => `## OpenAPI 3.1 operation summary
 
 [OpenAPI JSON](${publicUrl(DISCOVERY_PATHS.openApi)}) is the machine-readable contract. Guest REST calls need no API key. Send JSON unless using the multipart photo upload. Send an \`Idempotency-Key\` on order writes and reuse it only when retrying the same operation. Errors use RFC 9457 problem details, with a \`code\` and actionable error information.
 
 ${operationTable()}`;
+
+/** Machine Payments Protocol facts, published only while MPP_ENABLED is on. */
+function machinePayments() {
+  if (!mppEnabled()) return "";
+  return `## Machine payments (MPP)
+
+An agent holding a Machine Payments Protocol credential can pay a prepared order without the checkout page. Payments are card payments through Stripe Shared Payment Tokens. Pay only after the user explicitly approves the exact total. Machine payments cover orders up to ${formatMoney(LIMITS.mppMaxOrderMinor, "EUR")} or the equivalent in the order currency; larger orders use the checkout link.
+
+- **REST:** \`POST /api/v1/orders/{ref}/pay\` answers \`402\` with a \`WWW-Authenticate: Payment\` challenge for the order's total. Retry with \`Authorization: Payment <credential>\`. A paid order returns \`200\` with the order and a \`Payment-Receipt\` header.
+- **MCP:** \`pay_with_mpp\` needs \`confirm: true\` and a \`maxAmount\` of at least the total. It returns the challenge in \`_meta["org.paymentauth/payment-required"]\`; call it again with the credential in \`_meta["org.paymentauth/credential"]\`.
+- **Prepare:** \`payment.mpp\` gives the endpoint, amount and currency, or \`null\` when the order cannot be paid this way.`;
+}
 
 export type FaqEntry = { question: string; answer: string };
 
@@ -144,18 +158,21 @@ export function llmsText(full = false) {
     priceAndCutoffTables(),
     sizesAndLimits,
     flow,
+    machinePayments(),
     `## Test mode\n\n${testMode}`,
     operator,
     discoveryLinks,
-  ];
-  if (full) sections.push(openApiSummary, `## FAQ\n\n${faqMarkdown()}`);
+  ].filter(Boolean);
+  if (full) sections.push(openApiSummary(), `## FAQ\n\n${faqMarkdown()}`);
   else sections.push(`## Optional\n\n- [Full agent reference](${publicUrl("/llms-full.txt")}): REST operation summary and FAQ`);
   return sections.join("\n\n") + "\n";
 }
 
-const authSummary = `REST and MCP guest access require no account, login, API key or OAuth. Keep the private order reference, hosted checkout link and preview URLs with the person placing the order. The reference grants access to that order's status and supported order actions.
+const authSummary = () => `REST and MCP guest access require no account, login, API key or OAuth. Keep the private order reference, hosted checkout link and preview URLs with the person placing the order. The reference grants access to that order's status and supported order actions.
 
-Stripe hosts checkout. If Machine Payments Protocol is enabled, use it only after the payer explicitly authorizes the amount. Orders require an explicit mode.
+Stripe hosts checkout. Orders require an explicit mode.${mppEnabled() ? `
+
+${machinePayments()}` : ""}
 
 ${testMode}`;
 
@@ -187,13 +204,13 @@ export const MARKDOWN_PAGES = {
     twin: "/auth.md",
     title: "Authentication and payments",
     description: "Guest access, private order references and test checkout.",
-    body: () => authSummary,
+    body: authSummary,
   },
   "/agents": {
     twin: "/agents.md",
     title: "Send Christmas Postcard for agents",
     description: "Quote, prepare and track a postcard through REST or MCP.",
-    body: () => `${flow}\n\n## Test mode\n\n${testMode}\n\n${discoveryLinks}`,
+    body: () => [flow, machinePayments(), `## Test mode\n\n${testMode}`, discoveryLinks].filter(Boolean).join("\n\n"),
   },
   "/faq": {
     twin: "/faq.md",
@@ -208,13 +225,13 @@ export const MARKDOWN_PAGES = {
     twin: "/docs/api.md",
     title: "REST API quickstart",
     description: "REST endpoints for sending Christmas postcards.",
-    body: () => `${flow}\n\n${openApiSummary}\n\n## Test mode\n\n${testMode}\n\n## Versioning and deprecation\n\n${versioningPolicy}`,
+    body: () => `${[flow, openApiSummary(), machinePayments()].filter(Boolean).join("\n\n")}\n\n## Test mode\n\n${testMode}\n\n## Versioning and deprecation\n\n${versioningPolicy}`,
   },
   "/docs/mcp": {
     twin: "/docs/mcp.md",
     title: "MCP quickstart",
     description: "Connect an MCP client and use the postcard tools.",
-    body: () => `${mcpIntro}\n\n${operationTable(true)}\n\n${flow}\n\n## Test mode\n\n${testMode}`,
+    body: () => `${[mcpIntro, operationTable(true), flow, machinePayments()].filter(Boolean).join("\n\n")}\n\n## Test mode\n\n${testMode}`,
   },
 } satisfies Record<string, { twin: string; title: string; description: string; body: () => string }>;
 

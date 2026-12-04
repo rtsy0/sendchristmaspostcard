@@ -74,9 +74,21 @@ it("lists the finished artwork and links to the OpenAPI contract", async () => {
   const document = await (await getOpenApi()).json();
   expect(document.openapi).toBe("3.1.0");
   expect(document.paths["/api/v1/orders"].post.operationId).toBe("prepare_postcard");
-  expect(document.paths["/api/v1/orders/{ref}/pay"].post["x-payment-info"].offers).not.toHaveLength(0);
+  expect(document.paths["/api/v1/orders/{ref}/pay"]).toBeUndefined();
   expect(JSON.stringify(document)).toContain('"enum":["a6"]');
   expect(JSON.stringify(document)).not.toMatch(/square/i);
+});
+
+it("documents the machine payment operation only while MPP is enabled", async () => {
+  vi.stubEnv("MPP_ENABLED", "true");
+  const document = await (await getOpenApi()).json();
+  const pay = document.paths["/api/v1/orders/{ref}/pay"].post;
+  expect(pay["x-payment-info"].offers).toEqual([expect.objectContaining({ protocol: "mpp", method: "stripe", intent: "charge" })]);
+  expect(pay.responses["402"].headers).toHaveProperty("WWW-Authenticate");
+  expect(pay.responses["200"].headers).toHaveProperty("Payment-Receipt");
+  expect(pay.security).toEqual([{ mpp: [] }]);
+  expect(document.components.securitySchemes.mpp).toMatchObject({ type: "http", scheme: "Payment" });
+  expect(pay.description).toContain("Stripe Shared Payment Tokens");
 });
 
 it("documents the mounted print.one webhook path", async () => {
