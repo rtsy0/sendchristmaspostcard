@@ -33,7 +33,7 @@ export function CutoffTable({ caption }: { caption?: string }) {
                 </time>
               </td>
               <td className={styles.num}>
-                {r.deliveryDays[0]}–{r.deliveryDays[1]} working days
+                {r.deliveryDays[0]} to {r.deliveryDays[1]} working days
               </td>
             </tr>
           ))}
