@@ -1,8 +1,11 @@
 import type { Metadata, Viewport } from "next";
 import { Familjen_Grotesk, Gloock } from "next/font/google";
+import { headers } from "next/headers";
+import { JsonLd } from "@/components/JsonLd";
 import { BRAND } from "@/core/constants";
 import { FROM_PRICE } from "@/lib/display";
 import { SITE_URL } from "@/lib/site";
+import { organizationJsonLd, websiteJsonLd } from "@/server/seo/jsonld";
 import "./globals.css";
 
 const gloock = Gloock({
@@ -31,10 +34,18 @@ export const viewport: Viewport = {
   colorScheme: "light",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+// Request-time rendering gives Next's inline scripts the nonce sent by the proxy.
+export const instant = false;
+
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <html lang="en" className={`${gloock.variable} ${familjen.variable}`}>
-      <body>{children}</body>
+      <body>
+        <JsonLd data={organizationJsonLd()} nonce={nonce} />
+        <JsonLd data={websiteJsonLd()} nonce={nonce} />
+        {children}
+      </body>
     </html>
   );
 }

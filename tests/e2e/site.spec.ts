@@ -49,6 +49,22 @@ test("gallery language picker switches greeting and CTA language", async ({ page
   await expect(page.locator('#designs a[href*="lang=pl"]').first()).toBeVisible();
 });
 
+test("landing scripts use the request CSP nonce and expose structured data", async ({ page }) => {
+  const response = await page.goto("/");
+  const policy = response?.headers()["content-security-policy"];
+  const nonce = policy?.match(/'nonce-([^']+)'/)?.[1];
+  expect(nonce).toBeTruthy();
+  const inlineNonces = await page.locator("script:not([src])").evaluateAll((scripts) =>
+    scripts.map((script) => (script as HTMLScriptElement).nonce),
+  );
+  expect(inlineNonces.length).toBeGreaterThan(0);
+  expect(new Set(inlineNonces)).toEqual(new Set([nonce]));
+  const entities = await page.locator('script[type="application/ld+json"]').evaluateAll((scripts) =>
+    scripts.map((script) => JSON.parse(script.textContent ?? "{}")["@type"]),
+  );
+  expect(entities).toEqual(expect.arrayContaining(["Organization", "WebSite", "Service"]));
+});
+
 test("FAQ covers refunds, return address, test mode and retention", async ({ page }) => {
   await page.goto("/faq");
   const body = page.locator("body");

@@ -13,6 +13,9 @@ import { GET as getApiDocs } from "@/app/docs/api.md/route";
 import { GET as getMcpDocs } from "@/app/docs/mcp.md/route";
 import { GET as getFaq } from "@/app/faq.md/route";
 import { GET as getIndex } from "@/app/index.md/route";
+import { GET as getImprint } from "@/app/legal/imprint.md/route";
+import { GET as getPrivacy } from "@/app/legal/privacy.md/route";
+import { GET as getTerms } from "@/app/legal/terms.md/route";
 import { GET as getLlms } from "@/app/llms.txt/route";
 import { GET as getLlmsFull } from "@/app/llms-full.txt/route";
 import { GET as getPricing } from "@/app/pricing.md/route";
@@ -41,6 +44,9 @@ describe("discovery routes", () => {
     ["/auth.md", "text/markdown", getAuth],
     ["/agents.md", "text/markdown", getAgents],
     ["/faq.md", "text/markdown", getFaq],
+    ["/legal/imprint.md", "text/markdown", getImprint],
+    ["/legal/privacy.md", "text/markdown", getPrivacy],
+    ["/legal/terms.md", "text/markdown", getTerms],
     ["/docs/api.md", "text/markdown", getApiDocs],
     ["/docs/mcp.md", "text/markdown", getMcpDocs],
     ["/robots.txt", "text/plain", getRobots],

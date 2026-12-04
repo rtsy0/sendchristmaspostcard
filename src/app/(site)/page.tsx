@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import Link from "next/link";
 import { GREETINGS, LANGS } from "@/core/constants";
 import { Button } from "@/components/Button";
@@ -7,6 +8,7 @@ import { CountdownChip } from "@/components/CountdownChip";
 import { CutoffTable } from "@/components/CutoffTable";
 import { DesignGallery, type GalleryLang } from "@/components/DesignGallery";
 import { FaqList } from "@/components/FaqList";
+import { JsonLd } from "@/components/JsonLd";
 import { Postmark } from "@/components/Postmark";
 import { Section } from "@/components/Section";
 import { createHref, designThumbnail, FEATURED_DESIGN_ID, galleryDesigns } from "@/content/designs";
@@ -14,6 +16,7 @@ import { faq } from "@/content/faq";
 import { agentSurfaces, hero, steps } from "@/content/site";
 import { englishLanguageName, FROM_PRICE, nativeLanguageName } from "@/lib/display";
 import { pageMetadata, SITE_URL } from "@/lib/site";
+import { serviceJsonLd } from "@/server/seo/jsonld";
 import styles from "./page.module.css";
 
 export const metadata = pageMetadata({
@@ -38,9 +41,11 @@ const third = byId["robin"] ?? galleryDesigns[2];
 
 const FAQ_ON_LANDING = [0, 1, 3, 4, 5, 7].map((i) => faq[i]).filter(Boolean);
 
-export default function LandingPage() {
+export default async function LandingPage() {
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <>
+      <JsonLd data={serviceJsonLd()} nonce={nonce} />
       <section className={styles.hero} aria-labelledby="hero-title">
         <Container width="wide" className={styles.heroGrid}>
           <div className={styles.heroCopy}>

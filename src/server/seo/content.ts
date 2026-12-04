@@ -1,3 +1,5 @@
+import { faq } from "@/content/faq";
+import { legalDocs, type LegalDoc } from "@/content/legal";
 import {
   BLOCKED_COUNTRIES,
   CHRISTMAS_YEAR,
@@ -120,30 +122,9 @@ ${operationTable()}`;
 
 export type FaqEntry = { question: string; answer: string };
 
-export const FAQ_SUMMARY: readonly FaqEntry[] = [
-  {
-    question: "How much does a postcard cost?",
-    answer: `Postcards start at ${STARTING_PRICE} per card to Europe. The price includes printing, postage and VAT. Use the pricing table or request a quote for your currency and destinations.`,
-  },
-  {
-    question: "Will it arrive before Christmas?",
-    answer: "The order-by date depends on the destination and format. A quote provides the estimate and indicates whether delivery before Christmas is likely.",
-  },
-  {
-    question: "Can I try the service without sending a card?",
-    answer: testMode,
-  },
-  {
-    question: "Can I cancel or get a refund?",
-    answer: "Cancel before submission to print for a full refund. If one recipient is rejected during address or moderation checks, that card is refunded. Request a free reprint or a refund for a lost or damaged card within 30 days. If you ordered by the published cutoff and it has not arrived by December 31, request a free resend or a refund.",
-  },
-  {
-    question: "What happens if the address is undeliverable?",
-    answer: "Undeliverable postcards are not returned. You can add a short From line to the card.",
-  },
-];
+export const FAQ_ENTRIES: readonly FaqEntry[] = faq.map(({ q, a }) => ({ question: q, answer: a }));
 
-export function faqMarkdown(entries: readonly FaqEntry[] = FAQ_SUMMARY) {
+export function faqMarkdown(entries: readonly FaqEntry[] = FAQ_ENTRIES) {
   return entries.map(({ question, answer }) => `### ${question}\n\n${answer}`).join("\n\n");
 }
 
@@ -183,6 +164,15 @@ ${testMode}`;
 
 const mcpIntro = `Connect to [${publicUrl(DISCOVERY_PATHS.mcp)}](${publicUrl(DISCOVERY_PATHS.mcp)}) using Streamable HTTP. No credentials are required. Use \`tools/list\` to retrieve tool schemas and \`tools/call\` to invoke a tool.`;
 
+function legalMarkdownPage(doc: LegalDoc) {
+  return {
+    twin: `/legal/${doc.slug}.md`,
+    title: doc.title,
+    description: doc.description,
+    body: () => `Last updated ${doc.updated}\n\n${doc.body}`,
+  };
+}
+
 export const MARKDOWN_PAGES = {
   "/": {
     twin: "/index.md",
@@ -214,6 +204,9 @@ export const MARKDOWN_PAGES = {
     description: "Answers about postcard prices, delivery and refunds.",
     body: () => faqMarkdown(),
   },
+  "/legal/imprint": legalMarkdownPage(legalDocs.imprint),
+  "/legal/privacy": legalMarkdownPage(legalDocs.privacy),
+  "/legal/terms": legalMarkdownPage(legalDocs.terms),
   "/docs/api": {
     twin: "/docs/api.md",
     title: "REST API quickstart",
