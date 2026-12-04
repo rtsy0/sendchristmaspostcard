@@ -67,10 +67,10 @@ Postcards are personalised to your order, so the EU 14-day right of withdrawal d
 You can add a short "From" line of up to ${LIMITS.maxFromChars} characters on the back so the recipient knows who it's from.`,
   },
   {
-    q: "What is test mode?",
-    a: `Every order is created either in **test mode** or **live mode**, and you always choose which. We never pick one for you.
+    q: "Can I try an order in test mode?",
+    a: `You can try the **API or MCP server** in test mode. Test orders have watermarked previews and use Stripe’s test cards at checkout. No money changes hands and no postcard goes in the post.
 
-A test order runs through the whole flow, including Stripe checkout with Stripe's test cards, but nothing is printed, nothing is posted and no real money moves. Its previews carry a "TEST" watermark. Use it to try the site or to check that your AI agent can order correctly. Live orders are paid for, printed and posted.`,
+When you order on this website, you review the card and its price before you pay for printing and postage.`,
   },
   {
     q: "What happens to my data, and how long do you keep it?",
