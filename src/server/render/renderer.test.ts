@@ -5,6 +5,7 @@ import type { RenderSpec } from "@/server/contracts";
 import { AppError } from "@/server/contracts";
 import { designs } from "@/designs/registry";
 import { renderer } from "./index";
+import { BACK_MARGINS, backGeometry } from "./layout";
 
 const FORMATS: Array<[Format, Orientation]> = [
   ["a6", "landscape"],
@@ -200,6 +201,24 @@ describe("measureMessage", () => {
     await expect(renderer.renderBack(spec)).rejects.toMatchObject({ code: "message_too_long" });
   });
 
+  it("measures German print.one recipients at the narrower Deutsche Post geometry", async () => {
+    const spec = base({ message: "W".repeat(350), font: "handwritten", printProfile: "printone_a6_de" });
+    expect(renderer.measureMessage({ ...spec, printProfile: "printone_a6" }).fits).toBe(true);
+    expect(renderer.measureMessage(spec).fits).toBe(false);
+    await expect(renderer.renderBack(spec)).rejects.toMatchObject({ code: "message_too_long" });
+  });
+
+  it("shrinks the font to fit a long message on German cards before rejecting it", () => {
+    const words = "Dear friends, thank you for a wonderful year full of long walks, good food and laughter. ";
+    const message = words.repeat(10).slice(0, 500);
+    for (const font of ["handwritten", "script", "serif", "print"] as const) {
+      for (const [format, printProfile] of [["a6", "printone_a6_de"], ["square", "printone_square_de"]] as const) {
+        const r = renderer.measureMessage({ message, from: "With love from all of us at number 12", font, format, orientation: "landscape", printProfile });
+        expect(r.fits, `${font} ${printProfile}`).toBe(true);
+      }
+    }
+  });
+
   it("is deterministic", () => {
     const input = { message: "Joyeux Noël à toute la famille", font: "script" as const, format: "a6" as const, orientation: "landscape" as const };
     expect(renderer.measureMessage(input)).toEqual(renderer.measureMessage(input));
@@ -223,6 +242,8 @@ describe("renderBack", () => {
   const profiles = [
     { printProfile: "printone_a6", format: "a6", width: 1819, height: 1311, right: 1053, bottom: 1041, bottomLeft: 131 },
     { printProfile: "printone_square", format: "square", width: 1819, height: 1819, right: 1051, bottom: 1556, bottomLeft: 95 },
+    { printProfile: "printone_a6_de", format: "a6", width: 1819, height: 1311, right: 765, bottom: 1041, bottomLeft: 131 },
+    { printProfile: "printone_square_de", format: "square", width: 1819, height: 1819, right: 765, bottom: 1556, bottomLeft: 95 },
     { printProfile: "lob_4x6", format: "a6", width: 1875, height: 1275, right: 807 },
     { printProfile: "stannp_a6", format: "a6", width: 1819, height: 1311, right: 907 },
   ] as const;
@@ -248,6 +269,25 @@ describe("renderBack", () => {
     const spec = base({ purpose: "preview", recipient });
     expect((await renderer.renderFront({ ...spec, printProfile: "lob_4x6" })).equals(await renderer.renderFront(spec))).toBe(true);
     expect((await renderer.renderBack({ ...spec, printProfile: "lob_4x6" })).equals(await renderer.renderBack(spec))).toBe(true);
+  });
+
+  it("keeps every mark at least 3 mm clear of print.one's Deutsche Post address box", () => {
+    // Box measured from print.one's DE preview: x >= 64.8 mm on the full-bleed canvas.
+    const g = backGeometry("printone_a6_de");
+    expect(g.message.x + g.message.w).toBeLessThanOrEqual(64.8 - 6 + 1e-9);
+    expect(g.zoneX - BACK_MARGINS.gutter / 2).toBeLessThanOrEqual(64.8 - 3 + 1e-9);
+    expect(backGeometry("printone_square_de").message.w).toBeCloseTo(g.message.w, 6);
+    expect(backGeometry("printone_a6").message.w).toBeGreaterThan(g.message.w);
+  });
+
+  it("shares the front and shows the German column on the preview back", async () => {
+    const print = base({ message: "Frohe Weihnachten!", recipient: { ...recipient, country: "DE" } });
+    expect((await renderer.renderFront({ ...print, printProfile: "printone_a6_de" })).equals(await renderer.renderFront(print))).toBe(true);
+    const preview = { ...print, purpose: "preview" as const };
+    const de = await renderer.renderBack({ ...preview, printProfile: "printone_a6_de" });
+    expect(await sharp(de).metadata()).toMatchObject({ width: 1200 });
+    expect(de.equals(await renderer.renderBack(preview))).toBe(false);
+    expect((await renderer.renderFront({ ...preview, printProfile: "printone_a6_de" })).equals(await renderer.renderFront(preview))).toBe(true);
   });
 
   it("backs are always landscape, even for portrait fronts", async () => {

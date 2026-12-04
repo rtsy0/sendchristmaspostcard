@@ -4,7 +4,7 @@
  */
 import { renderAsync } from "@resvg/resvg-js";
 import sharp from "sharp";
-import { LOB_ARTWORK_MAX_BYTES, PRINT_PROFILES, printProfileFor, profilePixelSize, type Orientation, type PrintProfile } from "@/core/constants";
+import { LOB_ARTWORK_MAX_BYTES, PRINT_PROFILES, frontProfileOf, printProfileFor, profilePixelSize, type Orientation, type PrintProfile } from "@/core/constants";
 import { AppError, type RenderSpec, type Renderer } from "@/server/contracts";
 import { getDesign } from "@/designs/registry";
 import { canvas, greeting as greetingText, image, n, type Design } from "@/designs/kit";
@@ -56,8 +56,14 @@ function watermark(g: Geometry): string {
   </g>`;
 }
 
+/**
+ * Print uses the requested profile. Previews keep print.one's geometry, but follow a print.one destination
+ * variant (e.g. printone_a6_de) so the preview back shows the column that will actually be printed.
+ */
 function profileFor(spec: RenderSpec): PrintProfile {
-  return (spec.purpose === "print" ? spec.printProfile : undefined) ?? printProfileFor("printone", spec.format);
+  const standard = printProfileFor("printone", spec.format);
+  if (spec.purpose === "print") return spec.printProfile ?? standard;
+  return spec.printProfile && frontProfileOf(spec.printProfile) === standard ? spec.printProfile : standard;
 }
 
 async function rasterise(svg: string, printProfile?: PrintProfile): Promise<Buffer> {
@@ -160,7 +166,7 @@ function accentFor(spec: RenderSpec): string {
 
 export const renderer = {
   async renderFront(spec) {
-    const profile = profileFor(spec);
+    const profile = frontProfileOf(profileFor(spec));
     const g = geometry(profile, spec.orientation);
     const content = await frontContent(spec, g);
     return rasterise(compose(content, g, spec), spec.purpose === "print" ? profile : undefined);

@@ -1,4 +1,4 @@
-import { printProfileFor, type Mode, type ProviderName, type RecipientStatus } from "@/core/constants";
+import { frontProfileOf, printProfileFor, type Mode, type ProviderName, type RecipientStatus } from "@/core/constants";
 import { addressRequirements } from "@/core/countries";
 import { canTransition, transition } from "@/core/order-state";
 import { AppError, type BlobStore, type Moderator, type ProviderItemStatus, type RenderSpec, type ResolvedFront } from "@/server/contracts";
@@ -265,8 +265,11 @@ export function createFulfilmentWorker({ storage, payments, moderation, provider
           checkedModeration = true;
         }
         const route = item.provider && item.provider !== "mock" ? item.provider : "printone";
-        const printProfile = item.printProfile ?? printProfileFor(route, order.card.format);
         const { country } = item.address;
+        // print.one picks its address overlay by destination. Re-derive its profile so rows stored before the
+        // destination variants existed (printone_a6 for a German address) still print clear of the overlay.
+        const printProfile = route === "printone" ? printProfileFor(route, order.card.format, country)
+          : item.printProfile ?? printProfileFor(route, order.card.format);
         const address = route === "printone" && !item.address.postalCode && !addressRequirements(country).postalCode
           ? { ...item.address, postalCode: "00000" } : item.address;
         await renew();
@@ -274,13 +277,15 @@ export function createFulfilmentWorker({ storage, payments, moderation, provider
           throw new AppError("address_invalid", "The provider could not verify the recipient address.", { status: 422 });
         }
         const artwork: RenderSpec = { ...order.card, front: resolvedFront, purpose: "print", printProfile, message: item.message };
-        let frontKey = order.profileFrontKeys[printProfile];
+        // Destination variants share their front artwork, so one front is rendered per front profile.
+        const frontProfile = frontProfileOf(printProfile);
+        let frontKey = order.profileFrontKeys[frontProfile];
         if (!frontKey) {
-          const bytes = await renderer.renderFront(artwork);
+          const bytes = await renderer.renderFront({ ...artwork, printProfile: frontProfile });
           externalTimeout(Infinity);
           const stored = await storage.putPrivate(newBlobKey(order.mode, "print", "png"), bytes, "image/png");
           frontKey = stored.key;
-          await update({ profileFrontKeys: { ...order.profileFrontKeys, [printProfile]: frontKey } });
+          await update({ profileFrontKeys: { ...order.profileFrontKeys, [frontProfile]: frontKey } });
         }
         let backKey = item.backPrintKey;
         if (!backKey) {

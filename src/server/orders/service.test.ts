@@ -195,6 +195,37 @@ describe.skipIf(!hasDb)("orders with Postgres and sandbox payments", () => {
     await expect(service.createCheckout(order.ref, ctx)).rejects.toMatchObject({ code: "order_not_payable" });
   });
 
+  it("rejects a message that fits the Netherlands but not Germany for the German recipient only", async () => {
+    const { service, ctx } = setup();
+    const nl = { address: { ...input.recipients[0].address, postalCode: "1012 AB", city: "Amsterdam", country: "NL" } };
+    const message = "W".repeat(350);
+    await expect(service.prepareOrder({ ...input, card: { ...input.card, message }, recipients: [nl, input.recipients[1]] }, ctx))
+      .rejects.toMatchObject({
+        code: "message_too_long", message: "This message does not fit on the card for recipient 1 (Germany).",
+        opts: { field: "card.message", hint: expect.stringMatching(/^Cards to Germany have less room for the message: shorten it to fit \(it needs \d+ lines, \d+ fit\), or give recipients\.1 its own shorter message\.$/) },
+      });
+    const own = await service.prepareOrder({ ...input, card: { ...input.card, message }, recipients: [nl, { ...input.recipients[1], message: "Frohe Weihnachten!" }] }, ctx);
+    refs.push(own.order.ref);
+    expect(own.previews.backs).toHaveLength(2);
+  });
+
+  it("prints German backs at the Deutsche Post geometry and renders the shared front once", async () => {
+    const { service, ctx, payments, provider, signPaid } = setup();
+    const nl = { address: { ...input.recipients[0].address, postalCode: "1012 AB", city: "Amsterdam", country: "NL" } };
+    const { order } = await service.prepareOrder({ ...input, recipients: [nl, input.recipients[1]] }, ctx);
+    refs.push(order.ref);
+    const stored = await readOrder(order.ref);
+    expect(stored?.recipients.map(({ printProfile }) => printProfile)).toEqual(["printone_a6", "printone_a6_de"]);
+    const { id } = await payments.createCheckout.mock.results[0].value;
+    const { body, signature } = signPaid(order.ref, id);
+    await service.handleStripeEvent("test", body, signature);
+    expect(provider.submit.mock.calls.map(([o]) => o.printProfile)).toEqual(["printone_a6", "printone_a6_de"]);
+    const [nlItem, deItem] = provider.submit.mock.calls.map(([o]) => o.items[0]);
+    expect(deItem.frontKey).toBe(nlItem.frontKey);
+    expect(deItem.backKey).not.toBe(nlItem.backKey);
+    expect(Object.keys((await readOrder(order.ref))!.profileFrontKeys)).toEqual(["printone_a6"]);
+  });
+
   it("remembers a refund webhook received before its payment webhook", async () => {
     const { service, ctx, payments, provider, signPaid, signRefund } = setup();
     const { order } = await service.prepareOrder(input, ctx);

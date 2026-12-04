@@ -185,20 +185,40 @@ export const LOCAL_CUTOFF_RULES: Record<Exclude<ProviderName, "printone">, Array
   stannp: [{ countries: ["GB"], orderBy: "2026-12-16", deliveryDays: [3, 5] }],
 };
 
-/** Print profiles = exact artwork geometry per provider product. Customer-facing format stays a6/square. */
+/**
+ * Print profiles = exact artwork geometry per provider product. Customer-facing format stays a6/square.
+ * `front` names the profile whose front artwork a variant reuses: the *_de profiles differ only in the
+ * back's clear zone (print.one prints a wider Deutsche Post address panel on cards to Germany).
+ */
 export const PRINT_PROFILES = {
   printone_a6: { provider: "printone", trimMm: [148, 105], bleedMm: 3, dpi: 300 },
   printone_square: { provider: "printone", trimMm: [148, 148], bleedMm: 3, dpi: 300 },
+  printone_a6_de: { provider: "printone", trimMm: [148, 105], bleedMm: 3, dpi: 300, front: "printone_a6" },
+  printone_square_de: { provider: "printone", trimMm: [148, 148], bleedMm: 3, dpi: 300, front: "printone_square" },
   lob_4x6: { provider: "lob", trimMm: [152.4, 101.6], bleedMm: 3.175, dpi: 300 }, // 4x6 in + 0.125 in bleed
   stannp_a6: { provider: "stannp", trimMm: [148, 105], bleedMm: 3, dpi: 300 },
-} as const satisfies Record<string, { provider: ProviderName; trimMm: readonly [number, number]; bleedMm: number; dpi: number }>;
+} as const satisfies Record<string, { provider: ProviderName; trimMm: readonly [number, number]; bleedMm: number; dpi: number; front?: string }>;
 export type PrintProfile = keyof typeof PRINT_PROFILES;
 export const LOB_ARTWORK_MAX_BYTES = 5_000_000;
 
-export function printProfileFor(provider: ProviderName, format: Format): PrintProfile {
+/** Countries whose print.one overlay needs its own back geometry. */
+const PRINTONE_DESTINATION_PROFILES: Partial<Record<string, Record<Format, PrintProfile>>> = {
+  DE: { a6: "printone_a6_de", square: "printone_square_de" },
+};
+
+/** Geometry for a provider product. print.one picks its address overlay by destination, so pass the recipient country. */
+export function printProfileFor(provider: ProviderName, format: Format, country?: string): PrintProfile {
   if (provider === "lob") return "lob_4x6";
   if (provider === "stannp") return "stannp_a6";
+  const byDestination = country ? PRINTONE_DESTINATION_PROFILES[country.trim().toUpperCase()] : undefined;
+  if (byDestination) return byDestination[format];
   return format === "square" ? "printone_square" : "printone_a6";
+}
+
+/** The profile whose front artwork `profile` shares (fronts are identical across destination variants). */
+export function frontProfileOf(profile: PrintProfile): PrintProfile {
+  const s = PRINT_PROFILES[profile];
+  return "front" in s ? s.front : profile;
 }
 
 export function profilePixelSize(profile: PrintProfile, orientation: Orientation): { width: number; height: number } {

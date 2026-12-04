@@ -1,6 +1,6 @@
 import { after } from "next/server";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { LIMITS, printProfileFor, type Mode, type ProviderName } from "@/core/constants";
+import { LIMITS, printProfileFor, type Mode, type PrintProfile, type ProviderName } from "@/core/constants";
 import { nextPrintRun } from "@/core/cutoffs";
 import { addressRequirements, assertShippable } from "@/core/countries";
 import { canonicalPayloadHash } from "@/core/hash";
@@ -216,6 +216,17 @@ export function createOrderService({
     });
   }
 
+  function messageTooLong(index: number, shared: boolean, printProfile: PrintProfile, measure: { lines: number; maxLines: number }) {
+    const field = shared ? "card.message" : `recipients.${index}.message`;
+    const room = `it needs ${measure.lines} lines, ${measure.maxLines} fit`;
+    const germany = printProfile === "printone_a6_de" || printProfile === "printone_square_de";
+    const hint = germany
+      ? `Cards to Germany have less room for the message: shorten it to fit (${room})${shared ? `, or give recipients.${index} its own shorter message` : ""}.`
+      : `Shorten ${field} (${room}) or choose a more compact font.`;
+    const where = germany ? ` for recipient ${index} (Germany)` : shared ? "" : ` for recipient ${index}`;
+    return new AppError("message_too_long", `This message does not fit on the card${where}.`, { status: 422, field, hint });
+  }
+
   async function prepareOrder(raw: unknown, ctx: RequestContext): Promise<PreparedOrder> {
     const addressError = addressLineError(raw);
     if (addressError) throw addressError;
@@ -241,12 +252,11 @@ export function createOrderService({
           if (requirements.postalCode && !address.postalCode) throw invalidInput(`recipients.${index}.address.postalCode`);
           if (requirements.state && !address.state) throw invalidInput(`recipients.${index}.address.state`);
           const name = routeFor(country, card.format, mode);
-          const printProfile = printProfileFor(name, card.format);
+          // print.one prints a wider address panel on cards to Germany, so each recipient is measured at its own geometry.
+          const printProfile = printProfileFor(name, card.format, country);
           const effectiveMessage = message ?? card.message;
           const measure = renderer.measureMessage({ ...card, message: effectiveMessage, printProfile });
-          if (!measure.fits) throw new AppError("message_too_long", "This message does not fit on the card.", {
-            status: 422, field: message === undefined ? "card.message" : `recipients.${index}.message`,
-          });
+          if (!measure.fits) throw messageTooLong(index, message === undefined, printProfile, measure);
           if (measure.unsupportedChars.length) warnings.add("Some characters cannot be printed in the selected font.");
           return { index, address, name, printProfile, message: effectiveMessage };
         });
@@ -291,7 +301,7 @@ export function createOrderService({
             items.push({
               orderId: id, index, address, message, country: address.country, zone: line.zone, unitAmount: line.unitPrice.amount,
               status: "pending", provider: adapter.name, printProfile,
-              backPreviewKey: await put("preview", await renderer.renderBack({ ...spec, message, recipient: address })),
+              backPreviewKey: await put("preview", await renderer.renderBack({ ...spec, message, recipient: address, printProfile })),
             });
           }
           await insertOrder({

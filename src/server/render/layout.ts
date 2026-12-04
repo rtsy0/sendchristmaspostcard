@@ -20,6 +20,13 @@ const BACK_ZONES: Record<PrintProfile, { rightFrom: number; bottomFrom?: number 
   // Task 5 measured the address zones on print.one's A6 and square guides.
   printone_a6: { rightFrom: 1053, bottomFrom: 1041 },
   printone_square: { rightFrom: 1051, bottomFrom: 1556 },
+  // print.one's Deutsche Post overlay (DE preview PDF, page 2, vector rects on the 154 × 111 mm canvas):
+  // white from x = 77.0 mm at full height, a full-width band from y = 92.0 mm, and an address box from
+  // x = 64.8 mm (765 px) for y = 38.0–97.0 mm. As for NL, the zone starts at the overlay edge and the gutter
+  // is the safety margin: the divider ends 3 mm and the text 6 mm before the box. The column runs full height.
+  // Square: same x from the left edge (no square DE preview yet; unverified).
+  printone_a6_de: { rightFrom: 765, bottomFrom: 1041 },
+  printone_square_de: { rightFrom: 765, bottomFrom: 1556 },
   // Lob: 3.2835 in wide, inset 0.15 in from the right trim edge plus 0.125 in bleed.
   lob_4x6: { rightFrom: 807 },
   // Stannp: A6 PDF, page 2. Reserve the full column starting 76.8 mm into the canvas.
