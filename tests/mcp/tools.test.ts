@@ -158,6 +158,14 @@ describe.skipIf(!hasDb)("shared REST and MCP errors", () => {
       field: "recipients.0.message", hint: "Shorten recipients.0.message to 600 characters or fewer" } },
     { args: { mode: "test", card: { ...card, format: "square" }, recipients }, expected: { code: "validation_failed", field: "card.format",
       message: "Only A6 (148×105 mm) postcards are offered.", hint: expect.stringContaining('set it to "a6"') } },
+    { args: { mode: "test", card, recipients: [{ address: { ...recipients[0].address, city: "Springfield", postalCode: "00000", country: "US", region: "CA" } }] },
+      expected: { code: "validation_failed", field: "recipients.0.address.state",
+        message: "recipients.0.address.state is required for US addresses (2-letter state code, e.g. CA).",
+        hint: expect.stringContaining('Rename "region" to "state".') } },
+    { args: { mode: "test", card, recipients: [{ address: { name: "Private recipient", street: "1 Example Road", city: "Berlin", postalCode: "10115", country: "DE" } }] },
+      expected: { code: "validation_failed", field: "recipients.0.address.line1",
+        message: "recipients.0.address.line1 is required (street and house number).",
+        hint: expect.stringContaining('Rename "street" to "line1".') } },
   ])("gives actionable guidance for invalid $expected.field", async ({ args, expected }) => {
     vi.stubEnv("IP_HASH_SALT", "agent-errors-fixture");
     const client = await connected();

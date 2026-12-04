@@ -2,9 +2,9 @@ import { after } from "next/server";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { LIMITS, printProfileFor, type Mode, type PrintProfile, type ProviderName } from "@/core/constants";
 import { nextPrintRun } from "@/core/cutoffs";
-import { addressRequirements, assertShippable } from "@/core/countries";
+import { assertShippable } from "@/core/countries";
 import { canonicalPayloadHash } from "@/core/hash";
-import { addressLineError, inputError, missingOrder } from "@/core/input-errors";
+import { addressLineError, addressRequirementError, inputError, missingOrder } from "@/core/input-errors";
 import { money } from "@/core/money";
 import { canTransition, transition } from "@/core/order-state";
 import { quote } from "@/core/pricing";
@@ -88,7 +88,7 @@ function sanitizeInput(input: PrepareInput, warnings: Set<string>): PrepareInput
       message: message === undefined ? undefined : clean(message),
     })),
   });
-  if (!sanitized.success) throw inputError(sanitized.error.issues[0]);
+  if (!sanitized.success) throw inputError(sanitized.error.issues[0], undefined, input);
   return sanitized.data;
 }
 
@@ -231,9 +231,14 @@ export function createOrderService({
     const addressError = addressLineError(raw);
     if (addressError) throw addressError;
     const parsed = PrepareInputSchema.safeParse(raw);
-    if (!parsed.success) throw inputError(parsed.error.issues[0]);
+    if (!parsed.success) throw inputError(parsed.error.issues[0], undefined, raw);
+    // Checked on the raw input so a misnamed key (e.g. "region") can be named, then again because sanitizing can empty a field.
+    const rawRequirementError = addressRequirementError(raw);
+    if (rawRequirementError) throw rawRequirementError;
     const warnings = new Set<string>();
     const input = sanitizeInput(parsed.data, warnings);
+    const requirementError = addressRequirementError(input);
+    if (requirementError) throw requirementError;
     const { card, mode } = input;
     ensureModeAvailable(mode);
     const payloadHash = canonicalPayloadHash(input);
@@ -248,9 +253,6 @@ export function createOrderService({
         const routed = input.recipients.map(({ address, message }, index) => {
           const { country } = address;
           assertShippable(country);
-          const requirements = addressRequirements(country);
-          if (requirements.postalCode && !address.postalCode) throw invalidInput(`recipients.${index}.address.postalCode`);
-          if (requirements.state && !address.state) throw invalidInput(`recipients.${index}.address.state`);
           const name = routeFor(country, card.format, mode);
           // print.one prints a wider address panel on cards to Germany, so each recipient is measured at its own geometry.
           const printProfile = printProfileFor(name, card.format, country);

@@ -126,6 +126,23 @@ describe.skipIf(!hasDb)("REST endpoints with the local rate-limit store", () => 
     expect(await response.text()).not.toContain(ref);
   });
 
+  it("names the missing country-specific address field and the misnamed key", async () => {
+    vi.stubEnv("IP_HASH_SALT", "rest-test-fixture");
+    const card = { front: { type: "design", designId: "gilded-greeting" }, message: "Merry Christmas" };
+    const address = { name: "Private recipient", line1: "1 Example Road", city: "Springfield", postalCode: "00000", country: "US", region: "CA" };
+    const response = await prepare(post("/api/v1/orders", { mode: "test", card, recipients: [{ address }] }, ip()));
+    expect(response.status).toBe(400);
+    expect(response.headers.get("content-type")).toContain("application/problem+json");
+    const body = await response.json();
+    expect(body).toMatchObject({
+      code: "validation_failed", status: 400, field: "recipients.0.address.state",
+      detail: "recipients.0.address.state is required for US addresses (2-letter state code, e.g. CA).",
+      message: "recipients.0.address.state is required for US addresses (2-letter state code, e.g. CA).",
+      hint: expect.stringContaining('Rename "region" to "state".'),
+    });
+    expect(body.hint).toContain('Unknown address keys are ignored ("region")');
+  });
+
   it("rate limits the eleventh prepare after ten rejected inputs", async () => {
     vi.stubEnv("IP_HASH_SALT", "rest-test-fixture");
     const addr = ip();
