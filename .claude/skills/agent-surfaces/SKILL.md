@@ -46,11 +46,11 @@ Done when this shows the new version:
 
 | Where | State |
 |---|---|
-| Official MCP Registry | `com.sendchristmaspostcard/postcards` v1.0.1 |
+| Official MCP Registry | `com.sendchristmaspostcard/postcards` v1.0.2 (published 2026-12-04) |
 | Glama | Verified via `glama.json` |
 | mcp.so | GitHub issue chatmcp/mcpso#8817 open. Faster route: the form at https://mcp.so/submit (sign in, "Remote Server"; free review or $39 instant). |
 | skills.sh | Listed only after real installs |
-| ChatGPT plugin directory | Package ready. Blocked on the owner's OpenAI identity verification and a demo video. |
+| ChatGPT plugin directory | Package v1.0.1 ready (`scripts/build-chatgpt-plugin.sh`). Blocked on the owner's OpenAI identity verification and a demo video. |
 | Claude connectors directory | Not submitted |
 
 The prioritised owner actions (reviews, delivery proof, Stripe public details, directories) are in `docs/findability-2026-12-04.md`.
