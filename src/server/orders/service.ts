@@ -1,7 +1,7 @@
 import { after } from "next/server";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { LIMITS, printProfileFor, type Mode, type PrintProfile, type ProviderName } from "@/core/constants";
-import { nextPrintRun } from "@/core/cutoffs";
+import { nextPrintRunCovering } from "@/core/cutoffs";
 import { assertShippable } from "@/core/countries";
 import { canonicalPayloadHash } from "@/core/hash";
 import { addressLineError, addressRequirementError, inputError, missingOrder } from "@/core/input-errors";
@@ -37,10 +37,9 @@ const MIN_CHECKOUT_LIFETIME_MS = 31 * 60 * 1000;
 export async function quoteOrder(input: unknown): Promise<Quote> {
   const parsed = QuoteInputSchema.safeParse(input);
   if (!parsed.success) throw inputError(parsed.error.issues[0]);
-  const { mode, format } = parsed.data;
-  return quote(parsed.data, new Date(), {
-    routeFor: mode && format ? (country) => routeFor(country, format, mode) : undefined,
-  });
+  // Without mode/format, estimate as a real order would go: live, A6 (the only format).
+  const { mode = "live", format = "a6" } = parsed.data;
+  return quote(parsed.data, new Date(), { routeFor: (country) => routeFor(country, format, mode) });
 }
 
 function invalidInput(field?: string) {
@@ -170,7 +169,9 @@ export function createOrderService({
       ref: order.ref,
       paid: Boolean(order.paidAt || (order.status === "refunded" && order.stripePaymentIntentId)),
       front: order.frontPreviewKey && order.expiresAt > at ? previewUrl(order.frontPreviewKey) : null,
-      nextPrint: nextPrintRun(at),
+      // Each card's supplier: the one it was submitted to, else the live route it will take.
+      nextPrint: nextPrintRunCovering(at, order.recipients.map(({ country, provider }) =>
+        provider && provider !== "mock" ? provider : routeFor(country, "a6", order.mode))),
     };
   }
 

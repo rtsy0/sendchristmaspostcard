@@ -4,7 +4,6 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import { Container } from "@/components/Container";
 import { PageHeader } from "@/components/PageHeader";
-import { PRINT_RUN_TZ } from "@/core/constants";
 import { checkoutReturnCookie } from "@/server/orders/checkout-return";
 import { getCheckoutReturn } from "@/server/orders/service";
 import styles from "../../create/order.module.css";
@@ -12,7 +11,8 @@ import styles from "../../create/order.module.css";
 export const metadata: Metadata = { title: "Checkout status", robots: { index: false, follow: false } };
 export const instant = false;
 
-const printDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: PRINT_RUN_TZ });
+// Polish time, like every order-by date on the site.
+const printDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "Europe/Warsaw" });
 
 export default async function CheckoutReturnPage({ searchParams }: PageProps<"/checkout/return">) {
   const [{ session_id: sessionId, cancelled }, jar] = await Promise.all([searchParams, cookies()]);

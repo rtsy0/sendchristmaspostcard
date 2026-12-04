@@ -220,7 +220,7 @@ export async function runOrderSweep(now: Date, { storage, payments, worker, reco
           await op.renew();
           const { status } = await adapter.status(item.providerOrderId);
           const next = adapter.name === "printone" && item.status === "printed" && status === "printed"
-            && nextPrintRun(item.updatedAt) <= now ? "mailed" : status;
+            && nextPrintRun(item.updatedAt, "printone") <= now ? "mailed" : status;
           if (acceptsTrackingStatus(item.status, next)) await worker.applyProviderStatus(op, item, next);
         } catch (error) {
           recordError(error);

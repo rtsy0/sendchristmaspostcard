@@ -3,8 +3,9 @@ import {
   CUTOFF_RULES,
   EUROPE_COUNTRIES,
   LOCAL_CUTOFF_RULES,
-  PRINT_RUN_LOCAL_TIME,
-  PRINT_RUN_TZ,
+  LOCAL_ROUTES,
+  PRINT_SCHEDULES,
+  type Format,
   type ProviderName,
 } from "./constants";
 import { assertShippable } from "./countries";
@@ -74,19 +75,74 @@ export function cutoffFor(
   };
 }
 
-/** Next Mon–Fri print run at PRINT_RUN_LOCAL_TIME in PRINT_RUN_TZ, strictly after `now`. Holidays are ignored. */
-export function nextPrintRun(now: Date): Date {
-  const [h, mi] = PRINT_RUN_LOCAL_TIME.split(":").map(Number);
-  const today = localParts(now, PRINT_RUN_TZ);
-  for (let offset = 0; offset <= 7; offset++) {
+/**
+ * The supplier a destination is planned for (LOCAL_ROUTES: US → Lob, GB → Stannp; otherwise print.one).
+ * Customer-facing dates use this. Live routing (`routeFor`) also needs the supplier configured, and
+ * falls back to print.one when it isn't.
+ */
+export function plannedProvider(country: string, format: Format = "a6"): ProviderName {
+  const code = country.trim().toUpperCase();
+  return LOCAL_ROUTES.find((r) => r.countries.includes(code) && r.formats.includes(format))?.provider ?? "printone";
+}
+
+export type ChristmasCutoff = {
+  countries: string[] | "europe-rest" | "world-rest";
+  provider: ProviderName;
+  orderBy: string;
+  deliveryDays: [number, number];
+};
+
+/**
+ * The Christmas order-by table as customers should see it: each destination under the supplier that
+ * prints it, latest order-by date first. A country on a local route leaves the print.one rows and
+ * gets its supplier's row. `route` defaults to the planned routes.
+ */
+export function christmasCutoffs(route: (country: string) => ProviderName = plannedProvider): ChristmasCutoff[] {
+  const local: ChristmasCutoff[] = LOCAL_ROUTES.flatMap(({ provider }) =>
+    LOCAL_CUTOFF_RULES[provider].flatMap((rule) => {
+      const countries = rule.countries.filter((c) => route(c) === provider);
+      return countries.length ? [{ countries, provider, orderBy: rule.orderBy, deliveryDays: [...rule.deliveryDays] as [number, number] }] : [];
+    }),
+  );
+  const routedLocally = new Set(local.flatMap((r) => r.countries as string[]));
+  const explicit: ChristmasCutoff[] = [];
+  const rest: ChristmasCutoff[] = [];
+  for (const rule of CUTOFF_RULES) {
+    const deliveryDays = [...rule.deliveryDays] as [number, number];
+    if (typeof rule.countries === "string") {
+      rest.push({ countries: rule.countries, provider: "printone", orderBy: rule.orderBy, deliveryDays });
+      continue;
+    }
+    const countries = rule.countries.filter((c) => !routedLocally.has(c));
+    if (countries.length) explicit.push({ countries, provider: "printone", orderBy: rule.orderBy, deliveryDays });
+  }
+  // Stable sort: on equal dates, named print.one countries come first, then local routes, then the rest.
+  return [...explicit, ...local, ...rest].sort((a, b) => b.orderBy.localeCompare(a.orderBy));
+}
+
+/**
+ * Next print run of `provider` strictly after `now` (see PRINT_SCHEDULES): the first working day
+ * (no weekend, no supplier holiday) at or after `leadDays` from today, at the supplier's local cut-off.
+ */
+export function nextPrintRun(now: Date, provider: ProviderName = "printone"): Date {
+  const { timeZone, time, leadDays, holidays } = PRINT_SCHEDULES[provider];
+  const [h, mi] = time.split(":").map(Number);
+  const today = localParts(now, timeZone);
+  for (let offset = leadDays; offset <= leadDays + 14; offset++) {
     const day = new Date(Date.UTC(today.y, today.m - 1, today.d + offset));
     const weekday = day.getUTCDay();
-    if (weekday === 0 || weekday === 6) continue;
+    if (weekday === 0 || weekday === 6 || holidays.includes(day.toISOString().slice(0, 10))) continue;
     const run = zonedTimeToUtc(
       { y: day.getUTCFullYear(), m: day.getUTCMonth() + 1, d: day.getUTCDate(), h, mi, s: 0 },
-      PRINT_RUN_TZ,
+      timeZone,
     );
     if (run.getTime() > now.getTime()) return run;
   }
-  throw new Error("unreachable: no print run within a week");
+  throw new Error(`unreachable: no ${provider} print run within two weeks`);
+}
+
+/** The print run by which cards to all of `providers` have been printed (print.one when the list is empty). */
+export function nextPrintRunCovering(now: Date, providers: Iterable<ProviderName>): Date {
+  const runs = [...new Set(providers)].map((p) => nextPrintRun(now, p).getTime());
+  return runs.length ? new Date(Math.max(...runs)) : nextPrintRun(now);
 }

@@ -124,9 +124,6 @@ export const CUTOFF_RULES: Array<{
   { countries: "world-rest", orderBy: "2026-12-08", deliveryDays: [5, 14] },
 ];
 
-/** print.one prints every working day at 06:00 Europe/Amsterdam. */
-export const PRINT_RUN_LOCAL_TIME = "06:00";
-export const PRINT_RUN_TZ = "Europe/Amsterdam";
 
 /**
  * Print geometry at 300 dpi including 3 mm bleed on each side.
@@ -183,12 +180,37 @@ export const LOCAL_ROUTES: Array<{ countries: readonly string[]; provider: Exclu
 ];
 
 /**
- * Cutoffs when a local route is active, with a working-day buffer before carrier last posting.
- * US uses Lob First-Class. GB uses Stannp Standard Class.
+ * Cutoffs on the local routes, with at least a working-day buffer before the carrier's last posting date.
+ * Christmas 2026 (checked 2026-12-04):
+ * - US, Lob, USPS First-Class: Lob's daily run closes 10:00 PT, with no production on 24, 25 or 31 Dec.
+ *   Lob quotes 5-7 business days for First-Class postcards. USPS's last recommended First-Class
+ *   date is Thu 17 Dec. An order by Fri 11 Dec (23:59 Warsaw = 14:59 PT) goes into Monday 14 Dec's
+ *   run and is mailed before the 17th.
+ * - GB, Stannp, Standard Class: Stannp prints and posts the next working day. It sets its Christmas
+ *   booking deadline one day before Royal Mail's 2nd Class last posting date, which is Fri 18 Dec in 2026.
+ *   An order by Wed 16 Dec is printed and posted Thu 17 Dec.
+ *   (With STANNP_FIRST_CLASS, 1st Class would allow until 21 Dec; the date stays conservative.)
  */
 export const LOCAL_CUTOFF_RULES: Record<Exclude<ProviderName, "printone">, Array<{ countries: readonly string[]; orderBy: string; deliveryDays: [number, number] }>> = {
-  lob: [{ countries: ["US"], orderBy: "2026-12-11", deliveryDays: [5, 9] }],
+  lob: [{ countries: ["US"], orderBy: "2026-12-11", deliveryDays: [5, 7] }],
   stannp: [{ countries: ["GB"], orderBy: "2026-12-16", deliveryDays: [3, 5] }],
+};
+
+/**
+ * When each supplier prints. An order received before `time` (local, in `timeZone`) on a working day
+ * goes into that day's run. With `leadDays: 1`, it goes into the next working day's run instead.
+ * Weekends and the listed local holidays (YYYY-MM-DD) have no run.
+ * - print.one: 06:00 Europe/Amsterdam every working day; posts with PostNL the same day.
+ *   Holidays are Dutch public holidays.
+ * - Lob: the daily cut-off is 10:00 PT. Lob's 2026 no-production days include 24, 25 and 31 Dec.
+ *   1 Jan 2027 is assumed, since Lob also closes on New Year's Day.
+ * - Stannp: prints and posts the next working day. Stannp states no time, so 09:00 UK is nominal.
+ *   Holidays are England bank holidays (Boxing Day 2026 is observed on Mon 28 Dec).
+ */
+export const PRINT_SCHEDULES: Record<ProviderName, { timeZone: string; time: string; leadDays: 0 | 1; holidays: readonly string[] }> = {
+  printone: { timeZone: "Europe/Amsterdam", time: "06:00", leadDays: 0, holidays: ["2026-12-25", "2026-12-26", "2027-01-01"] },
+  lob: { timeZone: "America/Los_Angeles", time: "10:00", leadDays: 0, holidays: ["2026-12-24", "2026-12-25", "2026-12-31", "2027-01-01"] },
+  stannp: { timeZone: "Europe/London", time: "09:00", leadDays: 1, holidays: ["2026-12-25", "2026-12-28", "2027-01-01"] },
 };
 
 /**

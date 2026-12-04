@@ -72,6 +72,13 @@ describe("quote", () => {
     // Thu 2026-12-03 12:00Z is after Thursday's 06:00 Amsterdam run → Fri 06:00 CET = 05:00Z
     expect(q.nextPrintRun).toBe("2026-12-04T05:00:00.000Z");
   });
+
+  it("reports the print run that covers every card when suppliers differ", () => {
+    const routeFor = (c: string) => (c === "US" ? "lob" as const : "printone" as const);
+    // Thu 12:00Z: print.one next runs Fri 05:00Z; Lob's Thu 10:00 PST run (18:00Z) is still open.
+    expect(quote({ countries: ["US"], currency: "EUR" }, NOW, { routeFor }).nextPrintRun).toBe("2026-12-03T18:00:00.000Z");
+    expect(quote({ countries: ["DE", "US"], currency: "EUR" }, NOW, { routeFor }).nextPrintRun).toBe("2026-12-04T05:00:00.000Z");
+  });
 });
 
 describe("money", () => {

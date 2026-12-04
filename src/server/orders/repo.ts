@@ -60,11 +60,15 @@ export async function storeChargeRefund(ref: string, mode: Mode, intent: string,
 export async function findCheckoutOrder(sessionId: string) {
   if (!CHECKOUT_SESSION_ID.test(sessionId)) return null;
   const [order] = await db.select({
-    ref: orders.ref, status: orders.status, paidAt: orders.paidAt, expiresAt: orders.expiresAt,
+    id: orders.id, ref: orders.ref, mode: orders.mode, status: orders.status, paidAt: orders.paidAt, expiresAt: orders.expiresAt,
     frontPreviewKey: orders.frontPreviewKey, stripeCheckoutSessionId: orders.stripeCheckoutSessionId,
     checkoutReconciledAt: orders.checkoutReconciledAt, stripePaymentIntentId: orders.stripePaymentIntentId,
   }).from(orders).where(eq(orders.stripeCheckoutSessionId, sessionId));
-  return order ?? null;
+  if (!order) return null;
+  // Only routing fields: the return page never sees names, addresses or messages.
+  const items = await db.select({ country: recipients.country, provider: recipients.provider })
+    .from(recipients).where(eq(recipients.orderId, order.id));
+  return { ...order, recipients: items };
 }
 
 export async function findCheckoutLink(sessionId: string) {

@@ -2,7 +2,8 @@
  * Picks the fulfilment provider per destination: LOCAL_ROUTES (US → Lob, GB → Stannp) when the card
  * format is supported there and that provider is configured for the mode; otherwise print.one.
  */
-import { LOCAL_ROUTES, type Format, type Mode, type ProviderName } from "@/core/constants";
+import type { Format, Mode, ProviderName } from "@/core/constants";
+import { plannedProvider } from "@/core/cutoffs";
 import { providerConfigured } from "./config";
 
 export type IsConfigured = (provider: ProviderName, mode: Mode) => boolean;
@@ -13,10 +14,8 @@ export function routeFor(
   mode: Mode,
   isConfigured: IsConfigured = providerConfigured,
 ): ProviderName {
-  const code = country.trim().toUpperCase();
-  const route = LOCAL_ROUTES.find((r) => r.countries.includes(code) && r.formats.includes(format));
-  if (route && isConfigured(route.provider, mode)) return route.provider;
-  return "printone";
+  const planned = plannedProvider(country, format);
+  return planned !== "printone" && isConfigured(planned, mode) ? planned : "printone";
 }
 
 /** One provider per destination, aligned with `countries` (duplicates kept). */

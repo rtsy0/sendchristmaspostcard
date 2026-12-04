@@ -12,7 +12,7 @@ import {
   type Zone,
 } from "./constants";
 import { assertShippable, zoneFor } from "./countries";
-import { cutoffFor, nextPrintRun } from "./cutoffs";
+import { cutoffFor, nextPrintRunCovering } from "./cutoffs";
 import { money } from "./money";
 import type { Quote, QuoteInput } from "./schemas";
 
@@ -34,12 +34,14 @@ export interface QuoteOptions {
 /** Builds one line per card from PRICES and the (provider-aware) cutoff rules. Throws `country_not_supported`. */
 export function quote(input: QuoteInput, now: Date, opts: QuoteOptions = {}): Quote {
   const currency = input.currency ?? "EUR";
+  const providers = new Set<ProviderName>();
   const lines = input.countries.map((raw) => {
     const country = raw.trim().toUpperCase();
     assertShippable(country);
     const zone = zoneFor(country);
     // `provider` stays internal: the public Quote line shape is unchanged.
     const provider = opts.routeFor?.(country) ?? "printone";
+    providers.add(provider);
     const { orderBy, deliveryDays } = cutoffFor(country, provider);
     return {
       country,
@@ -60,7 +62,8 @@ export function quote(input: QuoteInput, now: Date, opts: QuoteOptions = {}): Qu
     lines,
     total: money(total, currency, opts.locale),
     taxIncluded: true,
-    nextPrintRun: nextPrintRun(now).toISOString(),
+    // Suppliers print on different schedules: report the run that covers every card.
+    nextPrintRun: nextPrintRunCovering(now, providers).toISOString(),
     notes,
   };
 }

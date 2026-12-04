@@ -100,8 +100,8 @@ export function hasOfferedFormat(card: StoredCard): card is Card {
 export const QuoteInputSchema = z.object({
   countries: z.array(CountrySchema).min(1).max(LIMITS.maxRecipients).describe("One entry per card (recipient country)."),
   currency: CurrencySchema.default("EUR"),
-  format: FormatSchema.optional().describe("Provide with mode for route-specific delivery estimates."),
-  mode: ModeSchema.optional().describe("Provide with format for route-specific delivery estimates."),
+  format: FormatSchema.optional().describe("Card format for the delivery estimate. Defaults to a6."),
+  mode: ModeSchema.optional().describe("Mode for the delivery estimate. Defaults to live routing (US printed by Lob, GB by Stannp, everywhere else by print.one)."),
 });
 export type QuoteInput = z.infer<typeof QuoteInputSchema>;
 
@@ -135,7 +135,7 @@ export const QuoteSchema = z.object({
   lines: z.array(QuoteLineSchema),
   total: MoneySchema,
   taxIncluded: z.literal(true),
-  nextPrintRun: z.string().describe("ISO datetime of the next print run (06:00 Europe/Amsterdam, working days)."),
+  nextPrintRun: z.string().describe("ISO datetime of the print run that covers every card in the quote. Each destination's supplier has its own run: print.one 06:00 Europe/Amsterdam, Lob 10:00 America/Los_Angeles, Stannp the next UK working day. Weekends and supplier holidays are skipped."),
   notes: z.array(z.string()),
 });
 export type Quote = z.infer<typeof QuoteSchema>;
