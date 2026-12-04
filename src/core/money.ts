@@ -4,7 +4,7 @@ import type { Money } from "./schemas";
 
 export const DEFAULT_MONEY_LOCALE = "en";
 
-function minorDigits(currency: Currency): number {
+export function minorDigits(currency: Currency): number {
   return new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
 }
 

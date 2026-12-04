@@ -3,7 +3,9 @@ import { BRAND, LIMITS } from "@/core/constants";
 import { CURRENCY_RULE } from "@/core/currency";
 import { PHOTO_SIZE_GUIDANCE } from "@/core/photo-size";
 import { CheckoutLinkSchema, DesignsResultSchema, ModeSchema, OrderViewSchema, PrepareInputSchema, PreparedOrderSchema, QuoteInputSchema, QuoteSchema, UploadInputSchema, UploadResultSchema } from "@/core/schemas";
+import { formatMoney } from "@/core/money";
 import { SITE_URL } from "@/lib/site";
+import { mppEnabled } from "@/server/payments/mpp";
 import { CutoffsResultSchema, PricesResultSchema } from "./catalog";
 import { ProblemSchema } from "./problem";
 
@@ -56,8 +58,41 @@ function imageResponse(mediaType: string) {
   };
 }
 
-const PaymentRequest = z.object({ confirm: z.literal(true), maxAmount: z.number().int().positive() });
-const PaymentResult = z.object({ order: OrderViewSchema, receipt: z.string() });
+const PaymentRequest = z.object({
+  confirm: z.literal(true).optional(),
+  maxAmount: z.number().int().positive().optional().describe("Refuse to charge more than this, in minor units."),
+});
+const PaymentResult = z.object({
+  order: OrderViewSchema, receipt: z.string().describe("The MPP receipt, the same value as the Payment-Receipt header."),
+});
+const problemContent = { "application/problem+json": { schema: schema(ProblemSchema) } };
+
+/** Machine Payments Protocol: a 402 challenge, then the same request with the Payment credential. Listed only while enabled. */
+function payOperation() {
+  const cap = formatMoney(LIMITS.mppMaxOrderMinor, "EUR");
+  return { post: {
+    operationId: "pay_with_mpp", summary: "Pay a prepared order by card with a Machine Payments Protocol credential",
+    description: `Card payments through Stripe Shared Payment Tokens. Pay only after the user explicitly approves the total. Without a credential the response is 402 with a WWW-Authenticate: Payment challenge for the order's stored total; retry with Authorization: Payment <credential>. Orders up to ${cap} or the equivalent; pay larger orders through the checkout link.`,
+    parameters: [orderRef],
+    security: [{ mpp: [] }],
+    requestBody: { required: false, content: jsonRequest(PaymentRequest, { maxAmount: 650 }).content },
+    "x-payment-info": { offers: [{
+      protocol: "mpp", method: "stripe", intent: "charge", paymentMethodTypes: ["card", "link"],
+      amount: "prepared order total", currency: "prepared order currency", maxOrder: `${cap} or the equivalent`,
+    }] },
+    responses: {
+      ...responses(PaymentResult),
+      "200": { description: "Paid", headers: {
+        ...limited, "Payment-Receipt": { schema: { type: "string" }, description: "MPP receipt for the charge." },
+      }, content: { "application/json": { schema: schema(PaymentResult) } } },
+      "402": { description: "Payment required: pay the challenge, then retry with the credential", headers: {
+        "WWW-Authenticate": { schema: { type: "string" }, description: "Payment challenge (method stripe, intent charge) for the order's total." },
+      }, content: problemContent },
+      "409": { description: "Machine payments unavailable, order not payable, or total above the machine payment limit", content: problemContent },
+      "422": { description: "Order total above maxAmount", content: problemContent },
+    },
+  } };
+}
 
 export function buildOpenApi() {
   return {
@@ -105,15 +140,10 @@ export function buildOpenApi() {
       "/api/v1/orders/{ref}/cancel": { post: {
         operationId: "cancel_order", summary: "Cancel cards that have not gone to print", parameters: [orderRef, idempotency], responses: responses(OrderViewSchema),
       } },
-      "/api/v1/orders/{ref}/pay": { post: {
-        operationId: "pay_with_mpp", summary: "Pay the prepared total using the Stripe Machine Payments Protocol offer when enabled",
-        parameters: [orderRef, idempotency], requestBody: jsonRequest(PaymentRequest, { confirm: true, maxAmount: 350 }),
-        "x-payment-info": { offers: [{ protocol: "mpp", method: "stripe", intent: "charge", amount: "prepared order total", currency: "prepared order currency" }] },
-        responses: { ...responses(PaymentResult),
-          "402": { description: "Payment challenge", headers: { "WWW-Authenticate": { schema: { type: "string" } } } },
-          "409": { description: "Machine payments unavailable or order not payable", content: { "application/problem+json": { schema: schema(ProblemSchema) } } },
-        },
-      } },
+      ...(mppEnabled() ? { "/api/v1/orders/{ref}/pay": payOperation() } : {}),
     },
+    ...(mppEnabled() ? { components: { securitySchemes: {
+      mpp: { type: "http", scheme: "Payment", description: "Machine Payments Protocol credential (paymentauth.org) answering the 402 challenge." },
+    } } } : {}),
   };
 }

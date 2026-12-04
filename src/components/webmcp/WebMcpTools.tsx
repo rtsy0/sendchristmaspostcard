@@ -16,14 +16,17 @@ type ModelContext = {
   unregisterTool?(name: string): void;
 };
 
-export function WebMcpTools({ mppEnabled }: { mppEnabled: boolean }) {
+/** pay_with_mpp is MCP and REST only: a browser tool call cannot carry the Payment credential it needs. */
+const WEB_TOOL_NAMES = listedToolNames(false);
+
+export function WebMcpTools() {
   useEffect(() => {
     const model = (document as Document & { modelContext?: ModelContext }).modelContext
       ?? (navigator as Navigator & { modelContext?: ModelContext }).modelContext;
     if (!model) return;
     const registration = new AbortController();
     const registered: string[] = [];
-    for (const name of listedToolNames(mppEnabled)) {
+    for (const name of WEB_TOOL_NAMES) {
       const spec = TOOL_SPECS[name];
       try {
         const pending = model.registerTool({
@@ -32,7 +35,7 @@ export function WebMcpTools({ mppEnabled }: { mppEnabled: boolean }) {
           inputSchema: z.toJSONSchema(spec.inputSchema, { io: "input" }),
           annotations: {
             ...spec.annotations,
-            consequentialHint: name === "prepare_postcard" || name === "pay_with_mpp" || name === "cancel_order",
+            consequentialHint: name === "prepare_postcard" || name === "cancel_order",
             untrustedContentHint: name === "get_order_status",
           },
           async execute(input, context) {
@@ -67,6 +70,6 @@ export function WebMcpTools({ mppEnabled }: { mppEnabled: boolean }) {
       registration.abort();
       for (const name of registered) model.unregisterTool?.(name);
     };
-  }, [mppEnabled]);
+  }, []);
   return null;
 }

@@ -1,23 +1,33 @@
 import { after } from "next/server";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { LIMITS, printProfileFor, type Mode, type PrintProfile, type ProviderName } from "@/core/constants";
+import { BRAND, LIMITS, printProfileFor, type Mode, type PrintProfile, type ProviderName } from "@/core/constants";
 import { nextPrintRunCovering } from "@/core/cutoffs";
 import { assertShippable } from "@/core/countries";
 import { canonicalPayloadHash } from "@/core/hash";
 import { addressLineError, addressRequirementError, inputError, missingOrder } from "@/core/input-errors";
 import { money } from "@/core/money";
+import { assertMppAmountAllowed, mppAmount, mppCapExceeded, mppPaymentKey, mppScope } from "@/core/mpp";
 import { canTransition, transition } from "@/core/order-state";
 import { quote } from "@/core/pricing";
-import { PrepareInputSchema, QuoteInputSchema, type PrepareInput, type PreparedOrder, type Quote } from "@/core/schemas";
+import { PrepareInputSchema, QuoteInputSchema, type OrderView, type PrepareInput, type PreparedOrder, type Quote } from "@/core/schemas";
 import { sanitizeText } from "@/core/text";
 import { AppError, type BlobStore, type Moderator, type RenderSpec, type RequestContext, type ResolvedFront } from "@/server/contracts";
-import type { NewRecipientRow } from "@/server/db/schema";
+import type { NewRecipientRow, PaymentMethod } from "@/server/db/schema";
 import { createMockProvider, getFulfilmentProvider } from "@/server/fulfillment";
 import { parseProviderWebhook } from "@/server/fulfillment/provider-webhooks";
 import { routeFor } from "@/server/fulfillment/router";
 import { checkBlocklist, mergeVerdicts, moderator } from "@/server/moderation";
 import { ensureTestModeAllowed } from "@/server/mode-gate";
-import { ensureLiveReady, ensureModeAvailable, stripePayments, verifyStripeEvent, type CheckoutState, type OrderPayments } from "@/server/payments/stripe";
+import { MPP_RECEIPT_META_KEY } from "@/server/payments/mpp";
+import {
+  chargeOverHttp, chargeOverMcp, hasMppCredential, mppAvailable, serializeReceipt,
+  type McpPaymentRequired, type MppRoute, type MppStripeClient,
+} from "@/server/payments/mpp-protocol";
+import {
+  ensureLiveReady, ensureModeAvailable, mppPaymentMetadata, SharedTokenChargeError, stripePayments, verifyStripeEvent,
+  type CheckoutState, type MppPaymentIntent, type OrderPayments,
+} from "@/server/payments/stripe";
+import { SITE_URL } from "@/lib/site";
 import { renderer } from "@/server/render";
 import { withIdempotency, IDEMPOTENCY_TTL_MS } from "@/server/security/idempotency";
 import { ipHash } from "@/server/security/ip";
@@ -34,6 +44,8 @@ const HOUR_MS = 60 * 60 * 1000;
 const CHECKOUT_TTL_MS = 23 * HOUR_MS;
 // Stripe requires at least 30 minutes at the time it receives the request.
 const MIN_CHECKOUT_LIFETIME_MS = 31 * 60 * 1000;
+// An MPP charge with an unknown outcome stays marked for reconciliation at least this long.
+const MPP_SETTLE_MS = 10 * 60 * 1000;
 
 export async function quoteOrder(input: unknown): Promise<Quote> {
   const parsed = QuoteInputSchema.safeParse(input);
@@ -50,6 +62,26 @@ function invalidInput(field?: string) {
 
 function unpayable() {
   return new AppError("order_not_payable", "This order is no longer payable.", { status: 409 });
+}
+
+function alreadyPaid() {
+  return new AppError("order_not_payable", "This order is already paid.", { status: 409, hint: "Check the order status instead of paying again." });
+}
+
+function mppPayable(order: OrderRecord, at: Date) {
+  return order.status === "awaiting_payment" && order.expiresAt > at && !order.paidAt
+    && !order.stripePaymentIntentId && !order.stripeRefundRequestedIntentId;
+}
+
+/** The MPP offer in prepare output: only for modes with MPP configured and totals under the autonomous payment cap. */
+function mppOffer(order: OrderRecord): PreparedOrder["payment"]["mpp"] {
+  if (!mppAvailable(order.mode) || mppCapExceeded(order.totalAmount, order.currency)) return null;
+  return { endpoint: `${SITE_URL}/api/v1/orders/${order.ref}/pay`, amount: order.totalAmount, currency: order.currency };
+}
+
+function sharedToken(payload: unknown) {
+  const spt = payload && typeof payload === "object" && "spt" in payload ? payload.spt : undefined;
+  return typeof spt === "string" && spt ? spt : undefined;
 }
 
 function notCancellable() {
@@ -109,6 +141,16 @@ export type OrderServiceDeps = {
 };
 
 type CheckoutSnapshot = Pick<OrderRecord, "ref" | "status" | "stripeCheckoutSessionId" | "checkoutReconciledAt">;
+type RecordedPayment = { intent: string; method: PaymentMethod; amount?: number | null; currency?: string | null };
+/** What an MPP request reaches the service with: an HTTP request, or the `_meta` of an MCP tools/call. */
+export type MppTransportInput = { transport: "http"; request: Request } | { transport: "mcp"; meta?: Record<string, unknown> };
+export type MppToolResult =
+  | { kind: "challenge"; paymentRequired: McpPaymentRequired }
+  | { kind: "paid"; order: OrderView; receipt: string; meta: Record<string, unknown> };
+type MppRun =
+  | { kind: "challenge"; http?: Response; paymentRequired?: McpPaymentRequired }
+  | { kind: "receipt"; receipt: string; headers?: Headers; meta?: Record<string, unknown> };
+type ChargeOutcome = { kind: "none" | "refused" | "unknown" } | { kind: "charged"; intent: MppPaymentIntent };
 type CheckoutLinkResult = { kind: "missing" } | { kind: "unavailable" } | { kind: "redirect"; url: string };
 
 const pinnedMock = createMockProvider();
@@ -355,7 +397,7 @@ export function createOrderService({
           front: previewUrl(order.frontPreviewKey),
           backs: order.recipients.map(({ backPreviewKey }) => previewUrl(backPreviewKey!)),
         },
-        payment: { ...payment, mpp: null },
+        payment: { ...payment, mpp: mppOffer(order) },
         payloadHash,
         warnings: order.prepareWarnings,
       };
@@ -390,6 +432,8 @@ export function createOrderService({
       const { order } = op;
       if (order.status === "cancelled" || order.status === "refunded") return orderView(order, now());
       await op.event("cancellation_requested", { surface: ctx.surface });
+      // A machine payment whose result was lost is recorded first, so cancelling refunds it.
+      if (order.status === "awaiting_payment") await reconcileMppAttempt(op, now(), true);
       if (order.status === "awaiting_payment") {
         if (order.stripeCheckoutSessionId) {
           await op.renew();
@@ -452,6 +496,19 @@ export function createOrderService({
       }
       return;
     }
+    if (event.type === "payment_intent.succeeded") {
+      // Only machine payments: Checkout PaymentIntents carry no payment_method metadata and settle via their session.
+      const intent = event.data.object;
+      const ref = intent.metadata?.ref;
+      if (intent.metadata?.payment_method !== "mpp" || intent.metadata.mode !== mode || !ref || !await readOrder(ref)) return;
+      await withOrderOperation(ref, async (op) => {
+        if (op.order.mode !== mode) return;
+        await settleMppPayment(op, {
+          id: intent.id, status: intent.status, amount: intent.amount_received || intent.amount, currency: intent.currency,
+        }, false);
+      });
+      return;
+    }
     if (event.type !== "checkout.session.completed" && event.type !== "checkout.session.async_payment_succeeded"
         && event.type !== "checkout.session.async_payment_failed") return;
     const session = event.data.object;
@@ -475,28 +532,278 @@ export function createOrderService({
     if (order.mode !== mode || !order.stripeCheckoutSessionId || order.stripeCheckoutSessionId !== session.id
         || session.metadata?.ref !== order.ref || session.metadata.mode !== mode || session.client_reference_id !== order.ref) return;
     const intent = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id;
-    if (session.payment_status !== "paid" || !intent || (order.stripePaymentIntentId && order.stripePaymentIntentId !== intent)) return;
-    if (order.status === "refunded") return;
-    const refund = await readChargeRefund(op, payments, intent);
-    if (refund.full) {
-      await markFullyRefunded(op, intent);
-      return;
+    if (session.payment_status !== "paid" || !intent) return;
+    const payment = { intent, method: "checkout" as const, amount: session.amount_total, currency: session.currency };
+    if (await recordPayment(op, payment, settleOnly) && !settleOnly) await fulfilment.submitPaid(op);
+  }
+
+  /**
+   * Records a succeeded payment as the order's payment, through the same states for Checkout and MPP. The first
+   * payment recorded wins: any other payment for the order is refunded as a duplicate. Returns whether the order is
+   * paid by this payment and may be fulfilled.
+   */
+  async function recordPayment(op: OrderOperation, payment: RecordedPayment, settleOnly: boolean, fresh = false) {
+    const { order } = op;
+    const recorded = order.stripePaymentIntentId ?? order.stripeRefundRequestedIntentId;
+    if (recorded && recorded !== payment.intent) {
+      await refundDuplicatePayment(op, payment);
+      return false;
     }
-    const mismatched = session.currency !== order.currency.toLowerCase() || session.amount_total !== order.totalAmount;
+    if (order.status === "refunded") return false;
+    if (order.paymentMethod !== payment.method) await op.update({ paymentMethod: payment.method });
+    // A charge confirmed moments ago in this request has no refund yet; dispatch checks again before printing.
+    const refund = fresh ? { full: false } : await readChargeRefund(op, payments, payment.intent);
+    if (refund.full) {
+      await markFullyRefunded(op, payment.intent);
+      return false;
+    }
+    const mismatched = payment.currency !== order.currency.toLowerCase() || payment.amount !== order.totalAmount;
     if (mismatched || order.status === "cancelled" || order.status === "expired") {
       if (settleOnly) {
-        await op.update({ stripeRefundRequestedIntentId: intent, stripeRefundDisposition: "cancelled" });
+        await op.update({ stripeRefundRequestedIntentId: payment.intent, stripeRefundDisposition: "cancelled" });
       } else {
-        await refundWholePayment(op, payments, intent);
+        await refundWholePayment(op, payments, payment.intent);
       }
       if (mismatched) await op.event("payment_amount_mismatch");
-      return;
+      return false;
     }
     if (canTransition(order.status, "paid")) {
-      await op.update({ status: transition(order.status, "paid"), stripePaymentIntentId: intent, paidAt: now() });
-      await op.event("paid");
+      await op.update({ status: transition(order.status, "paid"), stripePaymentIntentId: payment.intent, paidAt: now() });
+      await op.event("paid", { method: payment.method });
     }
-    if (!settleOnly) await fulfilment.submitPaid(op);
+    return true;
+  }
+
+  /** Refunds a second payment for an order that another payment already paid (Checkout and MPP both completing). */
+  async function refundDuplicatePayment(op: OrderOperation, { intent, method }: RecordedPayment) {
+    const { order } = op;
+    await op.renew();
+    const refund = await payments.readChargeRefund(order.mode, intent);
+    if (refund.full || refund.balance <= 0) return;
+    const key = `scp-duplicate-refund-${order.id}-${intent}`;
+    if (refund.amount === 0) await payments.refund(order.mode, intent, key);
+    else await payments.refund(order.mode, intent, `${key}-remaining-${refund.balance}`, refund.balance);
+    await op.event("duplicate_payment_refunded", { method, paymentIntentId: intent, amount: refund.balance });
+  }
+
+  /** Records a succeeded MPP PaymentIntent, closes the order's Checkout Session and, unless settling only, fulfils. */
+  async function settleMppPayment(op: OrderOperation, intent: MppPaymentIntent, settleOnly: boolean, fresh = false) {
+    const payment = { intent: intent.id, method: "mpp" as const, amount: intent.amount, currency: intent.currency };
+    const paid = await recordPayment(op, payment, settleOnly, fresh);
+    if (op.order.mppAttemptedAt) await op.update({ mppAttemptedAt: null });
+    if (!paid) return false;
+    await closeCheckout(op);
+    if (!settleOnly) {
+      try {
+        await fulfilment.submitPaid(op);
+      } catch (error) {
+        // The payment is recorded; the dispatch sweep retries submission.
+        console.warn("Submitting an MPP-paid order failed", { code: error instanceof AppError ? error.code : "unknown" });
+      }
+    }
+    return true;
+  }
+
+  /** Expires the Checkout Session of an order paid another way. A Checkout payment that completed meanwhile is refunded. */
+  async function closeCheckout(op: OrderOperation) {
+    const { order } = op;
+    const sessionId = order.stripeCheckoutSessionId;
+    if (!sessionId || !order.stripeCheckoutUrl) return;
+    try {
+      await op.renew();
+      await payments.expireCheckout(order.mode, sessionId);
+    } catch {
+      try {
+        const session = await payments.readCheckout(order.mode, sessionId);
+        if (session.status === "complete") await applyCheckoutPayment(op, order.mode, session, true);
+      } catch (error) {
+        // A Checkout payment that still completes is refunded as a duplicate when its webhook arrives.
+        console.warn("Closing Checkout after a machine payment failed", { code: error instanceof AppError ? error.code : "unknown" });
+      }
+    }
+    await op.update({ stripeCheckoutUrl: null });
+  }
+
+  /** Settles an MPP charge whose result was lost, found by listing the mode's recent PaymentIntents. */
+  async function reconcileMppAttempt(op: OrderOperation, at: Date, settleOnly: boolean) {
+    const { order } = op;
+    const since = order.mppAttemptedAt;
+    if (!since || order.status !== "awaiting_payment") return;
+    await op.renew();
+    const intent = await payments.findMppPayment(order.mode, order.ref, since);
+    if (intent) await settleMppPayment(op, intent, settleOnly);
+    else if (at.getTime() - since.getTime() >= MPP_SETTLE_MS) await op.update({ mppAttemptedAt: null });
+  }
+
+  function mppUnavailable(order: OrderRecord, at: Date) {
+    const { checkoutUrl } = orderView(order, at);
+    return new AppError("mpp_unavailable", "Machine payments are unavailable for this order.", {
+      status: 409, hint: checkoutUrl ? `Send the user the checkout link to pay instead: ${checkoutUrl}` : "Request a hosted checkout link for the order.",
+    });
+  }
+
+  function assertMppPayable(order: OrderRecord, at: Date, maxAmount?: number) {
+    if (!mppAvailable(order.mode)) throw mppUnavailable(order, at);
+    ensureModeAvailable(order.mode);
+    if (!mppPayable(order, at)) throw unpayable();
+    assertMppAmountAllowed({ total: order.totalAmount, currency: order.currency, maxAmount });
+  }
+
+  /** The MPP charge request for an order: its stored total and currency, bound to the order by the challenge scope. */
+  function mppRoute(order: OrderRecord): MppRoute {
+    const { amount, decimals } = mppAmount(order.totalAmount, order.currency);
+    const currency = order.currency.toLowerCase();
+    const cards = order.recipients.length;
+    const lines = order.recipients.map(({ index, unitAmount }) => ({ amount: unitAmount, reference: `card-${index}` }));
+    const taxable = lines.reduce((total, line) => total + line.amount, 0) === order.totalAmount;
+    return {
+      amount, decimals, currency,
+      description: `${BRAND}: ${cards} postcard${cards === 1 ? "" : "s"}`,
+      scope: mppScope(order.ref),
+      async paymentIntentOptions({ credential }) {
+        const spt = sharedToken(credential.payload);
+        const calculation = spt && taxable
+          ? await payments.calculateSharedTokenTax(order.mode, { spt, currency, lines }, `${mppPaymentKey(order.id, spt)}-tax`)
+          : null;
+        return {
+          metadata: mppPaymentMetadata(order.ref, order.mode),
+          ...(order.buyerEmail && { receipt_email: order.buyerEmail }),
+          ...(calculation && { hooks: { inputs: { tax: { calculation } } } }),
+        };
+      },
+    };
+  }
+
+  /** A Stripe client for mppx that charges through OrderPayments, only for this order's amount, and records the outcome. */
+  function chargingClient(op: OrderOperation, outcome: { value: ChargeOutcome }): MppStripeClient {
+    const { order } = op;
+    return { paymentIntents: { async create(params) {
+      const { amount, currency, shared_payment_granted_token: spt, metadata, receipt_email: receiptEmail, hooks } = params as {
+        amount: unknown; currency: unknown; shared_payment_granted_token: unknown; metadata?: Record<string, string>;
+        receipt_email?: string; hooks?: { inputs?: { tax?: { calculation?: string } } };
+      };
+      if (typeof spt !== "string" || !spt || amount !== order.totalAmount || currency !== order.currency.toLowerCase()) {
+        throw new SharedTokenChargeError("The payment does not match this order.", false);
+      }
+      // Kept from the earliest unresolved attempt, so a lost result is still found by reconciliation.
+      if (!order.mppAttemptedAt) await op.update({ mppAttemptedAt: now() });
+      await op.renew();
+      try {
+        const intent = await payments.chargeSharedToken(order.mode, {
+          amount, currency, spt, receiptEmail, taxCalculation: hooks?.inputs?.tax?.calculation,
+          metadata: { ...metadata, ...mppPaymentMetadata(order.ref, order.mode) },
+        }, mppPaymentKey(order.id, spt));
+        outcome.value = intent.status === "succeeded" ? { kind: "charged", intent }
+          : intent.status === "processing" ? { kind: "unknown" } : { kind: "refused" };
+        // No lastResponse: an idempotent replay of this order's own charge is the same payment, not a new one.
+        return { id: intent.id, status: intent.status };
+      } catch (error) {
+        outcome.value = { kind: error instanceof SharedTokenChargeError && error.charged === false ? "refused" : "unknown" };
+        throw error;
+      }
+    } } };
+  }
+
+  const challengeOnly: MppStripeClient = { paymentIntents: { create: async () => { throw new Error("Not charging without a credential."); } } };
+
+  async function runMpp(order: OrderRecord, client: MppStripeClient, input: MppTransportInput): Promise<MppRun> {
+    const route = mppRoute(order);
+    if (input.transport === "http") {
+      const result = await chargeOverHttp(order.mode, client, route, input.request);
+      if (result.status === 402) return { kind: "challenge", http: result.challenge };
+      const { headers } = result.withReceipt(new Response(null));
+      return { kind: "receipt", headers, receipt: headers.get("payment-receipt") ?? "" };
+    }
+    const result = await chargeOverMcp(order.mode, client, route, { _meta: input.meta });
+    if (result.status === 402) return { kind: "challenge", paymentRequired: result.challenge };
+    const meta = (result.withReceipt({})._meta ?? {}) as Record<string, unknown>;
+    return { kind: "receipt", meta, receipt: serializeReceipt(meta[MPP_RECEIPT_META_KEY] as Record<string, unknown>) };
+  }
+
+  /**
+   * Pays an order with a Machine Payments Protocol credential (a Stripe Shared Payment Token). Without a credential
+   * it returns the 402 challenge for the order's stored total. With one it charges once under the order lease and
+   * records the payment through the same path as Checkout.
+   */
+  async function payWithMpp(ref: string, input: MppTransportInput, maxAmount?: number): Promise<MppRun & { order?: OrderView }> {
+    const snapshot = await readOrder(ref);
+    if (!snapshot) throw missingOrder();
+    assertMppPayable(snapshot, now(), maxAmount);
+    if (!hasMppCredential(input)) return runMpp(snapshot, challengeOnly, input);
+    return withOrderOperation(ref, async (op) => {
+      const { order } = op;
+      assertMppPayable(order, now(), maxAmount);
+      if (order.mppAttemptedAt) {
+        await reconcileMppAttempt(op, now(), true);
+        if (order.status !== "awaiting_payment") throw alreadyPaid();
+        // A found payment that could not be applied leaves a refund pending: never charge a second token then.
+        if (!mppPayable(order, now())) throw unpayable();
+      }
+      if (order.stripeCheckoutSessionId) {
+        await op.renew();
+        const session = await payments.readCheckout(order.mode, order.stripeCheckoutSessionId);
+        if (session.status === "complete") {
+          await applyCheckoutPayment(op, order.mode, session, true);
+          if (order.status !== "awaiting_payment") throw alreadyPaid();
+          if (!mppPayable(order, now())) throw unpayable();
+          throw new AppError("order_not_payable", "A Checkout payment for this order is still processing.", { status: 409, retryable: true });
+        }
+      }
+      const previousAttempt = order.mppAttemptedAt;
+      const outcome: { value: ChargeOutcome } = { value: { kind: "none" } };
+      const result = await runMpp(order, chargingClient(op, outcome), input);
+      const charged = outcome.value;
+      if (charged.kind === "charged") {
+        let paid: boolean;
+        try {
+          paid = await settleMppPayment(op, charged.intent, false, true);
+        } catch (error) {
+          // The charge stays marked on the order, so reconciliation and its webhook still record it.
+          console.warn("Recording an MPP payment failed", { code: error instanceof AppError ? error.code : "unknown" });
+          throw new AppError("payment_provider_error", "The payment was taken but is not recorded on the order yet.", {
+            status: 502, retryable: false, hint: "Check the order status in a minute instead of paying again.",
+          });
+        }
+        if (!paid) throw new AppError("order_not_payable", "The payment could not be applied to this order and is being refunded.", { status: 409 });
+      } else if (charged.kind !== "unknown" && order.mppAttemptedAt !== previousAttempt) {
+        await op.update({ mppAttemptedAt: previousAttempt });
+      }
+      return result.kind === "receipt" ? { ...result, order: orderView(order, now()) } : result;
+    }, { waitIfBusy: true });
+  }
+
+  /** REST: a 402 problem with the challenge in WWW-Authenticate, or 200 with the paid order and a Payment-Receipt. */
+  async function payWithMppHttp(ref: string, request: Request, _ctx: RequestContext, maxAmount?: number): Promise<Response> {
+    const result = await payWithMpp(ref, { transport: "http", request }, maxAmount);
+    if (result.kind === "receipt") {
+      const headers = new Headers(result.headers);
+      headers.set("Cache-Control", "no-store");
+      return Response.json({ order: result.order, receipt: result.receipt }, { headers });
+    }
+    const challenge = result.http!;
+    const headers = new Headers(challenge.headers);
+    const mppProblem = challenge.headers.get("content-type")?.includes("json")
+      ? await challenge.json().catch(() => null) as { title?: string; detail?: string; hint?: string } | null
+      : null;
+    const code = challenge.status === 402 ? "payment_required" : "validation_failed";
+    const detail = mppProblem?.detail ?? "Payment is required to pay this order.";
+    headers.set("Content-Type", "application/problem+json");
+    headers.set("Cache-Control", "no-store");
+    return Response.json({
+      type: `${SITE_URL}/docs/api.md#${code}`, title: mppProblem?.title ?? "payment required", status: challenge.status, detail,
+      ...mppProblem,
+      code, message: detail, retryable: challenge.status === 402,
+      hint: challenge.status === 402
+        ? "Pay the WWW-Authenticate Payment challenge with a Stripe Shared Payment Token the user approved, then retry with Authorization: Payment."
+        : mppProblem?.hint,
+    }, { status: challenge.status, headers });
+  }
+
+  /** MCP: the challenge as MPP payment-required data, or the paid order with the receipt for the result `_meta`. */
+  async function payWithMppTool(ref: string, meta: Record<string, unknown> | undefined, _ctx: RequestContext, maxAmount: number): Promise<MppToolResult> {
+    const result = await payWithMpp(ref, { transport: "mcp", meta }, maxAmount);
+    if (result.kind === "receipt") return { kind: "paid", order: result.order!, receipt: result.receipt, meta: result.meta ?? {} };
+    return { kind: "challenge", paymentRequired: result.paymentRequired! };
   }
 
   function checkoutLookupDue(order: CheckoutSnapshot, at: Date) {
@@ -506,6 +813,7 @@ export function createOrderService({
 
   async function reconcileCheckout(op: OrderOperation, at: Date, settleOnly = false) {
     const { order } = op;
+    await reconcileMppAttempt(op, at, settleOnly);
     if (!order.stripeCheckoutSessionId || !checkoutLookupDue(order, at)) return null;
     await op.update({ checkoutReconciledAt: at });
     await op.renew();
@@ -551,11 +859,11 @@ export function createOrderService({
 
   return {
     prepareOrder, getOrderView, getOrderReview, getCheckoutReturn, getCheckoutLink, getPreview, createCheckout, submitOrder, cancelOrder, adminDecide, adminRecover,
-    handleStripeEvent, handleFulfilmentEvent, sweep,
+    handleStripeEvent, handleFulfilmentEvent, sweep, payWithMppHttp, payWithMppTool,
   };
 }
 
 export const {
   prepareOrder, getOrderView, getOrderReview, getCheckoutReturn, getCheckoutLink, getPreview, createCheckout, submitOrder, cancelOrder, adminDecide, adminRecover,
-  handleStripeEvent, handleFulfilmentEvent, sweep,
+  handleStripeEvent, handleFulfilmentEvent, sweep, payWithMppHttp, payWithMppTool,
 } = createOrderService({ deferReconciliation: after });
