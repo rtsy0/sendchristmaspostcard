@@ -88,6 +88,7 @@ This policy explains how ${BRAND} handles personal data. The controller is ${OWN
 - **Card content:** your message, "From" line and any photo you upload.
 - **Order and payment records:** order reference, amounts, currency, status and your email if you give one. Card numbers go directly to Stripe and we never see them.
 - **Technical data:** IP addresses, in hashed form, for rate limiting and abuse prevention, plus standard server logs.
+- **Visit statistics:** Vercel Web Analytics counts page views, referring sites, countries and device types without cookies. It tells visits apart by a hash of the request that is discarded after 24 hours. We see only aggregated totals, never a profile of any person, and order references and query values are removed from page addresses before they are sent.
 
 We do not use advertising or tracking cookies.
 
@@ -96,6 +97,7 @@ We do not use advertising or tracking cookies.
 - To fulfil your order: performance of a contract, Art. 6(1)(b).
 - To keep accounting and tax records: legal obligation, Art. 6(1)(c).
 - To prevent fraud and abuse and to keep the service secure: our legitimate interests, Art. 6(1)(f).
+- To count visits and see which pages are used: our legitimate interest in running and improving the site, Art. 6(1)(f).
 - To post a card to a recipient you named: our and your legitimate interest in delivering it, Art. 6(1)(f). We use recipient data for nothing else.
 
 ## Processors
@@ -106,7 +108,7 @@ We share data only with service providers who process it on our behalf under dat
 - **print.one** (printing and posting cards to every other country): the Netherlands. It receives the print file and the recipient's name and postal address.
 - **Lob** (printing and posting cards to the United States): the USA. It receives the print file and the recipient's name and postal address.
 - **Stannp** (printing and posting cards to the United Kingdom): the United Kingdom. It receives the print file and the recipient's name and postal address.
-- **Vercel** (website hosting and file storage): Vercel Inc., USA.
+- **Vercel** (website hosting, file storage and cookie-free visit statistics): Vercel Inc., USA.
 - **Neon** (database): Neon, Inc., USA, with data stored in the EU (Frankfurt).
 - **OpenAI** (automated content moderation, only if enabled): OpenAI, L.L.C., USA. We send the message text, the from line and any photo for moderation. The service never sends recipient names or addresses to OpenAI.
 
