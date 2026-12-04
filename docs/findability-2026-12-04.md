@@ -83,7 +83,7 @@ How AI agents find, check and trust sendchristmaspostcard.com: what the research
 
 ### Inconsistent facts found (not changed; outside my remit)
 
-1. **Where cards are printed.** llms.txt, `index.md` and `productSummary` in `src/server/seo/content.ts` say *"printed in the Netherlands, the US or the UK depending on destination."* The footer (`SiteFooter.tsx`), the FAQ and terms §1 say *Netherlands* only. A live `mode: "live"` quote for the US returns order-by 2026-12-08 with 5–14 days, which is the print.one worldwide rule, so the Lob route isn't active in live. Today the llms.txt wording overstates it. This depends on local-route activation, which overlaps the cutoff rework, so I left it for the coordinator.
+1. **Where cards are printed (resolved in `fix/christmas-delivery-timings`).** The footer, FAQ and terms said the Netherlands only, and a quote sent without both `mode` and `format` fell back to print.one dates (US order by Dec 8, 5–14 days), although live orders go to Lob. Now a quote without them is estimated as a live A6 order. The site, llms.txt, JSON-LD and legal pages show one table, with the US printed by Lob (Dec 11), the UK by Stannp (Dec 16) and everything else by print.one.
 2. **`Google-Extended`** in the proxy's `AGENT_UA` regex is a robots.txt token, not a user-agent, so it never matches. It's harmless.
 
 ---
