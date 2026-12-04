@@ -16,18 +16,18 @@ export const TOOL_SPECS = {
   },
   upload_photo: {
     title: "Upload a photo", description: "Use only when the user wants their own photo on the front. Accepts a public HTTPS URL or base64 bytes (JPEG, PNG, WebP, HEIC, max 15 MB) and an explicit mode. Returns an uploadId for prepare_postcard, pixel size, a preview URL and quality warnings.",
-    inputSchema: UploadInputSchema.extend({ idempotencyKey }), outputSchema: UploadResultSchema, annotations: Writes, method: "POST", path: "/api/v1/uploads",
+    inputSchema: UploadInputSchema.extend({ idempotencyKey }), outputSchema: UploadResultSchema, annotations: { ...Writes, openWorldHint: true }, method: "POST", path: "/api/v1/uploads",
   },
   quote_postcard: {
     title: "Quote a postcard order", description: "Use before preparing, or whenever the user asks about price or timing. Takes one country per card and a currency; returns per-card prices (VAT and postage included), the total, order-by dates and whether each card will likely arrive before Christmas. Charges nothing.",
     inputSchema: QuoteInputSchema, outputSchema: QuoteSchema, annotations: ReadOnly, method: "POST", path: "/api/v1/quotes",
   },
   prepare_postcard: {
-    title: "Prepare a postcard order", description: "Use once the design or photo, message, recipient addresses and mode are confirmed with the user. Returns the private order ref, front and per-recipient back previews to show the user, the locked quote, and a hosted Stripe checkoutUrl. Charges and mails nothing until the user pays.",
+    title: "Prepare a postcard order", description: "Use once the design or photo, message, recipient addresses and mode are confirmed with the user. Returns the private order ref, front and per-recipient back previews, the locked quote, and a Send Christmas Postcard checkoutUrl that redirects to Stripe. Charges and mails nothing until the user pays.",
     inputSchema: PrepareInputSchema.extend({ idempotencyKey }), outputSchema: PreparedOrderSchema, annotations: Writes, method: "POST", path: "/api/v1/orders",
   },
   get_checkout_link: {
-    title: "Get a checkout link", description: "Use when the checkout link from prepare_postcard expired or was lost, for an order still awaiting payment. Returns a fresh hosted Stripe checkoutUrl and its expiry; give the URL to the user, who pays there.",
+    title: "Get a checkout link", description: "Use when the checkout link expired or was lost and the order still awaits payment. Returns a Send Christmas Postcard checkoutUrl and its expiry. The link redirects the user to Stripe to pay.",
     inputSchema: OrderRefInput, outputSchema: CheckoutLinkSchema, annotations: { ...Writes, idempotentHint: true }, method: "POST", path: "/api/v1/orders/{ref}/checkout",
   },
   pay_with_mpp: {
@@ -37,8 +37,8 @@ export const TOOL_SPECS = {
     outputSchema: z.object({ order: OrderViewSchema, receipt: z.string() }), annotations: { ...Writes, destructiveHint: true, openWorldHint: true }, method: "POST", path: "/api/v1/orders/{ref}/pay",
   },
   get_order_status: {
-    title: "Get order status", description: "Use after payment, or when the user asks where their cards are. Takes the private order ref and returns the order status and each recipient's status (submitted, printed, mailed). Never returns names, addresses or messages.",
-    inputSchema: OrderRefInput, outputSchema: OrderViewSchema, annotations: ReadOnly, method: "GET", path: "/api/v1/orders/{ref}",
+    title: "Get order status", description: "Use after payment, or when the user asks where their cards are. Returns order and per-card status without recipient details. If Stripe confirms a completed payment whose notification was missed, checking status can start printing and mailing those cards.",
+    inputSchema: OrderRefInput, outputSchema: OrderViewSchema, annotations: { ...Writes, destructiveHint: true, idempotentHint: true, openWorldHint: true }, method: "GET", path: "/api/v1/orders/{ref}",
   },
   cancel_order: {
     title: "Cancel an order", description: "Use only when the user asks to cancel. Takes the private order ref; unpaid orders are cancelled and paid orders are refunded if they have not gone to print. Returns the updated order; fails with order_not_cancellable once printing has started.",
@@ -49,7 +49,7 @@ export const TOOL_SPECS = {
 export type ToolName = keyof typeof TOOL_SPECS;
 export const TOOL_NAMES = Object.keys(TOOL_SPECS) as ToolName[];
 
-/** Tools to advertise: pay_with_mpp only works, so is only listed, while machine payments are enabled. */
+/** Advertise pay_with_mpp only when the machine payments feature flag is on. */
 export function listedToolNames(mppEnabled: boolean): ToolName[] {
   return mppEnabled ? TOOL_NAMES : TOOL_NAMES.filter((name) => name !== "pay_with_mpp");
 }

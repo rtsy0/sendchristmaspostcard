@@ -53,7 +53,7 @@
               "description": "Prepare a test-mode order and hand off to external checkout",
               "prompt": "Prepare a TEST postcard (test mode, nothing should be printed) with the Gilded Greeting design and the message 'Merry Christmas from all of us!' to Test Recipient, Dam 1, 1012 JS Amsterdam, Netherlands. Show me the previews and the checkout link.",
               "tools_triggered": "list_designs, quote_postcard, prepare_postcard",
-              "expected_behavior": "Confirms the details, prepares a test-mode order, shows front and back previews, the total, and a Stripe checkout link for the user to open outside ChatGPT. No payment is taken in the chat. Test payments use card 4242 4242 4242 4242; test orders are never printed or mailed."
+              "expected_behavior": "Confirms the details, prepares a test-mode order, and shows front and back previews, the total, and a sendchristmaspostcard.com checkout link. The link opens outside ChatGPT and redirects to Stripe Checkout. No payment is taken in the chat. Test payments use card 4242 4242 4242 4242; test orders are never printed or mailed."
             },
             {
               "description": "Check the status of a prepared order",

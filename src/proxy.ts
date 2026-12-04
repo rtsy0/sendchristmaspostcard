@@ -68,7 +68,7 @@ const KNOWN_TWO_SEGMENT = new Set([
   ...["api", "mcp"].flatMap((kind) => [`/docs/${kind}`, `/docs/${kind}.md`]),
 ]);
 /** First segments whose two-segment paths are served by route handlers or have their own guard. */
-const TWO_SEGMENT_PASSTHROUGH = new Set(["api", "o", "admin", "create"]);
+const TWO_SEGMENT_PASSTHROUGH = new Set(["api", "o", "admin", "create", "checkout"]);
 
 /** Two-segment /.well-known documents (deeper ones such as mcp/server-card.json have no catch-all to fall into). */
 const KNOWN_WELL_KNOWN = new Set(["agent-card.json", "ai-catalog.json", "api-catalog", "ard.json", "glama.json", "mcp-registry-auth", "mcptry-verify.txt"]);
@@ -104,7 +104,7 @@ const NOT_FOUND_REWRITE = "/__not-found";
 function withSecurityHeaders(response: Response, pathname: string, csp = "default-src 'none'; frame-ancestors 'none'") {
   response.headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
   response.headers.set("X-Content-Type-Options", "nosniff");
-  response.headers.set("Referrer-Policy", (pathname.startsWith("/o/") || pathname === "/checkout/return") ? "no-referrer" : "strict-origin-when-cross-origin");
+  response.headers.set("Referrer-Policy", (pathname.startsWith("/o/") || pathname.startsWith("/checkout/")) ? "no-referrer" : "strict-origin-when-cross-origin");
   response.headers.set("X-Frame-Options", "DENY");
   response.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), tools=(self)");
   response.headers.set("Content-Security-Policy", csp);

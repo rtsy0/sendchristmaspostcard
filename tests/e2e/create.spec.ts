@@ -49,3 +49,12 @@ test("challenges before showing moderation tools and accepts configured Basic au
 test("returns 404 for a malformed order capability", async ({ request }) => {
   expect((await request.get("/o/invalid-ref")).status()).toBe(404);
 });
+
+test("serves a neutral 404 for an unknown checkout link", async ({ request }) => {
+  const response = await request.get("/checkout/cs_test_missing_checkout");
+  expect(response.status()).toBe(404);
+  expect(response.headers()["cache-control"]).toContain("no-store");
+  expect(response.headers()["referrer-policy"]).toBe("no-referrer");
+  expect(response.headers()["x-robots-tag"]).toContain("noindex");
+  expect(await response.text()).toContain("Checkout link unavailable");
+});

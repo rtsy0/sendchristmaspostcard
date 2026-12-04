@@ -15,15 +15,15 @@ exports[`lists seven annotated tools through Streamable HTTP within the schema b
     "name": "quote_postcard",
   },
   {
-    "description": "Use once the design or photo, message, recipient addresses and mode are confirmed with the user. Returns the private order ref, front and per-recipient back previews to show the user, the locked quote, and a hosted Stripe checkoutUrl. Charges and mails nothing until the user pays.",
+    "description": "Use once the design or photo, message, recipient addresses and mode are confirmed with the user. Returns the private order ref, front and per-recipient back previews, the locked quote, and a Send Christmas Postcard checkoutUrl that redirects to Stripe. Charges and mails nothing until the user pays.",
     "name": "prepare_postcard",
   },
   {
-    "description": "Use when the checkout link from prepare_postcard expired or was lost, for an order still awaiting payment. Returns a fresh hosted Stripe checkoutUrl and its expiry; give the URL to the user, who pays there.",
+    "description": "Use when the checkout link expired or was lost and the order still awaits payment. Returns a Send Christmas Postcard checkoutUrl and its expiry. The link redirects the user to Stripe to pay.",
     "name": "get_checkout_link",
   },
   {
-    "description": "Use after payment, or when the user asks where their cards are. Takes the private order ref and returns the order status and each recipient's status (submitted, printed, mailed). Never returns names, addresses or messages.",
+    "description": "Use after payment, or when the user asks where their cards are. Returns order and per-card status without recipient details. If Stripe confirms a completed payment whose notification was missed, checking status can start printing and mailing those cards.",
     "name": "get_order_status",
   },
   {

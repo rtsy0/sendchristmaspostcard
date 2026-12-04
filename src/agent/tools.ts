@@ -5,6 +5,7 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import sharp from "sharp";
 import { publicError } from "@/core/input-errors";
 import type { PreparedOrder } from "@/core/schemas";
+import { SITE_URL } from "@/lib/site";
 import { AppError, type RateLimitBucket, type RequestContext } from "@/server/contracts";
 import { catalogDesigns } from "@/server/http/catalog";
 import { cancelOrder, createCheckout, getOrderView, getPreview, prepareOrder, quoteOrder } from "@/server/orders/service";
@@ -99,7 +100,8 @@ export function registerPostcardTools(server: McpServer, context: RequestContext
     contents: [{
       uri: PREVIEW_RESOURCE_URI,
       mimeType: resourceMime,
-      text: await readFile(path.join(process.cwd(), "src/agent/ui/postcard-preview.html"), "utf8"),
+      text: (await readFile(path.join(process.cwd(), "src/agent/ui/postcard-preview.html"), "utf8"))
+        .replace("__CHECKOUT_ORIGIN__", () => JSON.stringify(new URL(SITE_URL).origin)),
       _meta: { ui: { prefersBorder: true } },
     }],
   }));

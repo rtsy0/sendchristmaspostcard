@@ -4,6 +4,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import sharp from "sharp";
 import Stripe from "stripe";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { SITE_URL } from "@/lib/site";
 import { db } from "@/server/db/client";
 import { idempotencyKeys, orders, recipients, uploads } from "@/server/db/schema";
 import { createModerator, createOpenAIModerator } from "@/server/moderation";
@@ -25,6 +26,7 @@ const refs: string[] = [];
 const keys: string[] = [];
 const uploadIds: string[] = [];
 const WEBHOOK_SECRET = "whsec_task6_fixture";
+const STRIPE_CHECKOUT = "https://checkout.stripe.com/c/pay/cs_test_example#fixture-fragment";
 
 function setup(moderation = createModerator()) {
   vi.stubEnv("IP_HASH_SALT", "order-test-only");
@@ -37,7 +39,7 @@ function setup(moderation = createModerator()) {
   let refunded = 0;
   const payments = {
     createCheckout: vi.fn(async () => ({
-      id: `cs_test_${randomUUID()}`, url: "https://checkout.stripe.com/c/pay/cs_test_example", expiresAt: new Date(Date.now() + 3_600_000),
+      id: `cs_test_${randomUUID()}`, url: STRIPE_CHECKOUT, expiresAt: new Date(Date.now() + 3_600_000),
     })),
     readCheckout: vi.fn<OrderPayments["readCheckout"]>().mockResolvedValue({ status: "open" }),
     readChargeRefund: vi.fn<OrderPayments["readChargeRefund"]>().mockImplementation(async () => ({
@@ -108,11 +110,34 @@ describe.skipIf(!hasDb)("orders with Postgres and sandbox payments", () => {
     const prepared = await service.prepareOrder(input, ctx);
     refs.push(prepared.order.ref);
     expect(prepared.order).toMatchObject({ status: "awaiting_payment", total: { amount: 650, currency: "EUR" } });
-    expect(prepared.payment.checkoutUrl).toContain("https://checkout.stripe.com/");
+    expect(new URL(prepared.payment.checkoutUrl).origin).toBe(new URL(SITE_URL).origin);
+    expect(new URL(prepared.payment.checkoutUrl).pathname).toMatch(/^\/checkout\/cs_test_[a-z0-9-]+$/);
+    expect(prepared.payment.checkoutUrl).not.toContain(prepared.order.ref);
+    expect(prepared.order.checkoutUrl).toBe(prepared.payment.checkoutUrl);
     expect(prepared.previews.backs).toHaveLength(2);
+    expect(await service.prepareOrder(input, ctx)).toEqual(prepared);
+    const sessionId = new URL(prepared.payment.checkoutUrl).pathname.split("/").at(-1);
+    const legacy = `https://checkout.stripe.com/c/pay/${sessionId}#fixture-fragment`;
+    await db.update(idempotencyKeys).set({ response: {
+      ...prepared, order: { ...prepared.order, checkoutUrl: legacy }, payment: { ...prepared.payment, checkoutUrl: legacy },
+    } }).where(eq(idempotencyKeys.key, ctx.idempotencyKey));
     expect(await service.prepareOrder(input, ctx)).toEqual(prepared);
     const status = JSON.stringify(await service.getOrderView(prepared.order.ref));
     expect(status).not.toMatch(/Ada Lovelace|Edsger Dijkstra|Example Lane|private Christmas message/);
+  });
+
+  it("resolves a current checkout link without returning order details", async () => {
+    const { service, ctx, clock, payments } = setup();
+    const prepared = await service.prepareOrder(input, ctx);
+    refs.push(prepared.order.ref);
+    const token = new URL(prepared.payment.checkoutUrl).pathname.split("/").at(-1)!;
+    await expect(service.getCheckoutLink(token)).resolves.toEqual({ kind: "redirect", url: STRIPE_CHECKOUT });
+    await expect(service.getCheckoutLink(prepared.order.ref)).resolves.toEqual({ kind: "missing" });
+    await expect(service.getCheckoutLink("cs_test_missing")).resolves.toEqual({ kind: "missing" });
+    payments.readCheckout.mockResolvedValueOnce({ status: "complete" });
+    await expect(service.getCheckoutLink(token)).resolves.toEqual({ kind: "unavailable" });
+    clock.offset = 3_601_000;
+    await expect(service.getCheckoutLink(token)).resolves.toEqual({ kind: "unavailable" });
   });
 
   it.each(["line1", "line2", "city", "state", "postalCode"])("applies the local blocklist to address %s", async (field) => {

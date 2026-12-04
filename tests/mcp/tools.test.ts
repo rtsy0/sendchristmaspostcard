@@ -7,8 +7,10 @@ import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { POST as restPrepare } from "@/app/api/v1/orders/route";
 import { GET as restStatus } from "@/app/api/v1/orders/[ref]/route";
+import { GET as hostedCheckout } from "@/app/(site)/checkout/[token]/route";
 import { DELETE, GET, POST } from "@/app/mcp/route";
 import { PreparedOrderSchema } from "@/core/schemas";
+import { SITE_URL } from "@/lib/site";
 import { db } from "@/server/db/client";
 import { orders } from "@/server/db/schema";
 
@@ -39,10 +41,13 @@ vi.mock("stripe", async (original) => {
   return { default: class SandboxStripe extends Stripe {
     constructor(key: string) {
       super(key);
-      Object.assign(this.checkout.sessions, { create: async () => ({
-        id: "cs_test_mcp_fixture", status: "open", url: "https://checkout.stripe.com/c/pay/cs_test_mcp_fixture",
-        expires_at: Math.floor(Date.now() / 1000) + 3600,
-      }) });
+      Object.assign(this.checkout.sessions, {
+        create: async () => ({
+          id: "cs_test_mcp_fixture", status: "open", url: "https://checkout.stripe.com/c/pay/cs_test_mcp_fixture#fixture",
+          expires_at: Math.floor(Date.now() / 1000) + 3600,
+        }),
+        retrieve: async () => ({ status: "open" }),
+      });
     }
   } };
 });
@@ -69,6 +74,9 @@ it("lists seven annotated tools through Streamable HTTP within the schema budget
     expect(tools.map(({ name, description }) => ({ name, description }))).toMatchSnapshot();
     expect(tools).toHaveLength(7);
     expect(tools.map(({ name }) => name)).not.toContain("pay_with_mpp");
+    expect(tools.find(({ name }) => name === "upload_photo")?.annotations).toMatchObject({ readOnlyHint: false, openWorldHint: true });
+    expect(tools.find(({ name }) => name === "get_order_status")?.annotations)
+      .toMatchObject({ readOnlyHint: false, destructiveHint: true, openWorldHint: true });
     expect(tools.every(({ outputSchema }) => !!outputSchema)).toBe(true);
     expect(JSON.stringify(tools).length).toBeLessThan(28000);
     type JsonSchema = { enum?: unknown[]; default?: unknown; properties?: Record<string, JsonSchema> };
@@ -140,7 +148,24 @@ it.skipIf(!hasDb)("prepares an order with two JPEGs, structured previews, and a 
     } });
     const prepared = PreparedOrderSchema.parse(result.structuredContent);
     ref = prepared.order.ref;
-    expect(prepared.payment.checkoutUrl).toContain("https://checkout.stripe.com/");
+    expect(prepared.payment.checkoutUrl).toBe(`${SITE_URL}/checkout/cs_test_mcp_fixture`);
+    const checkout = await client.callTool({ name: "get_checkout_link", arguments: { ref } });
+    expect(checkout.structuredContent).toMatchObject({ checkoutUrl: prepared.payment.checkoutUrl });
+
+    const request = new Request(prepared.payment.checkoutUrl);
+    const redirect = await hostedCheckout(request, { params: Promise.resolve({ token: "cs_test_mcp_fixture" }) });
+    expect(redirect.status).toBe(303);
+    expect(redirect.headers.get("location")).toBe("https://checkout.stripe.com/c/pay/cs_test_mcp_fixture#fixture");
+    expect(redirect.headers.get("cache-control")).toBe("no-store");
+    expect(redirect.headers.get("referrer-policy")).toBe("no-referrer");
+    expect(redirect.headers.get("x-robots-tag")).toContain("noindex");
+    expect(await redirect.text()).toBe("");
+
+    await db.update(orders).set({ stripeCheckoutExpiresAt: new Date(0) }).where(eq(orders.ref, ref));
+    const expired = await hostedCheckout(request, { params: Promise.resolve({ token: "cs_test_mcp_fixture" }) });
+    expect(expired.status).toBe(410);
+    expect(expired.headers.has("location")).toBe(false);
+    expect(await expired.text()).toContain("ask the person or agent who prepared the postcard for a new link");
     expect(result._meta).toMatchObject({ ui: { resourceUri: "ui://postcard-preview" } });
     const content = result.content as Array<{ type: string; mimeType?: string; data?: string }>;
     const images = content.filter(({ type }) => type === "image");

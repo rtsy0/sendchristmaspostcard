@@ -8,6 +8,7 @@ import { externalTimeout, remainingTime } from "@/server/http/deadline";
 import { db } from "@/server/db/client";
 import type { ChargeRefund } from "@/server/payments/stripe";
 import { orderEvents, orders, recipients, type NewOrderRow, type NewRecipientRow, type OrderRow, type OrderSweepClass, type RecipientRow } from "@/server/db/schema";
+import { CHECKOUT_SESSION_ID } from "./checkout-link";
 
 export type OrderRecord = OrderRow & { recipients: RecipientRow[] };
 export type OrderOperation = {
@@ -57,11 +58,20 @@ export async function storeChargeRefund(ref: string, mode: Mode, intent: string,
 }
 
 export async function findCheckoutOrder(sessionId: string) {
-  if (!/^cs_(test|live)_[A-Za-z0-9_-]{1,250}$/.test(sessionId)) return null;
+  if (!CHECKOUT_SESSION_ID.test(sessionId)) return null;
   const [order] = await db.select({
     ref: orders.ref, status: orders.status, paidAt: orders.paidAt, expiresAt: orders.expiresAt,
     frontPreviewKey: orders.frontPreviewKey, stripeCheckoutSessionId: orders.stripeCheckoutSessionId,
     checkoutReconciledAt: orders.checkoutReconciledAt, stripePaymentIntentId: orders.stripePaymentIntentId,
+  }).from(orders).where(eq(orders.stripeCheckoutSessionId, sessionId));
+  return order ?? null;
+}
+
+export async function findCheckoutLink(sessionId: string) {
+  if (!CHECKOUT_SESSION_ID.test(sessionId)) return null;
+  const [order] = await db.select({
+    mode: orders.mode, status: orders.status, paidAt: orders.paidAt, expiresAt: orders.expiresAt,
+    stripeCheckoutUrl: orders.stripeCheckoutUrl, stripeCheckoutExpiresAt: orders.stripeCheckoutExpiresAt,
   }).from(orders).where(eq(orders.stripeCheckoutSessionId, sessionId));
   return order ?? null;
 }

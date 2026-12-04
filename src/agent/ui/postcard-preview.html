@@ -68,7 +68,8 @@
   function showCheckout(href) {
     try {
       const url = new URL(href);
-      if (url.protocol === 'https:' && url.hostname === 'checkout.stripe.com' && !url.username && !url.password) {
+      if (url.origin === __CHECKOUT_ORIGIN__ && /^\/checkout\/cs_(test|live)_[A-Za-z0-9_-]{1,250}$/.test(url.pathname)
+          && !url.username && !url.password && !url.search && !url.hash) {
         checkout = url.href;
         button.hidden = false;
       }

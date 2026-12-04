@@ -22,9 +22,10 @@ import { withIdempotency, IDEMPOTENCY_TTL_MS } from "@/server/security/idempoten
 import { ipHash } from "@/server/security/ip";
 import { blobStore, newBlobKey } from "@/server/storage/blob";
 import { getUpload } from "@/server/uploads/service";
+import { checkoutLink, stripeCheckoutTarget, upgradeCheckoutLink } from "./checkout-link";
 import { acceptsTrackingStatus, advanceOrderStatus, createFulfilmentWorker, type ProviderForOrder } from "./fulfil";
 import { markFullyRefunded, readChargeRefund, refundWholePayment } from "./refunds";
-import { findCheckoutOrder, findDraftRef, findPreview, findProviderRecipient, insertOrder, readOrder, storeChargeRefund, withOrderOperation, type OrderOperation, type OrderRecord } from "./repo";
+import { findCheckoutLink, findCheckoutOrder, findDraftRef, findPreview, findProviderRecipient, insertOrder, readOrder, storeChargeRefund, withOrderOperation, type OrderOperation, type OrderRecord } from "./repo";
 import { CHECKOUT_RECONCILE_INTERVAL_MS, runOrderSweep } from "./sweep";
 import { orderView, previewUrl } from "./views";
 
@@ -102,6 +103,7 @@ export type OrderServiceDeps = {
 };
 
 type CheckoutSnapshot = Pick<OrderRecord, "ref" | "status" | "stripeCheckoutSessionId" | "checkoutReconciledAt">;
+type CheckoutLinkResult = { kind: "missing" } | { kind: "unavailable" } | { kind: "redirect"; url: string };
 
 const pinnedMock = createMockProvider();
 
@@ -172,6 +174,21 @@ export function createOrderService({
     };
   }
 
+  async function getCheckoutLink(sessionId: string): Promise<CheckoutLinkResult> {
+    const checkout = await findCheckoutLink(sessionId);
+    if (!checkout) return { kind: "missing" };
+    const at = now();
+    if (checkout.status !== "awaiting_payment" || checkout.paidAt || checkout.expiresAt <= at
+      || !checkout.stripeCheckoutExpiresAt || checkout.stripeCheckoutExpiresAt <= at || !checkout.stripeCheckoutUrl) {
+      return { kind: "unavailable" };
+    }
+    const target = stripeCheckoutTarget(checkout.stripeCheckoutUrl);
+    if (!target) return { kind: "unavailable" };
+    ensureModeAvailable(checkout.mode);
+    const session = await payments.readCheckout(checkout.mode, sessionId);
+    return session.status === "open" ? { kind: "redirect", url: target.href } : { kind: "unavailable" };
+  }
+
   async function getPreview(id: string) {
     const preview = await findPreview(id, now());
     if (!preview?.key) return null;
@@ -189,7 +206,7 @@ export function createOrderService({
         if (existing.status === "complete") throw unpayable();
         if (existing.status === "open") {
           if (order.stripeCheckoutUrl && order.stripeCheckoutExpiresAt && order.stripeCheckoutExpiresAt > at) {
-            return { checkoutUrl: order.stripeCheckoutUrl, expiresAt: order.stripeCheckoutExpiresAt.toISOString() };
+            return { checkoutUrl: checkoutLink(order.stripeCheckoutSessionId), expiresAt: order.stripeCheckoutExpiresAt.toISOString() };
           }
           await payments.expireCheckout(order.mode, order.stripeCheckoutSessionId);
         }
@@ -212,7 +229,7 @@ export function createOrderService({
       }, `scp-checkout-${key}`);
       await update({ stripeCheckoutSessionId: session.id, stripeCheckoutUrl: session.url, stripeCheckoutExpiresAt: session.expiresAt });
       await event("checkout_created", { surface: ctx.surface });
-      return { checkoutUrl: session.url, expiresAt: session.expiresAt.toISOString() };
+      return { checkoutUrl: checkoutLink(session.id), expiresAt: session.expiresAt.toISOString() };
     });
   }
 
@@ -335,7 +352,13 @@ export function createOrderService({
       };
       return { status: 201, body };
     });
-    return run.body;
+    if (!run.replayed) return run.body;
+    const { order, payment } = run.body;
+    return {
+      ...run.body,
+      order: { ...order, checkoutUrl: order.checkoutUrl && upgradeCheckoutLink(order.checkoutUrl) },
+      payment: { ...payment, checkoutUrl: upgradeCheckoutLink(payment.checkoutUrl) },
+    };
   }
 
   async function submitOrder(ref: string) {
@@ -518,12 +541,12 @@ export function createOrderService({
   }
 
   return {
-    prepareOrder, getOrderView, getOrderReview, getCheckoutReturn, getPreview, createCheckout, submitOrder, cancelOrder, adminDecide, adminRecover,
+    prepareOrder, getOrderView, getOrderReview, getCheckoutReturn, getCheckoutLink, getPreview, createCheckout, submitOrder, cancelOrder, adminDecide, adminRecover,
     handleStripeEvent, handleFulfilmentEvent, sweep,
   };
 }
 
 export const {
-  prepareOrder, getOrderView, getOrderReview, getCheckoutReturn, getPreview, createCheckout, submitOrder, cancelOrder, adminDecide, adminRecover,
+  prepareOrder, getOrderView, getOrderReview, getCheckoutReturn, getCheckoutLink, getPreview, createCheckout, submitOrder, cancelOrder, adminDecide, adminRecover,
   handleStripeEvent, handleFulfilmentEvent, sweep,
 } = createOrderService({ deferReconciliation: after });
