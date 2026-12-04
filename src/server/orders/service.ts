@@ -2,10 +2,11 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { LIMITS, printProfileFor, type Mode, type ProviderName } from "@/core/constants";
 import { addressRequirements, assertShippable } from "@/core/countries";
 import { canonicalPayloadHash } from "@/core/hash";
+import { addressLineError, inputError, missingOrder } from "@/core/input-errors";
 import { money } from "@/core/money";
 import { canTransition, transition } from "@/core/order-state";
 import { quote } from "@/core/pricing";
-import { AddressSchema, PrepareInputSchema, QuoteInputSchema, type PrepareInput, type PreparedOrder, type Quote } from "@/core/schemas";
+import { PrepareInputSchema, QuoteInputSchema, type PrepareInput, type PreparedOrder, type Quote } from "@/core/schemas";
 import { sanitizeText } from "@/core/text";
 import { AppError, type BlobStore, type Moderator, type RenderSpec, type RequestContext, type ResolvedFront } from "@/server/contracts";
 import type { NewRecipientRow } from "@/server/db/schema";
@@ -21,7 +22,7 @@ import { blobStore, newBlobKey } from "@/server/storage/blob";
 import { getUpload } from "@/server/uploads/service";
 import { acceptsTrackingStatus, advanceOrderStatus, createFulfilmentWorker, type ProviderForOrder } from "./fulfil";
 import { markFullyRefunded, readChargeRefund } from "./refunds";
-import { findDraftRef, findPreview, findProviderRecipient, insertOrder, missingOrder, readOrder, storeChargeRefund, withOrderOperation, type OrderOperation, type OrderRecord } from "./repo";
+import { findDraftRef, findPreview, findProviderRecipient, insertOrder, readOrder, storeChargeRefund, withOrderOperation, type OrderOperation, type OrderRecord } from "./repo";
 import { CHECKOUT_RECONCILE_INTERVAL_MS, runOrderSweep } from "./sweep";
 import { orderView, previewUrl } from "./views";
 
@@ -32,7 +33,7 @@ const MIN_CHECKOUT_LIFETIME_MS = 31 * 60 * 1000;
 
 export async function quoteOrder(input: unknown): Promise<Quote> {
   const parsed = QuoteInputSchema.safeParse(input);
-  if (!parsed.success) throw invalidInput(parsed.error.issues[0]?.path.join("."));
+  if (!parsed.success) throw inputError(parsed.error.issues[0]);
   const { mode, format } = parsed.data;
   return quote(parsed.data, new Date(), {
     routeFor: mode && format ? (country) => routeFor(country, format, mode) : undefined,
@@ -61,25 +62,6 @@ function statusQuote(order: OrderRecord, now: Date): Quote {
   };
 }
 
-const ADDRESS_CONTROL = /[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]/u;
-
-function validateAddressLines(input: unknown) {
-  if (!input || typeof input !== "object" || !("recipients" in input) || !Array.isArray(input.recipients)) return;
-  const fields = Object.keys(AddressSchema.shape) as (keyof typeof AddressSchema.shape)[];
-  input.recipients.slice(0, LIMITS.maxRecipients).forEach((recipient: unknown, index) => {
-    if (!recipient || typeof recipient !== "object" || !("address" in recipient)) return;
-    const address = recipient.address as Partial<Record<(typeof fields)[number], unknown>> | null;
-    for (const field of fields) {
-      const value = address?.[field];
-      if (typeof value === "string" && ADDRESS_CONTROL.test(value)) {
-        throw new AppError("validation_failed", "Address fields must be a single line without control characters.", {
-          status: 400, field: `recipients.${index}.address.${field}`, hint: "Use a single line of text in each address field.",
-        });
-      }
-    }
-  });
-}
-
 function sanitizeInput(input: PrepareInput, warnings: Set<string>): PrepareInput {
   function clean(value: string) {
     const result = sanitizeText(value);
@@ -104,7 +86,7 @@ function sanitizeInput(input: PrepareInput, warnings: Set<string>): PrepareInput
       message: message === undefined ? undefined : clean(message),
     })),
   });
-  if (!sanitized.success) throw invalidInput(sanitized.error.issues[0]?.path.join("."));
+  if (!sanitized.success) throw inputError(sanitized.error.issues[0]);
   return sanitized.data;
 }
 
@@ -214,9 +196,10 @@ export function createOrderService({
   }
 
   async function prepareOrder(raw: unknown, ctx: RequestContext): Promise<PreparedOrder> {
-    validateAddressLines(raw);
+    const addressError = addressLineError(raw);
+    if (addressError) throw addressError;
     const parsed = PrepareInputSchema.safeParse(raw);
-    if (!parsed.success) throw invalidInput(parsed.error.issues[0]?.path.join("."));
+    if (!parsed.success) throw inputError(parsed.error.issues[0]);
     const warnings = new Set<string>();
     const input = sanitizeInput(parsed.data, warnings);
     const { card, mode } = input;

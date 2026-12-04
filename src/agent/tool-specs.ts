@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { addressLineError, inputError } from "@/core/input-errors";
 import { CheckoutLinkSchema, DesignsResultSchema, OrderViewSchema, PrepareInputSchema, PreparedOrderSchema, QuoteInputSchema, QuoteSchema, UploadInputSchema, UploadResultSchema } from "@/core/schemas";
 
 const OrderRefInput = z.object({ ref: z.string().regex(/^scp_(test|live)_[a-f0-9]{32}$/).describe("Private order reference returned by prepare_postcard.") });
@@ -46,3 +47,13 @@ export const TOOL_SPECS = {
 
 export type ToolName = keyof typeof TOOL_SPECS;
 export const TOOL_NAMES = Object.keys(TOOL_SPECS) as ToolName[];
+
+export function parseToolInput(name: ToolName, input: unknown): Record<string, unknown> {
+  if (name === "prepare_postcard") {
+    const addressError = addressLineError(input);
+    if (addressError) throw addressError;
+  }
+  const result = TOOL_SPECS[name].inputSchema.safeParse(input ?? {});
+  if (!result.success) throw inputError(result.error.issues[0], "Invalid tool input.");
+  return result.data;
+}

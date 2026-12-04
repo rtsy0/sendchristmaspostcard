@@ -1,5 +1,8 @@
 import { hasDb } from "@/server/test-support/env";
 import { randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { POST as printWebhook } from "@/app/api/fulfilment/webhook/[provider]/route";
+import { GET as unknownEndpoint } from "@/app/api/[...path]/route";
 import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -57,6 +60,26 @@ it("lists the finished artwork and links to the OpenAPI contract", async () => {
   expect(document.openapi).toBe("3.1.0");
   expect(document.paths["/api/v1/orders"].post.operationId).toBe("prepare_postcard");
   expect(document.paths["/api/v1/orders/{ref}/pay"].post["x-payment-info"].offers).not.toHaveLength(0);
+});
+
+it("documents the mounted print.one webhook path", async () => {
+  vi.stubEnv("PRINTONE_WEBHOOK_SECRET", "webhook-fixture");
+  const docs = readFileSync("docs/printone.md", "utf8");
+  const example = docs.match(/`(https:\/\/sendchristmaspostcard\.com\/api\/[^`]+)`/)?.[1];
+  expect(new URL(example!).pathname).toBe("/api/fulfilment/webhook/printone");
+  const response = await printWebhook(new Request(example!, { method: "POST", body: "{}" }), {
+    params: Promise.resolve({ provider: "printone" }),
+  });
+  expect(response.status).toBe(401);
+});
+
+it("returns an actionable error for an unknown API path without echoing it", async () => {
+  const untrusted = "untrusted-path-fixture";
+  const response = unknownEndpoint(new Request(`${origin}/api/${untrusted}`));
+  expect(response.status).toBe(404);
+  const body = await response.text();
+  expect(body).not.toContain(untrusted);
+  expect(JSON.parse(body)).toMatchObject({ field: "path", hint: expect.stringContaining("/openapi.json") });
 });
 
 describe.skipIf(!hasDb)("REST endpoints with the local rate-limit store", () => {

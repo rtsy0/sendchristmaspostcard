@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import type { Mode, ProviderName } from "@/core/constants";
+import { missingOrder } from "@/core/input-errors";
 import { AppError } from "@/server/contracts";
 import { db } from "@/server/db/client";
 import type { ChargeRefund } from "@/server/payments/stripe";
@@ -16,10 +17,6 @@ export type OrderOperation = {
 };
 
 const leaseUntil = sql<Date>`now() + interval '120 seconds'`;
-
-export function missingOrder() {
-  return new AppError("order_not_found", "Order reference not found.", { status: 404 });
-}
 
 function operationBusy() {
   return new AppError("idempotency_conflict", "Another operation is in progress for this order.", { status: 409, retryable: true });

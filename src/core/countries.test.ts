@@ -35,6 +35,13 @@ describe("countries", () => {
     expect(() => assertShippable("US")).not.toThrow();
   });
 
+  it("gives guidance for an unknown country without echoing the supplied code", () => {
+    expect(() => assertShippable("ZZ")).toThrowError(expect.objectContaining({
+      message: "The country field must be a known ISO 3166-1 alpha-2 code.",
+      opts: expect.objectContaining({ field: "country", hint: expect.stringContaining("two-letter") }),
+    }));
+  });
+
   it("every Europe country is a valid code", () => {
     for (const c of EUROPE_COUNTRIES) expect(isValidCountry(c), c).toBe(true);
   });

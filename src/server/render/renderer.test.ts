@@ -113,9 +113,12 @@ describe("renderFront at print size", () => {
     expect(english.equals(german)).toBe(false);
   });
 
-  it("throws unknown_design for an unknown id", async () => {
-    await expect(renderer.renderFront(base({ front: { type: "design", designId: "nope" } }))).rejects.toMatchObject({
-      code: "unknown_design",
+  it.each([
+    [{ type: "design", designId: "untrusted-design-fixture" }, "card.front.designId", "Unknown design id."],
+    [{ type: "photo", fit: "frame", frameDesignId: "untrusted-frame-fixture", image: Buffer.alloc(0) }, "card.front.frameDesignId", "Unknown frame id."],
+  ] as const)("identifies the design field and omits the supplied value", async (front, field, message) => {
+    await expect(renderer.renderFront(base({ front }))).rejects.toMatchObject({
+      code: "unknown_design", message, opts: { field, hint: expect.stringContaining("list_designs") },
     });
   });
 });

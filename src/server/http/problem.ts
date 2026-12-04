@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { ERROR_CODES } from "@/core/schemas";
 import { SITE_URL } from "@/lib/site";
-import { AppError } from "@/server/contracts";
+import { publicError } from "@/core/input-errors";
 
 export const ProblemSchema = z.object({
   type: z.string().url(), title: z.string(), status: z.number().int(), detail: z.string(),
@@ -9,12 +9,10 @@ export const ProblemSchema = z.object({
 });
 
 export function problem(error: unknown) {
-  const app = error instanceof AppError ? error : new AppError("internal_error", "The request could not be completed.");
-  const status = app.opts.status ?? 500;
+  const { status, details } = publicError(error);
   return Response.json({
-    type: `${SITE_URL}/docs/api.md#${app.code}`, title: app.code.replaceAll("_", " "), status,
-    detail: app.message, code: app.code, message: app.message, field: app.opts.field, hint: app.opts.hint,
-    retryable: app.opts.retryable ?? status >= 500,
+    type: `${SITE_URL}/docs/api.md#${details.code}`, title: details.code.replaceAll("_", " "), status,
+    detail: details.message, ...details,
   } satisfies z.infer<typeof ProblemSchema>, {
     status, headers: { "Content-Type": "application/problem+json", "Cache-Control": "no-store" },
   });

@@ -41,14 +41,14 @@ export function isValidCountry(code: string): boolean {
 export function assertShippable(country: string): void {
   const code = normalize(country);
   if (!VALID.has(code)) {
-    throw new AppError("country_not_supported", `"${country}" is not a known ISO 3166-1 alpha-2 country code.`, {
+    throw new AppError("country_not_supported", "The country field must be a known ISO 3166-1 alpha-2 code.", {
       status: 422,
       field: "country",
       hint: "Use a two-letter country code such as DE, US or GB.",
     });
   }
   if (BLOCKED.has(code)) {
-    throw new AppError("country_not_supported", `We cannot ship postcards to ${COUNTRY_NAMES[code] ?? code}.`, {
+    throw new AppError("country_not_supported", "The destination country is unavailable for shipping.", {
       status: 422,
       field: "country",
       hint: "Postal service to this country is suspended or sanctioned.",

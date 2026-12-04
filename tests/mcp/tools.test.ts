@@ -4,7 +4,9 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { AjvJsonSchemaValidator } from "@modelcontextprotocol/sdk/validation/ajv";
 import { eq } from "drizzle-orm";
 import sharp from "sharp";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { POST as restPrepare } from "@/app/api/v1/orders/route";
+import { GET as restStatus } from "@/app/api/v1/orders/[ref]/route";
 import { DELETE, GET, POST } from "@/app/mcp/route";
 import { PreparedOrderSchema } from "@/core/schemas";
 import { db } from "@/server/db/client";
@@ -128,4 +130,49 @@ it.skipIf(!hasDb)("prepares an order with two JPEGs, structured previews, and a 
     await client.close();
     if (ref) await db.delete(orders).where(eq(orders.ref, ref));
   }
+});
+
+
+describe.skipIf(!hasDb)("shared REST and MCP errors", () => {
+  const card = { front: { type: "design", designId: "gilded-greeting" }, message: "Merry Christmas" };
+  const recipients = [{ address: { name: "Private recipient", line1: "1 Example Road", city: "Berlin", postalCode: "10115", country: "DE" } }];
+  const origin = "http://localhost:3000";
+
+  it.each([
+    { args: { card, recipients }, expected: { code: "validation_failed", field: "mode",
+      message: 'Set mode to "test" (free sandbox, never printed) or "live".',
+      hint: 'Set mode to "test" (free sandbox, never printed) or "live".' } },
+    { args: { mode: "test", card: { ...card, message: "x".repeat(601) }, recipients }, expected: { code: "message_too_long",
+      field: "card.message", hint: "Shorten card.message to 600 characters or fewer" } },
+    { args: { mode: "test", card, recipients: [{ ...recipients[0], message: "x".repeat(601) }] }, expected: { code: "message_too_long",
+      field: "recipients.0.message", hint: "Shorten recipients.0.message to 600 characters or fewer" } },
+  ])("gives actionable guidance for invalid $expected.field", async ({ args, expected }) => {
+    vi.stubEnv("IP_HASH_SALT", "agent-errors-fixture");
+    const client = await connected();
+    try {
+      const rest = await restPrepare(new Request(`${origin}/api/v1/orders`, {
+        method: "POST", body: JSON.stringify(args), headers: { "x-forwarded-for": "192.0.2.3" },
+      }));
+      const body = await rest.json();
+      const mcp = await client.callTool({ name: "prepare_postcard", arguments: args });
+      expect(body).toMatchObject(expected);
+      expect(mcp.isError).toBe(true);
+      expect(mcp.structuredContent).toEqual({ code: body.code, message: body.message, field: body.field, hint: body.hint, retryable: body.retryable });
+    } finally { await client.close(); }
+  });
+
+  it("points callers to prepare_postcard for an unknown order ref", async () => {
+    vi.stubEnv("IP_HASH_SALT", "agent-errors-fixture");
+    const client = await connected();
+    try {
+      const ref = `scp_test_${"7".repeat(32)}`;
+      const response = await restStatus(new Request(`${origin}/api/v1/orders/${ref}`), { params: Promise.resolve({ ref }) });
+      const body = await response.json();
+      const mcp = await client.callTool({ name: "get_order_status", arguments: { ref } });
+      expect(response.status).toBe(404);
+      expect(body).toMatchObject({ code: "order_not_found", hint: "Use the exact order.ref returned by prepare_postcard." });
+      expect(mcp.isError).toBe(true);
+      expect(mcp.structuredContent).toMatchObject({ code: body.code, message: body.message, hint: body.hint });
+    } finally { await client.close(); }
+  });
 });

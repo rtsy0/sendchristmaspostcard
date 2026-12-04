@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { McpServer } from "@modelcontextprotocol/server";
 import sharp from "sharp";
+import { publicError } from "@/core/input-errors";
 import type { PreparedOrder } from "@/core/schemas";
 import { AppError, type RateLimitBucket, type RequestContext } from "@/server/contracts";
 import { catalogDesigns } from "@/server/http/catalog";
@@ -11,7 +12,7 @@ import { withIdempotency } from "@/server/security/idempotency";
 import { ipHash } from "@/server/security/ip";
 import { rateLimit } from "@/server/security/ratelimit";
 import { createUpload } from "@/server/uploads/service";
-import { PREVIEW_RESOURCE_URI, TOOL_NAMES, TOOL_SPECS, type ToolName } from "./tool-specs";
+import { parseToolInput, PREVIEW_RESOURCE_URI, TOOL_NAMES, TOOL_SPECS, type ToolName } from "./tool-specs";
 
 const resourceMime = "text/html;profile=mcp-app";
 const ui = { ui: { resourceUri: PREVIEW_RESOURCE_URI } };
@@ -20,7 +21,7 @@ const actionBuckets: Partial<Record<ToolName, RateLimitBucket>> = {
   get_order_status: "status", cancel_order: "checkout", pay_with_mpp: "pay",
 };
 
-async function limitTool(name: ToolName, context: RequestContext, input: Record<string, unknown>) {
+async function limitTool(name: ToolName, context: RequestContext, input: unknown) {
   async function check(bucket: RateLimitBucket, key: string) {
     const allowed = await rateLimit(bucket, key);
     if (!allowed.ok) throw new AppError("rate_limited", "Too many tool calls.", { retryable: true, hint: `Retry after ${allowed.resetSeconds} seconds.` });
@@ -30,7 +31,7 @@ async function limitTool(name: ToolName, context: RequestContext, input: Record<
   const bucket = actionBuckets[name];
   if (bucket) {
     await check(bucket, key);
-    if (typeof input.ref === "string") await check(bucket, `order-${ipHash(input.ref)}`);
+    if (input && typeof input === "object" && "ref" in input && typeof input.ref === "string") await check(bucket, `order-${ipHash(input.ref)}`);
   }
 }
 
@@ -73,20 +74,21 @@ export function registerPostcardTools(server: McpServer, context: RequestContext
   for (const name of TOOL_NAMES) {
     const { title, description, inputSchema, outputSchema, annotations } = TOOL_SPECS[name];
     server.registerTool(name, {
-      title, description, inputSchema, outputSchema, annotations,
+      title, description, outputSchema, annotations,
+      // Advertise the full schema, then validate in the handler for the shared problem details.
+      inputSchema: { "~standard": { ...inputSchema["~standard"], validate: (input: unknown) => ({ value: input }) } },
       _meta: name === "prepare_postcard" || name === "get_checkout_link" ? ui : undefined,
-    }, async (input: Record<string, unknown>) => {
+    }, async (input) => {
       try {
         await limitTool(name, context, input);
-        const structured = await execute(name, input, context);
+        const structured = await execute(name, parseToolInput(name, input), context);
         const text = { type: "text" as const, text: JSON.stringify(structured) };
         if (name === "get_checkout_link") return { structuredContent: structured, content: [text], _meta: ui };
         if (name !== "prepare_postcard") return { structuredContent: structured, content: [text] };
         const images = await previewImages(structured as PreparedOrder).catch(() => []);
         return { structuredContent: structured, content: [text, ...images], _meta: ui };
       } catch (error) {
-        const app = error instanceof AppError ? error : new AppError("internal_error", "The tool call could not be completed.", { retryable: true });
-        const structured = { code: app.code, message: app.message, hint: app.opts.hint, retryable: app.opts.retryable ?? false };
+        const { details: structured } = publicError(error);
         return { isError: true, structuredContent: structured, content: [{ type: "text" as const, text: JSON.stringify(structured) }] };
       }
     });

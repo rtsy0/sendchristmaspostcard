@@ -2,7 +2,8 @@
 
 import { useEffect } from "react";
 import { z } from "zod";
-import { TOOL_NAMES, TOOL_SPECS } from "@/agent/tool-specs";
+import { parseToolInput, TOOL_NAMES, TOOL_SPECS } from "@/agent/tool-specs";
+import { publicError } from "@/core/input-errors";
 
 type ModelContext = {
   registerTool(tool: {
@@ -35,11 +36,13 @@ export function WebMcpTools() {
             untrustedContentHint: name === "get_order_status",
           },
           async execute(input, context) {
-            const parsed = spec.inputSchema.safeParse(input ?? {});
-            if (!parsed.success) {
-              return { isError: true, structuredContent: { code: "validation_failed", message: "Invalid tool input.", retryable: false } };
+            let payload;
+            try {
+              payload = { ...parseToolInput(name, input) };
+            } catch (error) {
+              const { details: structuredContent } = publicError(error);
+              return { isError: true, structuredContent, content: [{ type: "text", text: JSON.stringify(structuredContent) }] };
             }
-            const payload = { ...parsed.data } as Record<string, unknown>;
             const ref = typeof payload.ref === "string" ? payload.ref : "";
             const key = typeof payload.idempotencyKey === "string" ? payload.idempotencyKey : undefined;
             delete payload.ref;

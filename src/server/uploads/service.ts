@@ -6,6 +6,7 @@ import { createHash, randomBytes } from "node:crypto";
 import sharp, { type Metadata, type OutputInfo, type Sharp } from "sharp";
 import { DEFAULT_SITE_URL, LIMITS } from "@/core/constants";
 import { UploadInputSchema, type UploadInput, type UploadResult } from "@/core/schemas";
+import { inputError } from "@/core/input-errors";
 import { AppError, type BlobStore, type RequestContext, type StoredUpload } from "@/server/contracts";
 import { db } from "@/server/db/client";
 import { uploads } from "@/server/db/schema";
@@ -184,14 +185,7 @@ export async function createUpload(input: UploadInput, ctx: RequestContext, deps
   }
 
   const parsed = UploadInputSchema.safeParse(normalized);
-  if (!parsed.success) {
-    const issue = parsed.error.issues[0];
-    throw new AppError("validation_failed", issue?.message ?? "Invalid upload input.", {
-      status: 400,
-      field: issue?.path.join("."),
-      details: parsed.error.issues.map((i) => ({ path: i.path.join("."), message: i.message })),
-    });
-  }
+  if (!parsed.success) throw inputError(parsed.error.issues[0], "Invalid upload input.");
   const { mode, source } = parsed.data;
   if (mode === "live" && !liveModeAllowed()) {
     throw new AppError("live_mode_unavailable", "Live mode is not available yet. Use mode \"test\".", { status: 403, field: "mode" });

@@ -85,7 +85,7 @@ print.one does not report delivery, so `mailed` has to be inferred by time.
 ## Webhook
 
 In the print.one portal, go to **Integrate → Webhooks → Create webhook**. Set the URL to
-`https://sendchristmaspostcard.com/api/webhooks/printone` and choose the event
+`https://sendchristmaspostcard.com/api/fulfilment/webhook/printone` and choose the event
 `order_status_update`.
 
 print.one signs every call with the header `x-webhook-hmac-sha256`, which is

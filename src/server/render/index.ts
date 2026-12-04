@@ -83,7 +83,7 @@ async function rasterise(svg: string, printProfile?: PrintProfile): Promise<Buff
 function resolveDesign(id: string, kind: Design["kind"]): Design {
   const d = getDesign(id);
   if (!d || d.kind !== kind) {
-    throw new AppError("unknown_design", `Unknown ${kind === "frame" ? "frame" : "design"} id "${id}".`, {
+    throw new AppError("unknown_design", kind === "frame" ? "Unknown frame id." : "Unknown design id.", {
       status: 422,
       field: kind === "frame" ? "card.front.frameDesignId" : "card.front.designId",
       hint: "List the available ids with list_designs / GET /api/v1/designs.",
