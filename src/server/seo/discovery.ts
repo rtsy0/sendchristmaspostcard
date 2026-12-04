@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { DESCRIPTION, DISCOVERY_PATHS as PATHS, SITE_NAME, SKILL_DESCRIPTION, SKILL_NAME, publicUrl } from "./site";
+import { DISCOVERY_PATHS as PATHS, SITE_NAME, SKILL_DESCRIPTION, SKILL_NAME, publicUrl, serviceDescription } from "./site";
 import { listedToolNames } from "@/agent/tool-specs";
 import { mppEnabled } from "@/server/payments/mpp";
 import { SKILL_MARKDOWN } from "./content";
@@ -13,7 +13,7 @@ const skillExamples = [
 export function agentCard() {
   return {
     name: SITE_NAME,
-    description: DESCRIPTION,
+    description: serviceDescription(mppEnabled()),
     url: publicUrl(PATHS.mcp),
     version: "1.0.0",
     provider: { organization: SITE_NAME, url: publicUrl("/") },
@@ -71,6 +71,7 @@ export function apiCatalog() {
 
 export function ardManifest() {
   const domain = new URL(publicUrl("/")).hostname;
+  const mpp = mppEnabled();
   return {
     entries: [
       {
@@ -78,8 +79,8 @@ export function ardManifest() {
         displayName: `${SITE_NAME} MCP server`,
         type: "application/mcp-server-card+json",
         url: publicUrl(PATHS.mcpCard),
-        description: DESCRIPTION,
-        capabilities: listedToolNames(mppEnabled()),
+        description: serviceDescription(mpp),
+        capabilities: listedToolNames(mpp),
         representativeQueries: skillExamples,
       },
       {
@@ -87,10 +88,13 @@ export function ardManifest() {
         displayName: `${SITE_NAME} REST API`,
         type: "application/vnd.oai.openapi+json",
         url: publicUrl(PATHS.openApi),
-        description: "OpenAPI contract for guest postcard quotes, orders and checkout.",
+        description: mpp
+          ? "OpenAPI contract for guest postcard quotes, orders, checkout and machine payments (MPP)."
+          : "OpenAPI contract for guest postcard quotes, orders and checkout.",
         representativeQueries: [
           "Get the price for sending a Christmas postcard to the US.",
           "Get a Stripe Checkout link for a prepared postcard order.",
+          ...mpp ? ["Pay for a prepared postcard order with a Machine Payments Protocol credential."] : [],
         ],
       },
       {

@@ -12,6 +12,23 @@ export const PROFILE_URLS = [
   "https://glama.ai/mcp/servers/rtsy0/sendchristmaspostcard",
 ] as const;
 export const DESCRIPTION = "Design, print and mail real Christmas postcards worldwide.";
+
+/** The MCP server's version. Equal to `version` in server.json (the MCP Registry entry): bump both together. */
+export const MCP_SERVER_VERSION = "1.0.3";
+
+/**
+ * DESCRIPTION for runtime surfaces that describe the whole server (MCP serverInfo and server card, agent card, ARD),
+ * plus machine payments while MPP_ENABLED is on. Stays within the MCP Registry's 100-character description limit.
+ * Static listings (server.json, the ChatGPT plugin, SKILL.md) keep DESCRIPTION, since they cannot follow the flag.
+ */
+export function serviceDescription(mpp: boolean) {
+  return mpp ? `${DESCRIPTION} Agents can pay directly with MPP.` : DESCRIPTION;
+}
+
+/** What the MCP server reports in `initialize`; the server card repeats it. */
+export function mcpServerInfo(mpp: boolean) {
+  return { name: "send-christmas-postcard", title: BRAND, version: MCP_SERVER_VERSION, description: serviceDescription(mpp) };
+}
 export const DISCOVERY_PATHS = {
   openApi: "/openapi.json",
   mcp: "/mcp",

@@ -115,7 +115,7 @@ describe("discovery routes", () => {
   });
 
   it("advertises a named postcard agent with skills and an HTTPS URL", async () => {
-    const card = await getRoute(getAgentCard, "/.well-known/agent-card.json").json();
+    const card = await (await getRoute(getAgentCard, "/.well-known/agent-card.json")).json();
     expect(card).toMatchObject({
       name: "Send Christmas Postcard",
       description: expect.stringMatching(/postcards/i),

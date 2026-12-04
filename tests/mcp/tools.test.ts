@@ -3,6 +3,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { AjvJsonSchemaValidator } from "@modelcontextprotocol/sdk/validation/ajv";
 import { randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -10,6 +11,7 @@ import { POST as restPrepare } from "@/app/api/v1/orders/route";
 import { GET as restStatus } from "@/app/api/v1/orders/[ref]/route";
 import { GET as hostedCheckout } from "@/app/(site)/checkout/[token]/route";
 import { DELETE, GET, POST } from "@/app/mcp/route";
+import { GET as getServerCard } from "@/app/.well-known/mcp/server-card.json/route";
 import { Credential, Receipt } from "mppx";
 import { POST as restPay } from "@/app/api/v1/orders/[ref]/pay/route";
 import { PreparedOrderSchema } from "@/core/schemas";
@@ -20,6 +22,7 @@ import { orders } from "@/server/db/schema";
 vi.mock("next/server", async (importOriginal) => ({
   ...await importOriginal<typeof import("next/server")>(),
   after: vi.fn(),
+  connection: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock("@vercel/blob", () => {
@@ -116,6 +119,30 @@ it("offers no currency input and states how the currency is chosen", async () =>
     expect(quote.description).not.toMatch(/and a currency/);
     expect(client.getInstructions()).toContain("The currency follows the destinations");
     expect(client.getInstructions()).toContain("asks the payer for an email");
+  } finally { await client.close(); }
+});
+
+it.each([
+  ["false", false],
+  ["true", true],
+] as const)("reports the server card's serverInfo and the server.json version, and explains MPP only when MPP_ENABLED=%s", async (flag, mpp) => {
+  vi.stubEnv("MPP_ENABLED", flag);
+  const registry = JSON.parse(readFileSync("server.json", "utf8"));
+  const card = await (await getServerCard()).json();
+  const client = await connected();
+  try {
+    expect(client.getServerVersion()).toEqual(card.serverInfo);
+    expect(client.getServerVersion()?.version).toBe(registry.version);
+    const instructions = client.getInstructions() ?? "";
+    expect(instructions.includes("pay_with_mpp")).toBe(mpp);
+    if (mpp) {
+      expect(instructions).toContain("Machine Payments Protocol credential");
+      expect(instructions).toContain("the user approves the exact total");
+      expect(instructions).toContain("orders up to €100.00 or the equivalent");
+      expect(instructions).toContain("Nothing is charged until the person pays on the Stripe page or you pay with pay_with_mpp.");
+    } else {
+      expect(instructions).toContain("Nothing is charged until the person pays on the Stripe page.");
+    }
   } finally { await client.close(); }
 });
 
