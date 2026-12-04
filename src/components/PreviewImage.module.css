@@ -1,0 +1,14 @@
+.frame { position: relative; width: 100%; overflow: hidden; border-radius: var(--radius-card); background: var(--paper-shade); }
+.image { display: block; width: 100%; height: auto; }
+.skeleton {
+  position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: .6rem; padding: 1rem; text-align: center;
+  color: var(--ink-soft); font-weight: 600;
+  background: linear-gradient(100deg, var(--paper-shade) 30%, var(--paper-bright) 50%, var(--paper-shade) 70%) 0 0 / 250% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+.skeleton button {
+  border: 1px solid var(--pine); border-radius: .3rem; color: var(--pine); background: var(--paper-bright);
+  padding: .45rem 1rem; font: inherit; font-weight: 600; cursor: pointer;
+}
+@keyframes shimmer { to { background-position: -150% 0; } }
+@media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }

@@ -41,7 +41,6 @@
 .primary:disabled { opacity: .65; cursor: wait; }
 .previewGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 1rem; }
 .previewGrid figure { margin: 0; }
-.previewGrid img { display: block; width: 100%; height: auto; background: white; border-radius: var(--radius-card); }
 .previewGrid figcaption { margin-top: .45rem; font-weight: 600; }
 .summaryTable { width: 100%; border-collapse: collapse; }
 .summaryTable :is(th, td) { padding: .55rem 0.45rem; border-bottom: 1px solid var(--line); text-align: left; }
