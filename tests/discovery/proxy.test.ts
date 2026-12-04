@@ -47,7 +47,7 @@ describe("discovery proxy", () => {
     },
   );
 
-  it.each(["/legal/terms", "/docs/mcp", "/fr/cartes-de-noel", "/legal/terms.md", "/create/measure", "/api/v1/prices", "/.well-known/ard.json", "/.well-known/api-catalog", "/designs/robin.png", "/llms.txt", "/favicon.ico", "/og-image.jpg"])(
+  it.each(["/legal/terms", "/docs/mcp", "/fr/cartes-de-noel", "/legal/terms.md", "/create/measure", "/api/v1/prices", "/.well-known/ard.json", "/.well-known/api-catalog", "/.well-known/mcptry-verify.txt", "/designs/robin.png", "/llms.txt", "/favicon.ico", "/og-image.jpg"])(
     "does not 404 known path %s",
     (path) => {
       const response = proxy(new NextRequest(origin + path));

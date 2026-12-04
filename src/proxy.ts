@@ -70,7 +70,7 @@ const KNOWN_TWO_SEGMENT = new Set([
 const TWO_SEGMENT_PASSTHROUGH = new Set(["api", "o", "admin", "create"]);
 
 /** Two-segment /.well-known documents (deeper ones such as mcp/server-card.json have no catch-all to fall into). */
-const KNOWN_WELL_KNOWN = new Set(["agent-card.json", "ai-catalog.json", "api-catalog", "ard.json", "mcp-registry-auth"]);
+const KNOWN_WELL_KNOWN = new Set(["agent-card.json", "ai-catalog.json", "api-catalog", "ard.json", "mcp-registry-auth", "mcptry-verify.txt"]);
 
 /** True for paths no page serves. Deeper paths are left to the framework, which 404s them properly. */
 export function isUnknownPage(pathname: string) {
