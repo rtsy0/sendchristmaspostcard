@@ -51,6 +51,9 @@ async function cornerPixels(png: Buffer): Promise<number[][]> {
   return [at(m, m), at(info.width - 1 - m, m), at(m, info.height - 1 - m), at(info.width - 1 - m, info.height - 1 - m)];
 }
 
+const RLO = String.fromCodePoint(0x202e);
+const PDF = String.fromCodePoint(0x202c);
+
 const isWhite = (p: number[]) => p.every((c) => c >= 250);
 
 describe("registry", () => {
@@ -77,6 +80,38 @@ describe("renderFront at print size", () => {
       }
     });
   }
+
+  it("keeps a detailed Lob photo within its 5 MB artwork limit", async () => {
+    const width = 1875;
+    const height = 1275;
+    const pixels = Buffer.alloc(width * height * 3);
+    let seed = 127;
+    for (let i = 0; i < pixels.length; i++) {
+      seed = Math.imul(seed, 1664525) + 1013904223;
+      pixels[i] = seed >>> 24;
+    }
+    const image = await sharp(pixels, { raw: { width, height, channels: 3 } })
+      .jpeg({ quality: 95, chromaSubsampling: "4:4:4" })
+      .toBuffer();
+    const png = await renderer.renderFront(base({
+      printProfile: "lob_4x6",
+      front: { type: "photo", fit: "cover", image },
+    }));
+    expect(png.byteLength).toBeLessThanOrEqual(5_000_000);
+    expect(await sharp(png).metadata()).toMatchObject({ format: "png", width, height, density: 300 });
+  });
+
+  it("renders a visibly different localized greeting on Atomic Pine", async () => {
+    const english = await renderer.renderFront(base({
+      purpose: "preview",
+      front: { type: "design", designId: "atomic-pine", greetingLang: "en" },
+    }));
+    const german = await renderer.renderFront(base({
+      purpose: "preview",
+      front: { type: "design", designId: "atomic-pine", greetingLang: "de" },
+    }));
+    expect(english.equals(german)).toBe(false);
+  });
 
   it("throws unknown_design for an unknown id", async () => {
     await expect(renderer.renderFront(base({ front: { type: "design", designId: "nope" } }))).rejects.toMatchObject({
@@ -135,7 +170,7 @@ describe("measureMessage", () => {
 
   it("strips bidi controls silently and reports compound emoji once", () => {
     const r = renderer.measureMessage({
-      message: "Hi ‮evil‬ 👨‍👩‍👧 and 👨‍👩‍👧 ❤️",
+      message: `Hi ${RLO}evil${PDF} 👨‍👩‍👧 and 👨‍👩‍👧 ❤️`,
       font: "serif",
       format: "a6",
       orientation: "portrait",
@@ -155,6 +190,13 @@ describe("measureMessage", () => {
     }
   });
 
+  it("detects a message that fits print.one but does not fit Lob before printing", async () => {
+    const spec = base({ message: "W".repeat(400), font: "handwritten", printProfile: "lob_4x6" });
+    expect(renderer.measureMessage({ ...spec, printProfile: undefined }).fits).toBe(true);
+    expect(renderer.measureMessage(spec).fits).toBe(false);
+    await expect(renderer.renderBack(spec)).rejects.toMatchObject({ code: "message_too_long" });
+  });
+
   it("is deterministic", () => {
     const input = { message: "Joyeux Noël à toute la famille", font: "script" as const, format: "a6" as const, orientation: "landscape" as const };
     expect(renderer.measureMessage(input)).toEqual(renderer.measureMessage(input));
@@ -162,27 +204,53 @@ describe("measureMessage", () => {
 });
 
 describe("renderBack", () => {
-  async function rightHalf(png: Buffer, width: number, height: number) {
-    const img = await sharp(png).resize(width, height, { fit: "fill" }).removeAlpha().raw().toBuffer();
-    const out: number[] = [];
-    for (let y = 0; y < height; y++) for (let x = Math.ceil(width * 0.55); x < width; x++) out.push(img[(y * width + x) * 3]);
-    return out;
-  }
+  it("shows a recipient on a trimmed preview and omits the recipient from print", async () => {
+    const print = await renderer.renderBack(base());
+    expect((await renderer.renderBack(base({ recipient }))).equals(print)).toBe(true);
 
-  it("print back leaves the address zone empty; preview shows the address", async () => {
-    const spec = base({ recipient });
-    const print = await renderer.renderBack({ ...spec, purpose: "print" });
-    const preview = await renderer.renderBack({ ...spec, purpose: "preview" });
-    const pm = await sharp(print).metadata();
-    expect({ w: pm.width, h: pm.height }).toEqual(printPixelSize("a6", "landscape"));
-    const vm = await sharp(preview).metadata();
-    expect(Math.max(vm.width!, vm.height!)).toBeGreaterThanOrEqual(1100);
-    expect(Math.max(vm.width!, vm.height!)).toBeLessThanOrEqual(1300);
+    const spec = base({ purpose: "preview" });
+    const blank = await renderer.renderBack(spec);
+    const addressed = await renderer.renderBack({ ...spec, recipient });
+    const meta = await sharp(addressed).metadata();
+    expect(meta.width).toBe(1200);
+    expect(addressed.equals(blank)).toBe(false);
+  });
 
-    const p = await rightHalf(print, 400, 284);
-    const v = await rightHalf(preview, 400, 284);
-    expect(Math.min(...p)).toBeGreaterThan(240); // nothing drawn on the print right half
-    expect(Math.min(...v)).toBeLessThan(120); // the preview shows ink (address, stamp)
+  // Clear-zone edges are measured from the provider guides, in full-bleed pixels at 300 dpi.
+  const profiles = [
+    { printProfile: "printone_a6", format: "a6", width: 1819, height: 1311, right: 1053, bottom: 1041, bottomLeft: 131 },
+    { printProfile: "printone_square", format: "square", width: 1819, height: 1819, right: 1051, bottom: 1556, bottomLeft: 95 },
+    { printProfile: "lob_4x6", format: "a6", width: 1875, height: 1275, right: 807 },
+    { printProfile: "stannp_a6", format: "a6", width: 1819, height: 1311, right: 909 },
+  ] as const;
+
+  it.each(profiles)("prints $printProfile at its own geometry with white postal areas", async (profile) => {
+    const { printProfile, format, width, height, right } = profile;
+    const message = "Dear friends, thank you for a wonderful year full of long walks, good food and laughter. ".repeat(7).slice(0, 600);
+    const spec = base({ printProfile, format, orientation: "portrait", font: "print", message, recipient });
+    const front = await sharp(await renderer.renderFront(spec)).metadata();
+    expect(front).toMatchObject({ width: height, height: width, density: 300 });
+
+    const back = sharp(await renderer.renderBack(spec));
+    expect(await back.metadata()).toMatchObject({ width, height, density: 300 });
+    const rightStats = await sharp(await back.clone().extract({ left: right, top: 0, width: width - right, height }).png().toBuffer()).stats();
+    expect(rightStats.channels.every(({ min }) => min === 255)).toBe(true);
+    if ("bottom" in profile) {
+      const strip = await back.clone().extract({ left: profile.bottomLeft, top: profile.bottom, width: width - profile.bottomLeft, height: height - profile.bottom }).png().toBuffer();
+      expect((await sharp(strip).stats()).channels.every(({ min }) => min === 255)).toBe(true);
+    }
+  });
+
+  it("keeps the standard A6 preview geometry when a print profile is supplied", async () => {
+    const spec = base({ purpose: "preview", recipient });
+    expect((await renderer.renderFront({ ...spec, printProfile: "lob_4x6" })).equals(await renderer.renderFront(spec))).toBe(true);
+    expect((await renderer.renderBack({ ...spec, printProfile: "lob_4x6" })).equals(await renderer.renderBack(spec))).toBe(true);
+  });
+
+  it("backs are always landscape, even for portrait fronts", async () => {
+    const png = await renderer.renderBack(base({ orientation: "portrait" }));
+    const meta = await sharp(png).metadata();
+    expect({ width: meta.width, height: meta.height }).toEqual(printPixelSize("a6", "landscape"));
   });
 
   it("renders every font and format at print size", async () => {
@@ -190,7 +258,7 @@ describe("renderBack", () => {
       for (const [format, orientation] of FORMATS) {
         const png = await renderer.renderBack(base({ font, format, orientation, message: "Glædelig jul og godt nytår! Šťastné a veselé." }));
         const meta = await sharp(png).metadata();
-        expect({ w: meta.width, h: meta.height }).toEqual(printPixelSize(format, orientation));
+        expect({ width: meta.width, height: meta.height }).toEqual(printPixelSize(format, "landscape"));
       }
     }
   });
