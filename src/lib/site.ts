@@ -9,6 +9,14 @@ export const CONTACT_EMAIL = "hello@sendchristmaspostcard.com";
  * Full metadata for one page. Pages must set openGraph themselves because a page-level
  * `openGraph` replaces (does not merge with) the layout's.
  */
+/** Social preview (1200×630 render of the home hero). */
+export const OG_IMAGE = {
+  url: "/og-image.jpg",
+  width: 1200,
+  height: 630,
+  alt: "Send Christmas Postcard: real Christmas postcards, printed and posted for you, from €3.25 a card with postage included.",
+};
+
 export function pageMetadata(opts: { title: string; description: string; path: string; absoluteTitle?: boolean }): Metadata {
   const { title, description, path } = opts;
   const fullTitle = opts.absoluteTitle ? title : `${title} | ${BRAND}`;
@@ -23,7 +31,8 @@ export function pageMetadata(opts: { title: string; description: string; path: s
       siteName: BRAND,
       type: "website",
       locale: "en_GB",
+      images: [OG_IMAGE],
     },
-    twitter: { card: "summary_large_image", title: fullTitle, description },
+    twitter: { card: "summary_large_image", title: fullTitle, description, images: [OG_IMAGE] },
   };
 }

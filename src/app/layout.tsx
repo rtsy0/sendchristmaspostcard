@@ -5,7 +5,7 @@ import { JsonLd } from "@/components/JsonLd";
 import { LangSchema } from "@/core/schemas";
 import { BRAND } from "@/core/constants";
 import { FROM_PRICE } from "@/lib/display";
-import { SITE_URL } from "@/lib/site";
+import { OG_IMAGE, SITE_URL } from "@/lib/site";
 import { organizationJsonLd, websiteJsonLd } from "@/server/seo/jsonld";
 import "./globals.css";
 
@@ -27,7 +27,8 @@ export const metadata: Metadata = {
   title: { default: BRAND, template: `%s | ${BRAND}` },
   description: `Real Christmas postcards, printed and posted worldwide from ${FROM_PRICE}, postage included. Order on the web, by API or through your AI agent.`,
   applicationName: BRAND,
-  openGraph: { siteName: BRAND, type: "website", locale: "en_GB" },
+  openGraph: { siteName: BRAND, type: "website", locale: "en_GB", images: [OG_IMAGE] },
+  twitter: { card: "summary_large_image", images: [OG_IMAGE] },
 };
 
 export const viewport: Viewport = {
