@@ -4,8 +4,8 @@
  */
 import { createHmac } from "node:crypto";
 import { Mcp, Receipt } from "mppx";
-import { Mppx, Transport } from "mppx/server";
-import { charge } from "mppx/stripe/server";
+import { Mppx, Transport } from "mppx/server/core";
+import { charge } from "mppx/stripe/server/spt";
 import type { Mode } from "@/core/constants";
 import { SITE_URL } from "@/lib/site";
 import { mppEnabled, mppProfileId } from "./mpp";
