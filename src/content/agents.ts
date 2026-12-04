@@ -3,6 +3,7 @@
  * Fenced code blocks must not contain blank lines (the renderer splits blocks on them).
  */
 import { BRAND, LIMITS } from "@/core/constants";
+import { CURRENCY_RULE } from "@/core/currency";
 import { SITE_URL } from "@/lib/site";
 
 export const agentsIntro = `${BRAND} is built so an AI agent can finish a real order in about two minutes: no account, no CAPTCHA, no billing-country lock. Every surface talks to the same order system, so prices, dates and errors are identical everywhere.`;
@@ -10,9 +11,9 @@ export const agentsIntro = `${BRAND} is built so an AI agent can finish a real o
 export const agentsGuide = `
 ## How an order works
 
-- **Quote:** send the recipient countries, get the price per card, the order-by date and a delivery estimate.
+- **Quote:** send the recipient countries, get the price per card, the order-by date and a delivery estimate. ${CURRENCY_RULE} Never ask the user to choose a currency.
 - **Prepare:** send the design, message and addresses. You get a fixed price and preview images of the front and every back.
-- **Pay:** give the human the Stripe payment link. Payment tools require \`confirm: true\` and a \`maxAmount\` at least equal to the total.
+- **Pay:** give the human the Stripe payment link. The checkout page asks the payer for an email for the receipt (pass \`buyerEmail\` to fill it in) and can show the total in their own currency. Payment tools require \`confirm: true\` and a \`maxAmount\` at least equal to the total.
 - **Track:** the order page and the status tool show progress per card, never names, addresses or messages.
 
 Every write takes an explicit \`mode\`: \`"test"\` or \`"live"\`. There is no default. Test orders are never printed and use Stripe test cards, so you can rehearse the whole flow for free.
@@ -34,7 +35,7 @@ JSON under \`${SITE_URL}/api/v1\`, described by [OpenAPI 3.1](/openapi.json). Er
 \`\`\`
 curl -s ${SITE_URL}/api/v1/quotes \\
   -H 'content-type: application/json' \\
-  -d '{"countries":["DE","US"],"currency":"EUR"}'
+  -d '{"countries":["DE","US"]}'
 \`\`\`
 
 ## On this website

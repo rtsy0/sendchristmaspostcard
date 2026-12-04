@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { BRAND, LIMITS } from "@/core/constants";
+import { CURRENCY_RULE } from "@/core/currency";
 import { CheckoutLinkSchema, DesignsResultSchema, ModeSchema, OrderViewSchema, PrepareInputSchema, PreparedOrderSchema, QuoteInputSchema, QuoteSchema, UploadInputSchema, UploadResultSchema } from "@/core/schemas";
 import { SITE_URL } from "@/lib/site";
 import { CutoffsResultSchema, PricesResultSchema } from "./catalog";
@@ -25,7 +26,7 @@ const limited = {
   "RateLimit-Reset": { schema: { type: "integer" }, description: "Seconds until the current window resets." },
 };
 const sampleOrder = {
-  mode: "test", currency: "EUR", card: { front: { type: "design", designId: "gilded-greeting" }, message: "Merry Christmas!" },
+  mode: "test", card: { front: { type: "design", designId: "gilded-greeting" }, message: "Merry Christmas!" },
   recipients: [{ address: { name: "Test Recipient", line1: "Dam 1", city: "Amsterdam", postalCode: "1012 JS", country: "NL" } }],
 };
 
@@ -65,11 +66,11 @@ export function buildOpenApi() {
     security: [],
     paths: {
       "/api/v1/designs": catalog("list_designs", "List postcard designs and photo frames", DesignsResultSchema),
-      "/api/v1/prices": catalog("list_prices", "List tax-inclusive prices in each currency", PricesResultSchema),
+      "/api/v1/prices": catalog("list_prices", "List tax-inclusive per-card prices in EUR, USD and GBP", PricesResultSchema),
       "/api/v1/cutoffs": catalog("list_cutoffs", "List delivery estimates and Christmas order-by dates", CutoffsResultSchema),
       "/api/v1/quotes": { post: {
-        operationId: "quote_postcard", summary: "Quote one card per destination", parameters: [idempotency],
-        requestBody: jsonRequest(QuoteInputSchema, { countries: ["NL"], currency: "EUR", mode: "test", format: "a6" }),
+        operationId: "quote_postcard", summary: "Quote one card per destination", description: CURRENCY_RULE, parameters: [idempotency],
+        requestBody: jsonRequest(QuoteInputSchema, { countries: ["NL"], mode: "test", format: "a6" }),
         responses: responses(QuoteSchema),
       } },
       "/api/v1/uploads": { post: {
@@ -88,7 +89,8 @@ export function buildOpenApi() {
         operationId: "get_order_preview", summary: "View a private prepared card preview", parameters: [imageRef("id", "^[a-f0-9]{32}\\.png$")], responses: imageResponse("image/png"),
       } },
       "/api/v1/orders": { post: {
-        operationId: "prepare_postcard", summary: "Prepare an order with previews and Stripe Checkout", parameters: [idempotency],
+        operationId: "prepare_postcard", summary: "Prepare an order with previews and Stripe Checkout",
+        description: `${CURRENCY_RULE} The Stripe checkout page asks the payer for an email for the receipt; buyerEmail fills it in.`, parameters: [idempotency],
         requestBody: jsonRequest(PrepareInputSchema, sampleOrder), responses: responses(PreparedOrderSchema, 201),
       } },
       "/api/v1/orders/{ref}": { get: {

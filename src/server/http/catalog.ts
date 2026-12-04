@@ -1,13 +1,17 @@
 import { z } from "zod";
-import { CURRENCIES, CUTOFF_RULES, LOCAL_CUTOFF_RULES, LOCAL_ROUTES, PRICES } from "@/core/constants";
+import { CUTOFF_RULES, LOCAL_CUTOFF_RULES, LOCAL_ROUTES, OFFERED_CURRENCIES, PRICES } from "@/core/constants";
+import { CURRENCY_RULE } from "@/core/currency";
 import { money } from "@/core/money";
 import { CurrencySchema, FormatSchema, MoneySchema } from "@/core/schemas";
 import { designSummaries } from "@/designs/registry";
 import { SITE_URL } from "@/lib/site";
 
-export const PricesResultSchema = z.object({ taxIncluded: z.literal(true), prices: z.array(z.object({
-  currency: CurrencySchema, europe: MoneySchema, world: MoneySchema,
-})) });
+export const PricesResultSchema = z.object({
+  taxIncluded: z.literal(true),
+  currencyRule: z.string().describe("How an order's currency is chosen. Buyers never choose it."),
+  prices: z.array(z.object({ currency: CurrencySchema, europe: MoneySchema, world: MoneySchema }))
+    .describe("Per-card prices by destination zone (europe: EU, EEA, Switzerland, UK and the rest of Europe; world: everywhere else) in each currency an order can be charged in. USD applies only when every card goes to the US (world zone) and GBP only when every card goes to the UK (europe zone); every other order is in EUR."),
+});
 const cutoffFields = { orderBy: z.string().date(), deliveryDays: z.array(z.number().int()).length(2).describe("[min, max] business days after the print run.") };
 export const CutoffsResultSchema = z.object({
   timeZone: z.literal("Europe/Warsaw"),
@@ -22,7 +26,7 @@ export function catalogDesigns() {
 }
 
 export function catalogPrices() {
-  return { taxIncluded: true as const, prices: CURRENCIES.map((currency) => ({
+  return { taxIncluded: true as const, currencyRule: CURRENCY_RULE, prices: OFFERED_CURRENCIES.map((currency) => ({
     currency, europe: money(PRICES[currency].europe, currency), world: money(PRICES[currency].world, currency),
   })) };
 }

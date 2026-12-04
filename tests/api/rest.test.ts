@@ -69,7 +69,7 @@ it("lists the finished artwork and links to the OpenAPI contract", async () => {
   const body = await response.json();
   expect(body.designs.map((design: unknown) => DesignSummarySchema.parse(design))).toHaveLength(15);
   expect(body.designs.some(({ id }: { id: string }) => id === "gilded-greeting")).toBe(true);
-  expect(PricesResultSchema.parse(await (await getPrices()).json()).prices).toHaveLength(8);
+  expect(PricesResultSchema.parse(await (await getPrices()).json()).prices).toHaveLength(3);
   expect(CutoffsResultSchema.parse(await (await getCutoffs()).json()).local.map(({ provider }) => provider)).toEqual(["lob", "stannp"]);
   const document = await (await getOpenApi()).json();
   expect(document.openapi).toBe("3.1.0");
