@@ -1,7 +1,7 @@
 import Stripe from "stripe";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { quote } from "@/core/pricing";
-import { stripeFor, stripePayments } from "./stripe";
+import { stripeFor, stripePayments, verifyStripeEvent } from "./stripe";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -29,4 +29,21 @@ describe("Stripe Checkout tax configuration", () => {
       expect(create).toHaveBeenNthCalledWith(2, expect.objectContaining({ automatic_tax: { enabled: false } }), expect.anything());
     }
   });
+});
+
+it("can verify, look up and refund existing live payments after live ordering is disabled", async () => {
+  vi.stubEnv("LIVE_MODE_ENABLED", "true");
+  vi.stubEnv("PRINTONE_LIVE_API_KEY", "fixture");
+  vi.stubEnv("STRIPE_LIVE_SECRET_KEY", "sk_live_fixture");
+  vi.stubEnv("STRIPE_LIVE_WEBHOOK_SECRET", "whsec_fixture");
+  const stripe = stripeFor("live");
+  vi.spyOn(stripe.checkout.sessions, "retrieve").mockResolvedValue({ status: "complete" } as Stripe.Response<Stripe.Checkout.Session>);
+  vi.spyOn(stripe.refunds, "create").mockResolvedValue({ status: "succeeded" } as Stripe.Response<Stripe.Refund>);
+  const body = JSON.stringify({ livemode: true, type: "checkout.session.completed" });
+  const signature = stripe.webhooks.generateTestHeaderString({ payload: body, secret: "whsec_fixture" });
+
+  vi.stubEnv("LIVE_MODE_ENABLED", "false");
+  expect(verifyStripeEvent("live", body, signature)).toMatchObject({ livemode: true });
+  await expect(stripePayments.readCheckout("live", "cs_fixture")).resolves.toMatchObject({ status: "complete" });
+  await expect(stripePayments.refund("live", "pi_fixture", "fixture")).resolves.toBeUndefined();
 });

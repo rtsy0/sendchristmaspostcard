@@ -1,15 +1,16 @@
-import { and, asc, eq, inArray, isNull, lte, or } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { LIMITS } from "@/core/constants";
 import { nextPrintRun } from "@/core/cutoffs";
 import { transition } from "@/core/order-state";
 import type { BlobStore } from "@/server/contracts";
 import { db } from "@/server/db/client";
 import { orders, uploads } from "@/server/db/schema";
-import type { OrderPayments } from "@/server/payments/stripe";
+import type { CheckoutState, OrderPayments } from "@/server/payments/stripe";
 import { purgeIdempotencyKeys } from "@/server/security/idempotency";
 import { acceptsTrackingStatus, advanceOrderStatus, type createFulfilmentWorker } from "./fulfil";
 import { withOrderOperation, type OrderOperation } from "./repo";
 
+export const CHECKOUT_RECONCILE_INTERVAL_MS = 30_000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const TERMINAL = ["mailed", "refunded", "cancelled", "failed", "expired"] as const;
 
@@ -33,17 +34,22 @@ async function redact(op: OrderOperation, now: Date, storage: BlobStore) {
   });
 }
 
-export async function runOrderSweep(now: Date, { storage, payments, worker }: {
+export async function runOrderSweep(now: Date, { storage, payments, worker, reconcileCheckout }: {
   storage: BlobStore;
   payments: OrderPayments;
   worker: ReturnType<typeof createFulfilmentWorker>;
+  reconcileCheckout: (op: OrderOperation, at: Date) => Promise<CheckoutState | null>;
 }) {
   const deadline = Date.now() + 40_000;
   const paidBefore = new Date(now.getTime() - 10 * 60 * 1000);
   const retentionBefore = new Date(now.getTime() - LIMITS.piiRetentionDaysAfterFulfilment * DAY_MS);
-  const [expiring, ready, tracking, redacting, expiredUploads] = await Promise.all([
-    db.select({ ref: orders.ref }).from(orders).where(and(eq(orders.status, "awaiting_payment"), lte(orders.expiresAt, now)))
-      .orderBy(asc(orders.expiresAt)).limit(50),
+  const [awaitingPayment, ready, tracking, redacting, expiredUploads] = await Promise.all([
+    db.select({ ref: orders.ref }).from(orders).where(and(eq(orders.status, "awaiting_payment"), or(
+      and(isNull(orders.stripeCheckoutSessionId), lte(orders.expiresAt, now)),
+      and(isNotNull(orders.stripeCheckoutSessionId), lte(orders.createdAt, paidBefore), or(
+        isNull(orders.checkoutReconciledAt), lte(orders.checkoutReconciledAt, new Date(now.getTime() - CHECKOUT_RECONCILE_INTERVAL_MS)),
+      )),
+    ))).orderBy(asc(sql`coalesce(${orders.checkoutReconciledAt}, ${orders.createdAt})`)),
     db.select({ ref: orders.ref }).from(orders).where(and(eq(orders.status, "paid"), lte(orders.updatedAt, paidBefore)))
       .orderBy(asc(orders.updatedAt)).limit(25),
     db.select({ ref: orders.ref }).from(orders).where(inArray(orders.status, ["submitted", "printed"]))
@@ -58,17 +64,18 @@ export async function runOrderSweep(now: Date, { storage, payments, worker }: {
       .orderBy(asc(uploads.expiresAt)).limit(50),
   ]);
   const results = { processed: 0, failed: 0, uploadsDeleted: 0 };
-  for (const { ref } of [...expiring, ...redacting, ...ready, ...tracking]) {
+  for (const { ref } of [...awaitingPayment, ...redacting, ...ready, ...tracking]) {
     if (Date.now() >= deadline) break;
     try {
       await withOrderOperation(ref, async (op) => {
         const { order } = op;
-        if (order.status === "awaiting_payment" && order.expiresAt <= now) {
-          if (order.stripeCheckoutSessionId) {
+        if (order.status === "awaiting_payment") {
+          const session = await reconcileCheckout(op, now);
+          if (order.status !== "awaiting_payment" || order.expiresAt > now) return;
+          if (order.stripeCheckoutSessionId && (!session || session.status === "complete" || session.status === null)) return;
+          if (session?.status === "open" && order.stripeCheckoutSessionId) {
             await op.renew();
-            const session = await payments.readCheckout(order.mode, order.stripeCheckoutSessionId);
-            if (session.status === "complete" || session.status === null) return;
-            if (session.status === "open") await payments.expireCheckout(order.mode, order.stripeCheckoutSessionId);
+            await payments.expireCheckout(order.mode, order.stripeCheckoutSessionId);
           }
           await op.update({ status: transition(order.status, "expire") });
           for (const item of order.recipients) await op.updateRecipient(item.index, { status: "cancelled" });

@@ -67,6 +67,7 @@ export function createFulfilmentWorker({ storage, payments, moderation, provider
     const { order, update, renew } = op;
     const intent = order.stripePaymentIntentId;
     if (order.status !== "paid" || !intent || order.stripeRefundRequestedIntentId === intent) return;
+    if (order.mode === "live" && process.env.LIVE_MODE_ENABLED !== "true") return;
     let front: ResolvedFront;
     if (order.card.front.type === "photo") {
       if (!order.photoKey) throw new AppError("fulfilment_error", "The prepared photo is unavailable.", { status: 503, retryable: true });

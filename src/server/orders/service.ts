@@ -13,7 +13,7 @@ import { createMockProvider, getFulfilmentProvider } from "@/server/fulfillment"
 import { parseProviderWebhook } from "@/server/fulfillment/provider-webhooks";
 import { routeFor } from "@/server/fulfillment/router";
 import { moderator } from "@/server/moderation";
-import { ensureModeAvailable, stripePayments, verifyStripeEvent, type OrderPayments } from "@/server/payments/stripe";
+import { ensureModeAvailable, stripePayments, verifyStripeEvent, type CheckoutState, type OrderPayments } from "@/server/payments/stripe";
 import { renderer } from "@/server/render";
 import { withIdempotency, IDEMPOTENCY_TTL_MS } from "@/server/security/idempotency";
 import { ipHash } from "@/server/security/ip";
@@ -22,7 +22,7 @@ import { getUpload } from "@/server/uploads/service";
 import { acceptsTrackingStatus, advanceOrderStatus, createFulfilmentWorker, type ProviderForOrder } from "./fulfil";
 import { markFullyRefunded, readChargeRefund, recordChargeRefund } from "./refunds";
 import { findDraftRef, findPreview, findProviderRecipient, insertOrder, missingOrder, readOrder, withOrderOperation, type OrderOperation, type OrderRecord } from "./repo";
-import { runOrderSweep } from "./sweep";
+import { CHECKOUT_RECONCILE_INTERVAL_MS, runOrderSweep } from "./sweep";
 import { orderView, previewUrl } from "./views";
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -116,15 +116,30 @@ export function createOrderService({
 
   const fulfilment = createFulfilmentWorker({ storage, payments, moderation, provider, readBlob: mustReadBlob, now });
 
-  async function getOrderView(ref: string) {
+  async function readOrderForStatus(ref: string) {
     const order = await readOrder(ref);
     if (!order) throw missingOrder();
-    return orderView(order, now());
+    const at = now();
+    if (!checkoutLookupDue(order, at)) return order;
+    try {
+      return await withOrderOperation(ref, async (op) => {
+        await reconcileCheckout(op, at);
+        return op.order;
+      });
+    } catch (error) {
+      if (!(error instanceof AppError && error.code === "idempotency_conflict")) {
+        console.warn("Checkout reconciliation during status read failed", { code: error instanceof AppError ? error.code : "unknown" });
+      }
+      return await readOrder(ref) ?? order;
+    }
+  }
+
+  async function getOrderView(ref: string) {
+    return orderView(await readOrderForStatus(ref), now());
   }
 
   async function getOrderReview(ref: string) {
-    const order = await readOrder(ref);
-    if (!order) throw missingOrder();
+    const order = await readOrderForStatus(ref);
     const at = now();
     return {
       order: orderView(order, at),
@@ -284,24 +299,6 @@ export function createOrderService({
     return run.body;
   }
 
-  async function paid(op: OrderOperation, paymentIntentId: string) {
-    const { order } = op;
-    if (canTransition(order.status, "paid")) {
-      await op.update({ status: transition(order.status, "paid"), stripePaymentIntentId: paymentIntentId, paidAt: now() });
-      await op.event("paid");
-    }
-    if (order.stripePaymentIntentId === paymentIntentId) await fulfilment.submitPaid(op);
-  }
-
-  async function markPaid(ref: string, paymentIntentId: string) {
-    if (!paymentIntentId) throw invalidInput("paymentIntentId");
-    await withOrderOperation(ref, async (op) => {
-      ensureModeAvailable(op.order.mode);
-      if (op.order.status === "awaiting_payment" && op.order.expiresAt <= now()) throw unpayable();
-      await paid(op, paymentIntentId);
-    });
-  }
-
   async function submitOrder(ref: string) {
     await withOrderOperation(ref, async (op) => {
       ensureModeAvailable(op.order.mode);
@@ -320,7 +317,6 @@ export function createOrderService({
     return withOrderOperation(ref, async (op) => {
       const { order } = op;
       if (order.status === "cancelled" || order.status === "refunded") return orderView(order, now());
-      ensureModeAvailable(order.mode);
       if (order.status === "awaiting_payment") {
         if (order.stripeCheckoutSessionId) {
           await op.renew();
@@ -365,7 +361,6 @@ export function createOrderService({
       if (order.status !== "held_for_review") {
         throw new AppError("validation_failed", "This order is not awaiting review.", { status: 409 });
       }
-      ensureModeAvailable(order.mode);
       if (decision === "approve") {
         await op.update({ status: transition(order.status, "approve"), reviewApprovedAt: now() });
         await op.event("review_approved");
@@ -410,28 +405,49 @@ export function createOrderService({
         });
         return;
       }
-      const intent = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id;
-      if (session.payment_status !== "paid" || !intent) return;
-      if (order.stripePaymentIntentId && order.stripePaymentIntentId !== intent) return;
-      const refund = await readChargeRefund(op, payments, intent);
-      if (refund.full) {
-        await markFullyRefunded(op, intent);
-        return;
-      }
-      if (session.currency !== order.currency.toLowerCase() || session.amount_total !== order.totalAmount) {
-        if (order.status === "refunded") return;
-        await refundWhole(op, intent);
-        await markFullyRefunded(op, intent);
-        await op.event("payment_amount_mismatch");
-        return;
-      }
-      if (order.status === "cancelled" || order.status === "expired") {
-        await refundWhole(op, intent);
-        await markFullyRefunded(op, intent);
-        return;
-      }
-      await paid(op, intent);
+      await applyCheckoutPayment(op, mode, session);
     });
+  }
+
+  async function applyCheckoutPayment(op: OrderOperation, mode: Mode, session: Partial<CheckoutState>) {
+    const { order } = op;
+    if (order.mode !== mode || !order.stripeCheckoutSessionId || order.stripeCheckoutSessionId !== session.id
+        || session.metadata?.ref !== order.ref || session.metadata.mode !== mode || session.client_reference_id !== order.ref) return;
+    const intent = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id;
+    if (session.payment_status !== "paid" || !intent || (order.stripePaymentIntentId && order.stripePaymentIntentId !== intent)) return;
+    if (order.status === "refunded") return;
+    const refund = await readChargeRefund(op, payments, intent);
+    if (refund.full) {
+      await markFullyRefunded(op, intent);
+      return;
+    }
+    const mismatched = session.currency !== order.currency.toLowerCase() || session.amount_total !== order.totalAmount;
+    if (mismatched || order.status === "cancelled" || order.status === "expired") {
+      await refundWhole(op, intent);
+      await markFullyRefunded(op, intent);
+      if (mismatched) await op.event("payment_amount_mismatch");
+      return;
+    }
+    if (canTransition(order.status, "paid")) {
+      await op.update({ status: transition(order.status, "paid"), stripePaymentIntentId: intent, paidAt: now() });
+      await op.event("paid");
+    }
+    await fulfilment.submitPaid(op);
+  }
+
+  function checkoutLookupDue(order: OrderRecord, at: Date) {
+    return order.status === "awaiting_payment" && order.stripeCheckoutSessionId
+      && (!order.checkoutReconciledAt || at.getTime() - order.checkoutReconciledAt.getTime() >= CHECKOUT_RECONCILE_INTERVAL_MS);
+  }
+
+  async function reconcileCheckout(op: OrderOperation, at: Date) {
+    const { order } = op;
+    if (!order.stripeCheckoutSessionId || !checkoutLookupDue(order, at)) return null;
+    await op.update({ checkoutReconciledAt: at });
+    await op.renew();
+    const session = await payments.readCheckout(order.mode, order.stripeCheckoutSessionId);
+    if (session.status === "complete") await applyCheckoutPayment(op, order.mode, session);
+    return session;
   }
 
   async function handleFulfilmentEvent(name: ProviderName, body: string, headers: Headers) {
@@ -452,16 +468,16 @@ export function createOrderService({
   }
 
   function sweep(at = now()) {
-    return runOrderSweep(at, { storage, payments, worker: fulfilment });
+    return runOrderSweep(at, { storage, payments, worker: fulfilment, reconcileCheckout });
   }
 
   return {
-    prepareOrder, getOrderView, getOrderReview, getPreview, createCheckout, markPaid, submitOrder, cancelOrder, adminDecide,
+    prepareOrder, getOrderView, getOrderReview, getPreview, createCheckout, submitOrder, cancelOrder, adminDecide,
     handleStripeEvent, handleFulfilmentEvent, sweep,
   };
 }
 
 export const {
-  prepareOrder, getOrderView, getOrderReview, getPreview, createCheckout, markPaid, submitOrder, cancelOrder, adminDecide,
+  prepareOrder, getOrderView, getOrderReview, getPreview, createCheckout, submitOrder, cancelOrder, adminDecide,
   handleStripeEvent, handleFulfilmentEvent, sweep,
 } = createOrderService();

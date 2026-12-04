@@ -47,6 +47,7 @@ export const orders = pgTable(
     stripeCheckoutUrl: text("stripe_checkout_url"),
     stripeCheckoutExpiresAt: tstz("stripe_checkout_expires_at"),
     checkoutAttemptedAt: tstz("checkout_attempted_at"),
+    checkoutReconciledAt: tstz("checkout_reconciled_at"),
     stripePaymentIntentId: text("stripe_payment_intent_id"),
     stripeChargeRefunds: jsonb("stripe_charge_refunds").$type<Record<string, { amount: number; full: boolean }>>().notNull().default({}),
     stripeRefundRequestedIntentId: text("stripe_refund_requested_intent_id"),

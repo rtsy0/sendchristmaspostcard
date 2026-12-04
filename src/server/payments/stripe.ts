@@ -5,7 +5,9 @@ import { SITE_URL } from "@/lib/site";
 import { AppError } from "@/server/contracts";
 
 export type CreatedCheckout = { id: string; url: string; expiresAt: Date };
-export type CheckoutState = { status: Stripe.Checkout.Session.Status | null };
+export type CheckoutPayment = Pick<Stripe.Checkout.Session,
+  "id" | "metadata" | "client_reference_id" | "payment_status" | "payment_intent" | "currency" | "amount_total">;
+export type CheckoutState = Pick<Stripe.Checkout.Session, "status"> & Partial<CheckoutPayment>;
 
 export type ChargeRefund = { amount: number; full: boolean };
 
@@ -34,7 +36,6 @@ function stripeKey(mode: Mode) {
 }
 
 export function stripeFor(mode: Mode): Stripe {
-  ensureModeAvailable(mode);
   const key = stripeKey(mode);
   if (!key) throw paymentError(false);
   const cached = stripeClients.get(mode);
@@ -52,6 +53,7 @@ const zoneName = { europe: "Europe delivery", world: "worldwide delivery" };
 
 export const stripePayments: OrderPayments = {
   async createCheckout(mode, input, key) {
+    ensureModeAvailable(mode);
     const stripe = stripeFor(mode);
     const groups = new Map<string, { zone: keyof typeof zoneName; amount: number; count: number }>();
     for (const { zone, unitPrice } of input.quote.lines) {
@@ -110,7 +112,7 @@ export const stripePayments: OrderPayments = {
   async readCheckout(mode, id) {
     const stripe = stripeFor(mode);
     try {
-      return { status: (await stripe.checkout.sessions.retrieve(id)).status };
+      return await stripe.checkout.sessions.retrieve(id);
     } catch {
       throw paymentError();
     }

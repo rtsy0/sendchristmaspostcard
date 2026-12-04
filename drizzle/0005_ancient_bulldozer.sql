@@ -1,0 +1,1 @@
+ALTER TABLE "orders" ADD COLUMN "checkout_reconciled_at" timestamp with time zone;

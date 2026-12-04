@@ -76,6 +76,13 @@ function setup() {
   return { service, ctx, payments, provider, signPaid, signRefund, storage, clock };
 }
 
+function paidCheckout(ref: string, id: string, mode = "test") {
+  return {
+    id, status: "complete", client_reference_id: ref, metadata: { ref, mode },
+    payment_status: "paid", payment_intent: "pi_signed_fixture", currency: "eur", amount_total: 650,
+  } as const;
+}
+
 describe.skipIf(!hasDb)("orders with Postgres and sandbox payments", () => {
   afterEach(async () => {
     vi.unstubAllEnvs();
@@ -214,6 +221,48 @@ describe.skipIf(!hasDb)("orders with Postgres and sandbox payments", () => {
   it("rejects live preparation when live mode is disabled", async () => {
     const { service, ctx } = setup();
     await expect(service.prepareOrder({ ...input, mode: "live" }, ctx)).rejects.toMatchObject({ code: "live_mode_unavailable" });
+  });
+
+  it("reconciles an unexpired paid Checkout during the sweep without a webhook", async () => {
+    const { service, ctx, clock, payments, provider } = setup();
+    const { order } = await service.prepareOrder(input, ctx);
+    refs.push(order.ref);
+    const { id } = await payments.createCheckout.mock.results[0].value;
+    payments.readCheckout.mockResolvedValue(paidCheckout(order.ref, id));
+    clock.offset = 11 * 60_000;
+    await service.sweep();
+    expect(provider.submit).toHaveBeenCalledTimes(2);
+    expect(await service.getOrderView(order.ref)).toMatchObject({ status: "submitted" });
+  });
+
+  it("limits status reads to one Checkout lookup per order per 30 seconds", async () => {
+    const { service, ctx, clock, payments, provider } = setup();
+    const { order } = await service.prepareOrder(input, ctx);
+    refs.push(order.ref);
+    const { id } = await payments.createCheckout.mock.results[0].value;
+    expect(await service.getOrderView(order.ref)).toMatchObject({ status: "awaiting_payment" });
+    payments.readCheckout.mockResolvedValue(paidCheckout(order.ref, id));
+    expect((await service.getOrderReview(order.ref)).order.status).toBe("awaiting_payment");
+    expect(payments.readCheckout).toHaveBeenCalledTimes(1);
+    clock.offset = 31_000;
+    expect((await service.getOrderReview(order.ref)).order.status).toBe("submitted");
+    expect(provider.submit).toHaveBeenCalledTimes(2);
+  });
+
+  it("records an existing live payment during shutdown and leaves it unsubmitted", async () => {
+    const { service, ctx, payments, provider } = setup();
+    vi.stubEnv("LIVE_MODE_ENABLED", "true");
+    vi.stubEnv("STRIPE_LIVE_SECRET_KEY", "sk_live_fixture");
+    vi.stubEnv("PRINTONE_LIVE_API_KEY", "fixture");
+    const { order } = await service.prepareOrder({ ...input, mode: "live" }, ctx);
+    refs.push(order.ref);
+    const { id } = await payments.createCheckout.mock.results[0].value;
+    payments.readCheckout.mockResolvedValue(paidCheckout(order.ref, id, "live"));
+    vi.stubEnv("LIVE_MODE_ENABLED", "false");
+    expect(await service.getOrderView(order.ref)).toMatchObject({ status: "paid" });
+    expect(provider.submit).not.toHaveBeenCalled();
+    await expect(service.cancelOrder(order.ref, ctx)).resolves.toMatchObject({ status: "refunded" });
+    expect(payments.refund).toHaveBeenCalledTimes(1);
   });
 
   it("expires an unpaid order on the retention sweep", async () => {
