@@ -2,10 +2,13 @@
 import {
   CURRENCIES,
   FULFILMENT_COST_EUR_CENTS,
+  LOCAL_FULFILMENT_COST_EUR_CENTS,
+  LOCAL_ROUTES,
   PRICES,
   VAT_RATE,
   ZONES,
   type Currency,
+  type ProviderName,
   type Zone,
 } from "./constants";
 import { assertShippable, zoneFor } from "./countries";
@@ -19,14 +22,25 @@ export function lateOrderNote(countries: string[]): string {
   return `Cards to ${countries.join(", ")} may arrive after Christmas: perfect as a New Year card.`;
 }
 
-/** Builds one line per card from PRICES and CUTOFF_RULES. Throws `country_not_supported`. */
-export function quote(input: QuoteInput, now: Date, opts: { locale?: string } = {}): Quote {
+export interface QuoteOptions {
+  locale?: string;
+  /**
+   * Which provider fulfils a card to `country` (normalized ISO code). Defaults to print.one.
+   * Callers pass e.g. `(c) => routeFor(c, format, mode)` so lines use provider-aware cutoffs.
+   */
+  routeFor?: (country: string) => ProviderName;
+}
+
+/** Builds one line per card from PRICES and the (provider-aware) cutoff rules. Throws `country_not_supported`. */
+export function quote(input: QuoteInput, now: Date, opts: QuoteOptions = {}): Quote {
   const currency = input.currency ?? "EUR";
   const lines = input.countries.map((raw) => {
     const country = raw.trim().toUpperCase();
     assertShippable(country);
     const zone = zoneFor(country);
-    const { orderBy, deliveryDays } = cutoffFor(country);
+    // `provider` stays internal: the public Quote line shape is unchanged.
+    const provider = opts.routeFor?.(country) ?? "printone";
+    const { orderBy, deliveryDays } = cutoffFor(country, provider);
     return {
       country,
       zone,
@@ -68,13 +82,23 @@ export const STRIPE_FEE = { percent: 0.015, fixedEurCents: 25 } as const;
 
 /**
  * Net per single-card order, in EUR cents, after VAT, Stripe fee and fulfilment.
- * Uses the most expensive fulfilment cost that can occur in the zone (worst case).
+ * Uses the most expensive fulfilment cost that can occur in the zone (worst case), including the
+ * local routes in LOCAL_ROUTES (Lob serves US = world-zone prices, Stannp serves GB = europe-zone prices).
  */
-export function marginCheck(): Array<{ currency: Currency; zone: Zone; netEurCents: number }> {
+export function marginCheck(
+  opts: { localCosts?: Record<Exclude<ProviderName, "printone">, number> } = {},
+): Array<{ currency: Currency; zone: Zone; netEurCents: number }> {
+  const localCosts = opts.localCosts ?? LOCAL_FULFILMENT_COST_EUR_CENTS;
   const worstCost: Record<Zone, number> = {
     europe: Math.max(FULFILMENT_COST_EUR_CENTS.europe, FULFILMENT_COST_EUR_CENTS.NL, FULFILMENT_COST_EUR_CENTS.DE),
     world: FULFILMENT_COST_EUR_CENTS.world,
   };
+  for (const route of LOCAL_ROUTES) {
+    for (const country of route.countries) {
+      const zone = zoneFor(country);
+      worstCost[zone] = Math.max(worstCost[zone], localCosts[route.provider]);
+    }
+  }
   return CURRENCIES.flatMap((currency) =>
     ZONES.map((zone) => {
       const grossEurCents = PRICES[currency][zone] * MARGIN_FX_EUR_PER_UNIT[currency];
