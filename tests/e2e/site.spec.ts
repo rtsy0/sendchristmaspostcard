@@ -79,10 +79,11 @@ test("FAQ covers refunds, return address, test mode and retention", async ({ pag
   await expect(body).toContainText(/prohibited|not allowed/i);
 });
 
-test("legal pages keep owner placeholders", async ({ page }) => {
+test("legal pages show the operator's registered details", async ({ page }) => {
   await page.goto("/legal/imprint");
-  await expect(page.locator("body")).toContainText("[[OWNER_LEGAL_NAME]]");
-  await expect(page.locator("body")).toContainText("[[OWNER_NIP]]");
+  await expect(page.locator("body")).toContainText("Tax ID (NIP)");
+  await expect(page.locator("body")).toContainText("CEIDG");
+  await expect(page.locator("body")).not.toContainText("[[OWNER");
   await page.goto("/legal/terms");
   await expect(page.locator("body")).toContainText("Art. 16(c)");
 });

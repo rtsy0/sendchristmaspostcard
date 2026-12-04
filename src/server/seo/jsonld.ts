@@ -2,6 +2,7 @@ import { BLOCKED_COUNTRIES, LOCAL_CUTOFF_RULES, LOCAL_ROUTES, PRICES, ZONES, typ
 import { COUNTRY_NAMES, zoneFor } from "@/core/countries";
 import { cutoffFor } from "@/core/cutoffs";
 import type { DesignSummary } from "@/core/schemas";
+import { OWNER } from "@/content/legal";
 import type { FaqEntry } from "./content";
 import { CONTACT_EMAIL, DESCRIPTION, REPOSITORY_URL, SITE_NAME, publicUrl } from "./site";
 
@@ -22,6 +23,9 @@ export function organizationJsonLd(logoUrl = "/favicon.ico") {
     url: publicUrl("/"),
     logo: publicUrl(logoUrl),
     sameAs: [REPOSITORY_URL],
+    legalName: OWNER.legalName,
+    taxID: OWNER.nip,
+    address: { "@type": "PostalAddress", addressCountry: OWNER.country },
     contactPoint: {
       "@type": "ContactPoint",
       email: CONTACT_EMAIL,

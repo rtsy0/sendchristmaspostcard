@@ -1,6 +1,5 @@
 /**
- * Legal pages as Markdown strings. Owner details stay as placeholders until the owner fills
- * them in: [[OWNER_LEGAL_NAME]], [[OWNER_NIP]], [[OWNER_ADDRESS]].
+ * Legal pages as Markdown strings, with the operator's registered details from OWNER.
  * These texts are a sensible starting point, not legal advice; the owner should have them reviewed.
  */
 import { BRAND, LIMITS } from "@/core/constants";
@@ -8,11 +7,20 @@ import { CONTACT_EMAIL, SITE_URL } from "@/lib/site";
 
 export type LegalDoc = { slug: "terms" | "privacy" | "imprint"; title: string; description: string; updated: string; body: string };
 
-const UPDATED = "2026-12-03";
+/** The operator as registered in CEIDG (Polish sole proprietorship). Public by law on the imprint. */
+export const OWNER = {
+  legalName: "Roman Tsyolkovskyi",
+  nip: "5273168534",
+  country: "PL",
+} as const;
+/** The registered address is public in CEIDG; the site shows the register instead of repeating it. */
+const OWNER_REGISTER = "registered in Poland's business register (CEIDG)";
+
+const UPDATED = "2026-12-04";
 const DOMAIN = SITE_URL.replace(/^https?:\/\//, "");
 
 const terms = `
-${BRAND} (${DOMAIN}) is run by [[OWNER_LEGAL_NAME]], [[OWNER_ADDRESS]], tax ID (NIP) [[OWNER_NIP]] ("we", "us"). These terms apply to every order, whether it is placed on this website, through our API or through an AI agent acting for you.
+${BRAND} (${DOMAIN}) is run by ${OWNER.legalName}, ${OWNER_REGISTER}, tax ID (NIP) ${OWNER.nip} ("we", "us"). These terms apply to every order, whether it is placed on this website, through our API or through an AI agent acting for you.
 
 ## 1. What we do
 
@@ -70,7 +78,7 @@ We may update these terms. The version in force when you place an order applies 
 `.trim();
 
 const privacy = `
-This policy explains how ${BRAND} handles personal data. The controller is [[OWNER_LEGAL_NAME]], [[OWNER_ADDRESS]], tax ID (NIP) [[OWNER_NIP]]. Contact: ${CONTACT_EMAIL}.
+This policy explains how ${BRAND} handles personal data. The controller is ${OWNER.legalName}, ${OWNER_REGISTER}, tax ID (NIP) ${OWNER.nip}. Contact: ${CONTACT_EMAIL}.
 
 ## What we collect
 
@@ -119,17 +127,17 @@ If you received a card and want your address removed sooner, write to us and we 
 const imprint = `
 **${BRAND}** is a service of:
 
-[[OWNER_LEGAL_NAME]]
-[[OWNER_ADDRESS]]
+${OWNER.legalName}  
+Sole proprietorship ${OWNER_REGISTER}
 
-Tax ID (NIP): [[OWNER_NIP]]
+Tax ID (NIP): ${OWNER.nip}
 
 Email: ${CONTACT_EMAIL}
 Website: ${DOMAIN}
 
 ## Responsible for content
 
-[[OWNER_LEGAL_NAME]], at the address above.
+${OWNER.legalName}, reachable at ${CONTACT_EMAIL}.
 
 ## Disputes
 

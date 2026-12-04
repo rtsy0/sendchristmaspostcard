@@ -22,6 +22,7 @@ import { GET as getLlmsFull } from "@/app/llms-full.txt/route";
 import { GET as getPricing } from "@/app/pricing.md/route";
 import { GET as getRobots } from "@/app/robots.txt/route";
 import { GET as getSitemap } from "@/app/sitemap.xml/route";
+import { OWNER } from "@/content/legal";
 
 vi.mock("next/server", async (importOriginal) => ({
   ...await importOriginal<typeof import("next/server")>(),
@@ -72,7 +73,8 @@ describe("discovery routes", () => {
     expect(privacy).toMatch(/\*\*Lob\*\*.*US cards.*when used/i);
     expect(privacy).toMatch(/\*\*Stannp\*\*.*UK cards.*when used/i);
     expect(privacy).toMatch(/\*\*OpenAI\*\*.*message text, the from line and any photo.*never sends recipient names or addresses/i);
-    expect(privacy).toContain("[[OWNER_LEGAL_NAME]], [[OWNER_ADDRESS]], tax ID (NIP) [[OWNER_NIP]]");
+    expect(privacy).toContain(`${OWNER.legalName}, registered in Poland's business register (CEIDG), tax ID (NIP) ${OWNER.nip}`);
+    expect(privacy).not.toContain("[[OWNER");
   });
 
   it("publishes the REST and MCP entry points and test checkout card", async () => {
