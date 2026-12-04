@@ -23,10 +23,10 @@ const CURRENCY_LOCALE: Record<Currency, string> = {
   SEK: "sv-SE",
 };
 
-/** 325 EUR → "€3.25"; 7900 CZK → "79 Kč" (whole amounts drop the decimals). */
-export function formatPrice(minor: number, currency: Currency): string {
+/** 325 EUR → "€3.25"; 7900 CZK → "79 Kč" (whole amounts drop the decimals). Defaults to the currency's home locale. */
+export function formatPrice(minor: number, currency: Currency, locale: string = CURRENCY_LOCALE[currency]): string {
   const whole = minor % 100 === 0;
-  return new Intl.NumberFormat(CURRENCY_LOCALE[currency], {
+  return new Intl.NumberFormat(locale, {
     style: "currency",
     currency,
     minimumFractionDigits: whole ? 0 : 2,

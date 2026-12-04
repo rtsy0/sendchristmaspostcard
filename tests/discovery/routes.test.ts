@@ -87,6 +87,11 @@ describe("discovery routes", () => {
   it("describes baseline and conditional local Christmas pricing and cutoffs", async () => {
     const pricing = await getRoute(getPricing, "/pricing.md").text();
     expect(pricing).toMatch(/EUR\s*\|\s*€3\.25\s*\|\s*€3\.49/);
+    // Same whole-amount formatting as the HTML price table: no ".00" on whole amounts.
+    expect(pricing).toMatch(/\| CZK \| 89\sKč \| 99\sKč \|/);
+    expect(pricing).toMatch(/\| DKK \| 29\skr\. \| 32\skr\. \|/);
+    expect(pricing).toMatch(/\| SEK \| 39\skr \| 45\skr \|/);
+    expect(pricing).not.toMatch(/\d[.,]00\b/);
     expect(pricing).toMatch(/United States.*2026-12-11.*5–9/);
     expect(pricing).toMatch(/United Kingdom.*2026-12-16.*3–5/);
     expect(pricing).toContain("23:59 Europe/Warsaw");

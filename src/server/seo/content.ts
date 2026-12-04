@@ -13,6 +13,7 @@ import {
 } from "@/core/constants";
 import { COUNTRY_NAMES } from "@/core/countries";
 import { formatMoney } from "@/core/money";
+import { formatPrice } from "@/lib/display";
 import {
   CONTACT_EMAIL,
   DESCRIPTION,
@@ -40,7 +41,7 @@ const testMode = `Use \`mode: "test"\` for a sandbox order. Pay with Stripe's te
 
 function priceAndCutoffTables() {
   const priceRows = CURRENCIES.map((currency) =>
-    `| ${currency} | ${formatMoney(PRICES[currency].europe, currency)} | ${formatMoney(PRICES[currency].world, currency)} |`,
+    `| ${currency} | ${formatPrice(PRICES[currency].europe, currency)} | ${formatPrice(PRICES[currency].world, currency)} |`,
   );
   const baselineCutoffs = CUTOFF_RULES.map(({ countries, orderBy, deliveryDays }) => {
     const destination = typeof countries !== "string"

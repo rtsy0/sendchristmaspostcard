@@ -3,7 +3,7 @@ import { localizedCopy } from "@/content/i18n";
 import { LOCALIZED_ROUTES } from "@/content/i18n/routes";
 import { PRICES } from "@/core/constants";
 import { cutoffFor } from "@/core/cutoffs";
-import { formatMoney } from "@/core/money";
+import { formatPrice } from "@/lib/display";
 import { publicUrl } from "./site";
 
 type LocalizedRoute = (typeof LOCALIZED_ROUTES)[number];
@@ -22,7 +22,7 @@ export function localizedTwinPath(route: LocalizedRoute) {
 
 export function localizedMarkdown(route: LocalizedRoute) {
   const copy = localizedCopy[route.lang];
-  const price = formatMoney(PRICES[route.currency].europe, route.currency, route.locale);
+  const price = formatPrice(PRICES[route.currency].europe, route.currency, route.locale);
   const deadline = new Intl.DateTimeFormat(route.locale, { month: "long", day: "numeric", timeZone: "Europe/Warsaw" })
     .format(cutoffFor(route.country).orderBy);
   const faq = copy.faq.map(([question, answer]) => `### ${question}\n\n${answer}`).join("\n\n");
