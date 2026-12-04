@@ -1,6 +1,8 @@
-import { hasPrivateBlob } from "@/server/test-support/env";
-import { describe, expect, it } from "vitest";
+import { del, get, put } from "@vercel/blob";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { assertValidKey, blobStore, createMemoryBlobStore, newBlobKey } from "./blob";
+
+vi.mock("@vercel/blob", () => ({ del: vi.fn(), get: vi.fn(), put: vi.fn() }));
 
 describe("newBlobKey", () => {
   it("puts keys under {mode}/ with a 128-bit random name", () => {
@@ -40,16 +42,39 @@ describe("memory blob store", () => {
   });
 });
 
-describe.skipIf(!hasPrivateBlob)("vercel private blob store", () => {
-  it("round-trips a private blob, returns null when missing, deletes", async () => {
+describe("Vercel private blob store", () => {
+  afterEach(() => {
+    vi.resetAllMocks();
+    vi.unstubAllEnvs();
+  });
+
+  it("uses the private token and pathnames to write, read and delete", async () => {
+    const token = "test-private-blob-token";
+    vi.stubEnv("PRIVATE_READ_WRITE_TOKEN", token);
     const key = newBlobKey("test", "itest", "bin");
     const data = Buffer.from(`hello ${key}`);
-    expect(await blobStore.putPrivate(key, data, "application/octet-stream")).toEqual({ key });
-    const got = await blobStore.getPrivate(key);
-    expect(got?.data.equals(data)).toBe(true);
-    expect(got?.contentType).toBe("application/octet-stream");
+    const contentType = "application/octet-stream";
+    const url = `https://test.private.blob.vercel-storage.com/${key}`;
+    const blob = { pathname: key, url, downloadUrl: url, contentType, contentDisposition: "attachment", etag: '"test"' };
+    vi.mocked(put).mockResolvedValue(blob);
+    vi.mocked(get).mockResolvedValueOnce({
+      statusCode: 200,
+      blob: { ...blob, size: data.length, cacheControl: "private", uploadedAt: new Date() },
+      stream: new ReadableStream({
+        start(controller) {
+          controller.enqueue(data);
+          controller.close();
+        },
+      }),
+      headers: new Headers(),
+    }).mockResolvedValueOnce(null);
+
+    expect(await blobStore.putPrivate(key, data, contentType)).toEqual({ key });
+    expect(put).toHaveBeenCalledWith(key, data, expect.objectContaining({ access: "private", token, contentType }));
+    expect(await blobStore.getPrivate(key)).toEqual({ data, contentType });
+    expect(get).toHaveBeenCalledWith(key, { access: "private", token, useCache: false });
     await blobStore.deletePrivate([key]);
+    expect(del).toHaveBeenCalledWith([key], { token });
     expect(await blobStore.getPrivate(key)).toBeNull();
-    expect(await blobStore.getPrivate(newBlobKey("test", "itest", "bin"))).toBeNull();
   });
 });

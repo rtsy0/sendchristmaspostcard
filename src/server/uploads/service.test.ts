@@ -1,8 +1,12 @@
 import { hasDb } from "@/server/test-support/env";
+import { readFile } from "node:fs/promises";
+import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AppError, type RequestContext } from "@/server/contracts";
-import { createMemoryBlobStore } from "@/server/storage/blob";
+import { db } from "@/server/db/client";
+import { uploads } from "@/server/db/schema";
+import { createMemoryBlobStore, newBlobKey } from "@/server/storage/blob";
 import { createUpload, getUpload, processImage, readUploadImage, sniffImageType } from "./service";
 
 const ctx: RequestContext = { ip: "203.0.113.9", surface: "rest" };
@@ -72,6 +76,12 @@ describe("processImage", () => {
     const out = await processImage(rotated);
     expect([out.width, out.height]).toEqual([600, 800]);
     expect((await sharp(out.data).metadata()).orientation).toBeUndefined();
+  });
+
+  it("re-encodes an HEVC-compressed HEIC photo as a JPEG", async () => {
+    const input = await readFile(new URL("./fixtures/synthetic.heic", import.meta.url));
+    const out = await processImage(input);
+    expect(await sharp(out.data).metadata()).toMatchObject({ format: "jpeg", width: 64, height: 48 });
   });
 
   it("caps the long edge at 6000 px", async () => {
@@ -148,6 +158,18 @@ describe("createUpload input checks (no I/O reached)", () => {
     );
   });
 
+  it("live mode requires live keys even when enabled", async () => {
+    vi.stubEnv("LIVE_MODE_ENABLED", "true");
+    vi.stubEnv("STRIPE_LIVE_SECRET_KEY", "");
+    vi.stubEnv("PRINTONE_LIVE_API_KEY", "");
+    const blobStore = createMemoryBlobStore();
+    const data = (await pngWithGps()).toString("base64");
+    await expect(createUpload({ mode: "live", source: { type: "base64", data } }, ctx, { blobStore })).rejects.toMatchObject({
+      code: "live_mode_unavailable",
+    });
+    expect(blobStore.size()).toBe(0);
+  });
+
   it("URL sources go through the SSRF guard", async () => {
     expect(
       await codeOf(
@@ -160,12 +182,21 @@ describe("createUpload input checks (no I/O reached)", () => {
 });
 
 describe.skipIf(!hasDb)("createUpload / getUpload / readUploadImage (Postgres + blob)", () => {
+  let uploadId: string | undefined;
+
+  afterEach(async () => {
+    vi.unstubAllEnvs();
+    if (uploadId) await db.delete(uploads).where(eq(uploads.id, uploadId));
+    uploadId = undefined;
+  });
+
   it("stores a cleaned JPEG privately and returns the upload", async () => {
     vi.stubEnv("SITE_URL", "https://sendchristmaspostcard.com");
     vi.stubEnv("IP_HASH_SALT", process.env.IP_HASH_SALT || "test-salt");
     const blobs = createMemoryBlobStore();
     const input = await pngWithGps(1200, 800);
     const res = await createUpload({ mode: "test", source: { type: "base64", data: input.toString("base64") } }, ctx, { blobStore: blobs });
+    uploadId = res.uploadId;
 
     expect(res.uploadId).toMatch(/^up_[0-9a-f]{32}$/);
     expect([res.width, res.height]).toEqual([1200, 800]);
@@ -181,7 +212,19 @@ describe.skipIf(!hasDb)("createUpload / getUpload / readUploadImage (Postgres + 
     const bytes = await readUploadImage(res.uploadId, { blobStore: blobs });
     expect((await sharp(bytes).metadata()).format).toBe("jpeg");
     expect((await sharp(bytes).metadata()).exif).toBeUndefined();
-    vi.unstubAllEnvs();
+  });
+
+  it("reads the upload using the key returned by private storage", async () => {
+    const storedKey = newBlobKey("test", "uploads", "jpg");
+    const blobs = createMemoryBlobStore();
+    const put = blobs.putPrivate;
+    blobs.putPrivate = (_requestedKey, data, contentType) => put(storedKey, data, contentType);
+    const data = (await pngWithGps()).toString("base64");
+
+    const result = await createUpload({ mode: "test", source: { type: "base64", data } }, ctx, { blobStore: blobs });
+    uploadId = result.uploadId;
+    expect(await getUpload(uploadId)).toMatchObject({ blobKey: storedKey });
+    expect((await sharp(await readUploadImage(uploadId, { blobStore: blobs })).metadata()).format).toBe("jpeg");
   });
 
   it("unknown or malformed ids", async () => {

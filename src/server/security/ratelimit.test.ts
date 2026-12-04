@@ -1,6 +1,9 @@
 import { hasDb } from "@/server/test-support/env";
 import { randomUUID } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { inArray } from "drizzle-orm";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { db } from "@/server/db/client";
+import { rateLimits } from "@/server/db/schema";
 import { RATE_LIMITS, rateLimit, rateLimitHeaders } from "./ratelimit";
 
 describe("rate limit table", () => {
@@ -24,8 +27,22 @@ describe("rateLimitHeaders", () => {
 });
 
 describe.skipIf(!hasDb)("rateLimit (Postgres)", () => {
-  it("the 11th prepare in a window is refused", async () => {
+  const keys: string[] = [];
+
+  function newKey(...buckets: Array<"prepare" | "pay" | "quote">): string {
     const key = `test-${randomUUID()}`;
+    keys.push(...buckets.map((bucket) => `${bucket}:${key}`));
+    return key;
+  }
+
+  beforeEach(() => vi.setSystemTime(new Date()));
+  afterEach(async () => {
+    vi.useRealTimers();
+    await db.delete(rateLimits).where(inArray(rateLimits.key, keys.splice(0)));
+  });
+
+  it("the 11th prepare in a window is refused", async () => {
+    const key = newKey("prepare");
     const results = [];
     for (let i = 0; i < 11; i++) results.push(await rateLimit("prepare", key));
     expect(results.slice(0, 10).every((r) => r.ok)).toBe(true);
@@ -39,17 +56,17 @@ describe.skipIf(!hasDb)("rateLimit (Postgres)", () => {
   });
 
   it("counts concurrent hits atomically", async () => {
-    const key = `test-${randomUUID()}`;
+    const key = newKey("pay");
     const results = await Promise.all(Array.from({ length: 8 }, () => rateLimit("pay", key)));
     expect(results.filter((r) => r.ok).length).toBe(5);
     expect(results.filter((r) => !r.ok).length).toBe(3);
   });
 
   it("buckets and keys are independent", async () => {
-    const key = `test-${randomUUID()}`;
+    const key = newKey("pay", "quote");
     for (let i = 0; i < 5; i++) await rateLimit("pay", key);
     expect((await rateLimit("pay", key)).ok).toBe(false);
     expect((await rateLimit("quote", key)).ok).toBe(true);
-    expect((await rateLimit("pay", `test-${randomUUID()}`)).ok).toBe(true);
+    expect((await rateLimit("pay", newKey("pay"))).ok).toBe(true);
   });
 });

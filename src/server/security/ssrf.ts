@@ -25,7 +25,7 @@ export type Transport = (url: URL, ip: string, signal: AbortSignal) => Promise<h
 export interface SafeFetchOptions {
   resolve?: Resolver;
   transport?: Transport;
-  /** Permit http://localhost (loopback). Honoured ONLY when NODE_ENV === "test". */
+  /** Permit http://localhost (loopback) in NODE_ENV=test with an injected resolver. */
   allowLocalhostHttp?: boolean;
   timeoutMs?: number;
   maxBytes?: number;
@@ -137,11 +137,10 @@ function fail(message: string, hint?: string): AppError {
 }
 
 function tooLarge(maxBytes: number): AppError {
-  return new AppError("upload_too_large", `The image at the URL is larger than ${Math.floor(maxBytes / 1024 / 1024)} MB.`, {
-    status: 413,
-    field: "source.url",
-    hint: "Resize or compress the image (JPEG, under 15 MB) and try again.",
-  });
+  return fail(
+    `The image at the URL is larger than ${Math.floor(maxBytes / 1024 / 1024)} MB.`,
+    "Resize or compress the image (JPEG, under 15 MB) and try again.",
+  );
 }
 
 function stripBrackets(host: string): string {
@@ -152,7 +151,7 @@ function stripBrackets(host: string): string {
 const BLOCKED_HOST_RE = /(^|\.)(localhost|local|localdomain|internal|intranet|lan|home\.arpa|corp)$|^metadata(\.|$)/;
 
 function localhostAllowed(opts: SafeFetchOptions): boolean {
-  return opts.allowLocalhostHttp === true && process.env.NODE_ENV === "test";
+  return opts.allowLocalhostHttp === true && Boolean(opts.resolve) && process.env.NODE_ENV === "test";
 }
 
 /** Validate one hop's URL and return the pinned IP to connect to. Never connects. */
@@ -206,8 +205,7 @@ async function readCapped(res: http.IncomingMessage, maxBytes: number): Promise<
 
 /**
  * Fetch an image by URL with SSRF protection.
- * Errors: `upload_fetch_failed` (blocked, unreachable, timeout, non-2xx, too many redirects),
- * `upload_too_large` (declared or streamed body above the cap).
+ * Throws `upload_fetch_failed` if the request, response or body fails a fetch guard.
  */
 export async function safeFetchImage(
   rawUrl: string,
@@ -218,19 +216,22 @@ export async function safeFetchImage(
   const maxBytes = opts.maxBytes ?? LIMITS.maxUploadBytes;
   const maxRedirects = opts.maxRedirects ?? DEFAULT_MAX_REDIRECTS;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? DEFAULT_TIMEOUT_MS);
-
   let url: URL;
   try {
     url = new URL(rawUrl);
   } catch {
-    clearTimeout(timer);
     throw fail("The image URL is not valid.");
   }
 
+  const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+  const dnsDeadline = new Promise<never>((_, reject) => {
+    controller.signal.addEventListener("abort", () => reject(fail("Timed out fetching the image.")), { once: true });
+  });
+
   try {
     for (let hop = 0; ; hop++) {
-      const ip = await vetHop(url, opts, resolve);
+      // The OS DNS lookup does not accept an AbortSignal.
+      const ip = await Promise.race([vetHop(url, opts, resolve), dnsDeadline]);
       if (controller.signal.aborted) throw fail("Timed out fetching the image.");
 
       let res: http.IncomingMessage;
@@ -243,7 +244,7 @@ export async function safeFetchImage(
 
       const status = res.statusCode ?? 0;
       if (status >= 300 && status < 400 && res.headers.location) {
-        res.resume();
+        res.destroy();
         if (hop >= maxRedirects) throw fail("Too many redirects.");
         try {
           url = new URL(res.headers.location, url);
@@ -253,7 +254,7 @@ export async function safeFetchImage(
         continue;
       }
       if (status < 200 || status >= 300) {
-        res.resume();
+        res.destroy();
         throw fail(`The image host answered HTTP ${status}.`);
       }
 

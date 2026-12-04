@@ -113,12 +113,12 @@ describe("moderator (no OPENAI_API_KEY)", () => {
 });
 
 function fakeOpenAI(result: { flagged: boolean; categories: Record<string, boolean> }, status = 200) {
-  return vi.fn(async (_url: string | URL | Request, _init?: RequestInit) =>
+  const respond = () =>
     new Response(JSON.stringify({ id: "modr-1", model: "omni-moderation-latest", results: [result] }), {
       status,
       headers: { "content-type": "application/json" },
-    }),
-  );
+    });
+  return vi.fn<(url: string | URL | Request, init?: RequestInit) => Promise<Response>>(async () => respond());
 }
 
 describe("OpenAI moderator", () => {
@@ -153,9 +153,23 @@ describe("OpenAI moderator", () => {
     expect(body.input[0].image_url.url).toMatch(/^data:image\/jpeg;base64,/);
   });
 
-  it("image check failure → review (never allow)", async () => {
+  it("holds an image that cannot be decoded", async () => {
     const m = createOpenAIModerator({ apiKey: "k", fetch: fakeOpenAI({ flagged: false, categories: {} }, 500) });
     expect(await m.checkImage(Buffer.from("not an image"))).toEqual({ decision: "review", reasons: ["image_moderation_error"] });
+  });
+
+  it.each([
+    { reason: "empty results", results: [] },
+    { reason: "missing flags", results: [{ categories: {} }] },
+  ])("holds an image when moderation returns $reason", async ({ results }) => {
+    const sharp = (await import("sharp")).default;
+    const img = await sharp({ create: { width: 4, height: 4, channels: 3, background: "#fff" } }).jpeg().toBuffer();
+    const m = createOpenAIModerator({
+      apiKey: "k",
+      fetch: async () => Response.json({ results }),
+    });
+
+    expect(await m.checkImage(img)).toEqual({ decision: "review", reasons: ["image_moderation_error"] });
   });
 
   it("combined moderator: blocklist reject wins even if OpenAI allows; OpenAI outage falls back to blocklist", async () => {

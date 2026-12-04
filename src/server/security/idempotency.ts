@@ -2,10 +2,10 @@
  * Idempotency-Key support (24 h), stored in Postgres.
  *
  *  - no key          → just run fn
- *  - new key         → claim it (INSERT ... ON CONFLICT DO NOTHING), run fn, store the response
+ *  - new/expired key → reserve it atomically, run fn, store the response
  *  - same key + hash → replay the stored response (replayed: true); fn is NOT run again
  *  - different hash  → AppError("idempotency_conflict", 409)
- *  - still in flight → AppError("idempotency_conflict", 409, retryable)
+ *  - still in flight → AppError("idempotency_conflict", 409, retryable), for up to 24 h
  *  - fn throws / 5xx → the claim is released so the client can retry with the same key
  *
  * Bodies are stored as JSON: T must be JSON-serialisable (Dates come back as strings on replay).
@@ -16,14 +16,10 @@ import { db } from "@/server/db/client";
 import { idempotencyKeys } from "@/server/db/schema";
 
 export const IDEMPOTENCY_TTL_MS = 24 * 60 * 60 * 1000;
-/** A claim with no response after this long is treated as abandoned (crashed function). */
-const STALE_CLAIM_MS = 5 * 60 * 1000;
 const KEY_RE = /^[\x21-\x7e]{1,255}$/; // printable ASCII, no spaces (Stripe-style)
 
-async function release(scope: string, key: string): Promise<void> {
-  await db
-    .delete(idempotencyKeys)
-    .where(and(eq(idempotencyKeys.scope, scope), eq(idempotencyKeys.key, key), isNull(idempotencyKeys.statusCode)));
+function expired() {
+  return lt(idempotencyKeys.createdAt, sql`now() - ${IDEMPOTENCY_TTL_MS}::double precision * interval '1 millisecond'`);
 }
 
 export async function withIdempotency<T>(
@@ -44,48 +40,46 @@ export async function withIdempotency<T>(
     });
   }
 
+  const identity = and(eq(idempotencyKeys.scope, scope), eq(idempotencyKeys.key, key));
   for (let attempt = 0; attempt < 3; attempt++) {
-    const claimed = await db
+    const [claim] = await db
       .insert(idempotencyKeys)
       .values({ scope, key, requestHash })
-      .onConflictDoNothing()
-      .returning({ key: idempotencyKeys.key });
+      .onConflictDoUpdate({
+        target: [idempotencyKeys.scope, idempotencyKeys.key],
+        set: { requestHash, response: null, statusCode: null, createdAt: sql`now()` },
+        setWhere: expired(),
+      })
+      .returning({ createdAt: sql<string>`${idempotencyKeys.createdAt}::text` });
 
-    if (claimed.length > 0) {
+    if (claim) {
+      // Keep Postgres timestamp precision when identifying this reservation.
+      const pendingClaim = and(
+        identity,
+        eq(idempotencyKeys.createdAt, sql`${claim.createdAt}::timestamptz`),
+        isNull(idempotencyKeys.statusCode),
+      );
+      const release = async () => db.delete(idempotencyKeys).where(pendingClaim).catch(() => undefined);
       let result: { status: number; body: T };
       try {
         result = await fn();
       } catch (err) {
-        await release(scope, key).catch(() => undefined);
+        await release();
         throw err;
       }
       if (result.status >= 500) {
-        await release(scope, key).catch(() => undefined);
+        await release();
       } else {
         await db
           .update(idempotencyKeys)
           .set({ response: sql`${JSON.stringify(result.body ?? null)}::jsonb`, statusCode: result.status })
-          .where(and(eq(idempotencyKeys.scope, scope), eq(idempotencyKeys.key, key)));
+          .where(pendingClaim);
       }
       return { ...result, replayed: false };
     }
 
-    const [existing] = await db
-      .select()
-      .from(idempotencyKeys)
-      .where(and(eq(idempotencyKeys.scope, scope), eq(idempotencyKeys.key, key)));
+    const [existing] = await db.select().from(idempotencyKeys).where(identity);
     if (!existing) continue; // released between our insert and select: try to claim again
-
-    const age = Date.now() - existing.createdAt.getTime();
-    if (age > IDEMPOTENCY_TTL_MS || (existing.statusCode === null && age > STALE_CLAIM_MS)) {
-      // Expired entry or abandoned claim: remove exactly that row (by created_at) and retry.
-      await db
-        .delete(idempotencyKeys)
-        .where(
-          and(eq(idempotencyKeys.scope, scope), eq(idempotencyKeys.key, key), eq(idempotencyKeys.createdAt, existing.createdAt)),
-        );
-      continue;
-    }
 
     if (existing.requestHash !== requestHash) {
       throw new AppError("idempotency_conflict", "This Idempotency-Key was already used with a different request.", {
@@ -113,5 +107,5 @@ export async function withIdempotency<T>(
 
 /** Delete entries older than 24 h (call from a cron). */
 export async function purgeIdempotencyKeys(): Promise<void> {
-  await db.delete(idempotencyKeys).where(lt(idempotencyKeys.createdAt, new Date(Date.now() - IDEMPOTENCY_TTL_MS)));
+  await db.delete(idempotencyKeys).where(expired());
 }

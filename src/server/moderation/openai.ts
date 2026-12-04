@@ -4,6 +4,7 @@
  * checkImage never throws: failure → review ("image_moderation_error"), never allow.
  */
 import sharp from "sharp";
+import { z } from "zod";
 import type { ModerationVerdict, Moderator } from "@/server/contracts";
 
 const ENDPOINT = "https://api.openai.com/v1/moderations";
@@ -22,19 +23,18 @@ const REJECT = new Set([
 ]);
 
 type ModerationInput = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
-interface ModerationResponse {
-  results: Array<{ flagged: boolean; categories: Record<string, boolean> }>;
-}
+const resultSchema = z.object({ flagged: z.boolean(), categories: z.record(z.string(), z.boolean()) });
+const responseSchema = z.object({ results: z.array(resultSchema).min(1) });
 
 export interface OpenAIModeratorOptions {
   apiKey: string;
   fetch?: typeof fetch;
 }
 
-function verdictFrom(results: ModerationResponse["results"]): ModerationVerdict {
+function verdictFrom(results: z.infer<typeof resultSchema>[]): ModerationVerdict {
   const flagged = new Set<string>();
   for (const r of results) {
-    for (const [cat, on] of Object.entries(r.categories ?? {})) if (on) flagged.add(cat);
+    for (const [cat, on] of Object.entries(r.categories)) if (on) flagged.add(cat);
     if (r.flagged && flagged.size === 0) flagged.add("flagged");
   }
   if (flagged.size === 0) return { decision: "allow" };
@@ -53,9 +53,8 @@ export function createOpenAIModerator(opts: OpenAIModeratorOptions): Moderator {
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     if (!res.ok) throw new Error(`OpenAI moderation HTTP ${res.status}`);
-    const json = (await res.json()) as ModerationResponse;
-    if (!Array.isArray(json.results)) throw new Error("OpenAI moderation: malformed response");
-    return verdictFrom(json.results);
+    const { results } = responseSchema.parse(await res.json());
+    return verdictFrom(results);
   }
 
   return {

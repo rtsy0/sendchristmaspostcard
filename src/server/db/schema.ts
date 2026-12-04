@@ -18,11 +18,9 @@ import {
 } from "drizzle-orm/pg-core";
 import type { Currency, Mode, OrderStatus, RecipientStatus, Zone } from "@/core/constants";
 import type { Address, Card } from "@/core/schemas";
-import type { ModerationVerdict } from "@/server/contracts";
+import type { ModerationVerdict, StoredRecipient } from "@/server/contracts";
 
 const tstz = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
-
-export type ProviderName = "printone" | "lob" | "stannp" | "mock";
 
 /* ------------------------------------------------------------------ orders */
 
@@ -82,8 +80,8 @@ export const recipients = pgTable(
     unitAmount: integer("unit_amount").notNull(),
     status: text("status").$type<RecipientStatus>().notNull(),
     /** Fulfilment provider routed to: "printone" | "lob" | "stannp" | "mock". */
-    provider: text("provider").$type<ProviderName>(),
-    printProfile: text("print_profile"),
+    provider: text("provider").$type<NonNullable<StoredRecipient["provider"]>>(),
+    printProfile: text("print_profile").$type<NonNullable<StoredRecipient["printProfile"]>>(),
     providerOrderId: text("provider_order_id"),
     backPreviewKey: text("back_preview_key"),
     backPrintKey: text("back_print_key"),

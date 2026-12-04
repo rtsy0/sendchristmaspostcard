@@ -15,7 +15,6 @@ if (fs.existsSync(file)) {
 }
 
 export const hasDb = Boolean(process.env.DATABASE_URL);
-export const hasPrivateBlob = Boolean(process.env.PRIVATE_READ_WRITE_TOKEN);
 
 /**
  * Local development only: point the Neon HTTP driver at a local proxy

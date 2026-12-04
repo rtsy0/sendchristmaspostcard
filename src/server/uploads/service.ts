@@ -3,7 +3,7 @@
  * long edge ≤ 6000) → private blob → `uploads` row. Uploads expire after LIMITS.uploadTtlHours.
  */
 import { createHash, randomBytes } from "node:crypto";
-import sharp from "sharp";
+import sharp, { type Metadata, type OutputInfo, type Sharp } from "sharp";
 import { DEFAULT_SITE_URL, LIMITS } from "@/core/constants";
 import { UploadInputSchema, type UploadInput, type UploadResult } from "@/core/schemas";
 import { AppError, type BlobStore, type RequestContext, type StoredUpload } from "@/server/contracts";
@@ -67,6 +67,44 @@ export interface ProcessedImage {
   warnings: string[];
 }
 
+function encodeJpeg(image: Sharp): Promise<{ data: Buffer; info: OutputInfo }> {
+  return image
+    .resize({ width: MAX_LONG_EDGE, height: MAX_LONG_EDGE, fit: "inside", withoutEnlargement: true })
+    .flatten({ background: "#ffffff" })
+    .toColourspace("srgb")
+    .jpeg({ quality: 90, chromaSubsampling: "4:4:4" })
+    .toBuffer({ resolveWithObject: true });
+}
+
+async function decodeHeic(input: Buffer, orientation: number | undefined): Promise<Sharp> {
+  // Sharp's prebuilt libvips can inspect HEIC metadata but does not ship an HEVC decoder.
+  const { default: heicDecode } = await import("heic-decode");
+  const images = await heicDecode.all({ buffer: input });
+  try {
+    const [image] = images;
+    if (!image?.width || !image.height) throw unsupported("The HEIC image has no readable dimensions.");
+    if (image.width * image.height > MAX_INPUT_PIXELS) {
+      throw tooLarge(`The image is ${image.width}×${image.height} px; the maximum is 100 megapixels.`);
+    }
+
+    const { data, width, height } = await image.decode();
+    const rgba = Buffer.from(data.buffer, data.byteOffset, data.byteLength);
+    const pixels = sharp(rgba, { raw: { width, height, channels: 4 }, limitInputPixels: MAX_INPUT_PIXELS });
+    switch (orientation) {
+      case 2: return pixels.flop();
+      case 3: return pixels.rotate(180);
+      case 4: return pixels.flip();
+      case 5: return pixels.flip().rotate(90);
+      case 6: return pixels.rotate(90);
+      case 7: return pixels.flop().rotate(90);
+      case 8: return pixels.rotate(270);
+      default: return pixels;
+    }
+  } finally {
+    images.dispose();
+  }
+}
+
 /**
  * Sniff, decode and re-encode. Output is a baseline sRGB JPEG q90 with NO metadata
  * (EXIF/GPS/XMP/ICC dropped), auto-oriented, long edge ≤ 6000 px, transparency on white.
@@ -75,7 +113,7 @@ export async function processImage(input: Buffer): Promise<ProcessedImage> {
   const type = sniffImageType(input);
   if (!type) throw unsupported("The file is not a JPEG, PNG, WebP or HEIC image.");
 
-  let meta: sharp.Metadata;
+  let meta: Metadata;
   try {
     meta = await sharp(input, { failOn: "error", limitInputPixels: false }).metadata();
   } catch {
@@ -88,16 +126,15 @@ export async function processImage(input: Buffer): Promise<ProcessedImage> {
     throw tooLarge(`The image is ${meta.width}×${meta.height} px; the maximum is 100 megapixels.`);
   }
 
-  let out: { data: Buffer; info: sharp.OutputInfo };
+  let out: { data: Buffer; info: OutputInfo };
   try {
-    out = await sharp(input, { failOn: "error", limitInputPixels: MAX_INPUT_PIXELS, pages: 1 })
-      .rotate() // apply EXIF orientation, then drop the tag
-      .resize({ width: MAX_LONG_EDGE, height: MAX_LONG_EDGE, fit: "inside", withoutEnlargement: true })
-      .flatten({ background: "#ffffff" })
-      .toColourspace("srgb")
-      .jpeg({ quality: 90, chromaSubsampling: "4:4:4" })
-      .toBuffer({ resolveWithObject: true });
-  } catch {
+    const photo = sharp(input, { failOn: "error", limitInputPixels: MAX_INPUT_PIXELS, pages: 1 }).rotate();
+    out = await encodeJpeg(photo).catch(async (err: unknown) => {
+      if (type !== "heic") throw err;
+      return encodeJpeg(await decodeHeic(input, meta.orientation));
+    });
+  } catch (err) {
+    if (err instanceof AppError) throw err;
     throw type === "heic"
       ? unsupported("HEIC photos with this encoding are not supported.", "Export the photo as JPEG and upload again.")
       : unsupported("The image could not be decoded (corrupt or unsupported encoding).");
@@ -130,7 +167,8 @@ function sizeError(): AppError {
 }
 
 function liveModeAllowed(): boolean {
-  return process.env.LIVE_MODE_ENABLED === "true";
+  return process.env.LIVE_MODE_ENABLED === "true" &&
+    Boolean(process.env.STRIPE_LIVE_SECRET_KEY && process.env.PRINTONE_LIVE_API_KEY);
 }
 
 /* ------------------------------------------------------------------ public API */
@@ -181,7 +219,6 @@ export async function createUpload(input: UploadInput, ctx: RequestContext, deps
 
   const store = deps.blobStore ?? defaultBlobStore;
   const id = `up_${randomBytes(16).toString("hex")}`;
-  const blobKey = newBlobKey(mode, "uploads", "jpg");
   const now = new Date();
   const expiresAt = new Date(now.getTime() + LIMITS.uploadTtlHours * 3600 * 1000);
   let hashedIp: string | null = null;
@@ -191,7 +228,7 @@ export async function createUpload(input: UploadInput, ctx: RequestContext, deps
     hashedIp = null; // salt missing: never store the raw IP
   }
 
-  await store.putPrivate(blobKey, img.data, "image/jpeg");
+  const { key: blobKey } = await store.putPrivate(newBlobKey(mode, "uploads", "jpg"), img.data, "image/jpeg");
   try {
     await db.insert(uploads).values({
       id,

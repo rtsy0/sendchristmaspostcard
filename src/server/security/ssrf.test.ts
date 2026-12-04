@@ -105,6 +105,28 @@ describe("safeFetchImage: rejects without connecting", () => {
     await expectCode(safeFetchImage("http://localhost:1/a.jpg", { transport }), "upload_fetch_failed");
     expect(transport).not.toHaveBeenCalled();
   });
+
+  it("localhost http requires an injected resolver even when enabled for tests", async () => {
+    const transport = forbiddenTransport();
+    await expectCode(safeFetchImage("http://localhost:1/a.jpg", { allowLocalhostHttp: true, transport }), "upload_fetch_failed");
+    expect(transport).not.toHaveBeenCalled();
+  });
+
+  it("times out while resolving DNS without opening a connection", async () => {
+    const transport = forbiddenTransport();
+    const resolve: Resolver = () => new Promise(() => {});
+    vi.useFakeTimers();
+    try {
+      const failed = vi.fn();
+      const result = safeFetchImage("https://photos.example/card.jpg", { resolve, transport, timeoutMs: 10 }).catch(failed);
+      await vi.advanceTimersByTimeAsync(10);
+      expect(failed).toHaveBeenCalledWith(expect.objectContaining({ code: "upload_fetch_failed" }));
+      expect(transport).not.toHaveBeenCalled();
+      await result;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe("safeFetchImage: live local server (http://localhost allowed in tests)", () => {
@@ -214,11 +236,11 @@ describe("safeFetchImage: live local server (http://localhost allowed in tests)"
   });
 
   it("rejects a declared oversize body", async () => {
-    await expectCode(safeFetchImage(`${base}/big-declared`, opts), "upload_too_large");
+    await expectCode(safeFetchImage(`${base}/big-declared`, opts), "upload_fetch_failed");
   });
 
   it("aborts an oversize chunked stream", async () => {
-    await expectCode(safeFetchImage(`${base}/big-stream`, opts), "upload_too_large");
+    await expectCode(safeFetchImage(`${base}/big-stream`, opts), "upload_fetch_failed");
   });
 
   it("times out", async () => {
