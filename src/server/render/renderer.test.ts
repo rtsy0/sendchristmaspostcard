@@ -1,0 +1,285 @@
+import { describe, expect, it } from "vitest";
+import sharp from "sharp";
+import { printPixelSize, type Format, type Orientation } from "@/core/constants";
+import type { RenderSpec } from "@/server/contracts";
+import { AppError } from "@/server/contracts";
+import { designs } from "@/designs/registry";
+import { renderer } from "./index";
+
+const FORMATS: Array<[Format, Orientation]> = [
+  ["a6", "landscape"],
+  ["a6", "portrait"],
+  ["square", "landscape"],
+];
+
+const recipient = {
+  name: "Zuzanna Wójcik-Brzęczyszczykiewicz",
+  line1: "ul. Długa 12/4",
+  postalCode: "00-238",
+  city: "Warszawa",
+  country: "PL",
+};
+
+function base(over: Partial<RenderSpec> = {}): RenderSpec {
+  return {
+    format: "a6",
+    orientation: "landscape",
+    front: { type: "design", designId: designs[0].id, greetingLang: "en" },
+    message: "Dear Anna, wishing you a warm and peaceful Christmas. See you in spring!",
+    from: "Love, Tom",
+    font: "handwritten",
+    purpose: "print",
+    ...over,
+  };
+}
+
+/** A synthetic photo: a colourful gradient with a dark bar, never pure white. */
+async function photo(width: number, height: number): Promise<Buffer> {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
+    <defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#3a6ea5"/><stop offset="1" stop-color="#e0a030"/></linearGradient></defs>
+    <rect width="100%" height="100%" fill="url(#g)"/><rect x="0" y="${height * 0.4}" width="${width}" height="${height * 0.2}" fill="#202830"/></svg>`;
+  return sharp(Buffer.from(svg)).jpeg().toBuffer();
+}
+
+async function cornerPixels(png: Buffer): Promise<number[][]> {
+  const { data, info } = await sharp(png).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const at = (x: number, y: number) => {
+    const i = (y * info.width + x) * 3;
+    return [data[i], data[i + 1], data[i + 2]];
+  };
+  const m = 2;
+  return [at(m, m), at(info.width - 1 - m, m), at(m, info.height - 1 - m), at(info.width - 1 - m, info.height - 1 - m)];
+}
+
+const RLO = String.fromCodePoint(0x202e);
+const PDF = String.fromCodePoint(0x202c);
+
+const isWhite = (p: number[]) => p.every((c) => c >= 250);
+
+describe("registry", () => {
+  it("has 12 designs and 3 photo frames with unique ids", () => {
+    expect(designs.filter((d) => d.kind === "design")).toHaveLength(12);
+    expect(designs.filter((d) => d.kind === "frame")).toHaveLength(3);
+    expect(new Set(designs.map((d) => d.id)).size).toBe(designs.length);
+  });
+});
+
+describe("renderFront at print size", () => {
+  for (const d of designs) {
+    it(`${d.id} renders at printPixelSize in all formats`, async () => {
+      const img = await photo(1200, 900);
+      for (const [format, orientation] of FORMATS) {
+        const front: RenderSpec["front"] =
+          d.kind === "frame"
+            ? { type: "photo", image: img, fit: "frame", frameDesignId: d.id, greetingLang: "de" }
+            : { type: "design", designId: d.id, greetingLang: "de" };
+        const png = await renderer.renderFront(base({ format, orientation, front }));
+        const meta = await sharp(png).metadata();
+        const want = printPixelSize(format, orientation);
+        expect({ w: meta.width, h: meta.height, f: meta.format }).toEqual({ w: want.width, h: want.height, f: "png" });
+      }
+    });
+  }
+
+  it("keeps a detailed Lob photo within its 5 MB artwork limit", async () => {
+    const width = 1875;
+    const height = 1275;
+    const pixels = Buffer.alloc(width * height * 3);
+    let seed = 127;
+    for (let i = 0; i < pixels.length; i++) {
+      seed = Math.imul(seed, 1664525) + 1013904223;
+      pixels[i] = seed >>> 24;
+    }
+    const image = await sharp(pixels, { raw: { width, height, channels: 3 } })
+      .jpeg({ quality: 95, chromaSubsampling: "4:4:4" })
+      .toBuffer();
+    const png = await renderer.renderFront(base({
+      printProfile: "lob_4x6",
+      front: { type: "photo", fit: "cover", image },
+    }));
+    expect(png.byteLength).toBeLessThanOrEqual(5_000_000);
+    expect(await sharp(png).metadata()).toMatchObject({ format: "png", width, height, density: 300 });
+  });
+
+  it("renders a visibly different localized greeting on Atomic Pine", async () => {
+    const english = await renderer.renderFront(base({
+      purpose: "preview",
+      front: { type: "design", designId: "atomic-pine", greetingLang: "en" },
+    }));
+    const german = await renderer.renderFront(base({
+      purpose: "preview",
+      front: { type: "design", designId: "atomic-pine", greetingLang: "de" },
+    }));
+    expect(english.equals(german)).toBe(false);
+  });
+
+  it("throws unknown_design for an unknown id", async () => {
+    await expect(renderer.renderFront(base({ front: { type: "design", designId: "nope" } }))).rejects.toMatchObject({
+      code: "unknown_design",
+    });
+  });
+});
+
+describe("photo fits", () => {
+  const shapes: Array<[string, number, number]> = [
+    ["panorama 4000x600", 4000, 600],
+    ["phone 9:16", 900, 1600],
+  ];
+  for (const [label, w, h] of shapes) {
+    for (const fit of ["frame", "cover", "full"] as const) {
+      for (const [format, orientation] of FORMATS) {
+        it(`${label} fit=${fit} ${format}/${orientation} has no white bars`, async () => {
+          const png = await renderer.renderFront(
+            base({ format, orientation, front: { type: "photo", image: await photo(w, h), fit } }),
+          );
+          const meta = await sharp(png).metadata();
+          expect(meta.width).toBe(printPixelSize(format, orientation).width);
+          for (const p of await cornerPixels(png)) expect(isWhite(p)).toBe(false);
+        });
+      }
+    }
+  }
+
+  it("cover keeps the photo undistorted (the centre bar stays horizontal)", async () => {
+    // 4:3 photo with a dark horizontal band in the middle 20%; on a landscape card cover-crop keeps it centred.
+    const png = await renderer.renderFront(base({ front: { type: "photo", image: await photo(1600, 1200), fit: "cover" } }));
+    const { data, info } = await sharp(png).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    const row = Math.round(info.height / 2);
+    const i = (row * info.width + Math.round(info.width / 2)) * 3;
+    expect(data[i]).toBeLessThan(60);
+  });
+});
+
+describe("measureMessage", () => {
+  it("rejects 600 W with no spaces", () => {
+    const r = renderer.measureMessage({ message: "W".repeat(600), font: "handwritten", format: "a6", orientation: "landscape" });
+    expect(r.fits).toBe(false);
+    expect(r.lines).toBeGreaterThan(r.maxLines);
+  });
+
+  it("accepts Polish/Czech/Danish diacritics and reports emoji", () => {
+    const r = renderer.measureMessage({
+      message: "Wesołych Świąt! Veselé Vánoce, Glædelig jul 🎄",
+      font: "handwritten",
+      format: "a6",
+      orientation: "landscape",
+    });
+    expect(r.fits).toBe(true);
+    expect(r.unsupportedChars).toEqual(["🎄"]);
+  });
+
+  it("strips bidi controls silently and reports compound emoji once", () => {
+    const r = renderer.measureMessage({
+      message: `Hi ${RLO}evil${PDF} 👨‍👩‍👧 and 👨‍👩‍👧 ❤️`,
+      font: "serif",
+      format: "a6",
+      orientation: "portrait",
+    });
+    expect(r.fits).toBe(true);
+    expect(r.unsupportedChars).toEqual(["👨‍👩‍👧", "❤️"]);
+  });
+
+  it("fits a typical 600-char message in every font and format", () => {
+    const words = "Dear friends, thank you for a wonderful year full of long walks, good food and laughter. ";
+    const message = words.repeat(10).slice(0, 600);
+    for (const font of ["handwritten", "script", "serif", "print"] as const) {
+      for (const [format, orientation] of FORMATS) {
+        const r = renderer.measureMessage({ message, from: "With love from all of us at number 12", font, format, orientation });
+        expect(r.fits, `${font} ${format} ${orientation}`).toBe(true);
+      }
+    }
+  });
+
+  it("detects a message that fits print.one but does not fit Lob before printing", async () => {
+    const spec = base({ message: "W".repeat(400), font: "handwritten", printProfile: "lob_4x6" });
+    expect(renderer.measureMessage({ ...spec, printProfile: undefined }).fits).toBe(true);
+    expect(renderer.measureMessage(spec).fits).toBe(false);
+    await expect(renderer.renderBack(spec)).rejects.toMatchObject({ code: "message_too_long" });
+  });
+
+  it("is deterministic", () => {
+    const input = { message: "Joyeux Noël à toute la famille", font: "script" as const, format: "a6" as const, orientation: "landscape" as const };
+    expect(renderer.measureMessage(input)).toEqual(renderer.measureMessage(input));
+  });
+});
+
+describe("renderBack", () => {
+  it("shows a recipient on a trimmed preview and omits the recipient from print", async () => {
+    const print = await renderer.renderBack(base());
+    expect((await renderer.renderBack(base({ recipient }))).equals(print)).toBe(true);
+
+    const spec = base({ purpose: "preview" });
+    const blank = await renderer.renderBack(spec);
+    const addressed = await renderer.renderBack({ ...spec, recipient });
+    const meta = await sharp(addressed).metadata();
+    expect(meta.width).toBe(1200);
+    expect(addressed.equals(blank)).toBe(false);
+  });
+
+  // Clear-zone edges are measured from the provider guides, in full-bleed pixels at 300 dpi.
+  const profiles = [
+    { printProfile: "printone_a6", format: "a6", width: 1819, height: 1311, right: 1053, bottom: 1041, bottomLeft: 131 },
+    { printProfile: "printone_square", format: "square", width: 1819, height: 1819, right: 1051, bottom: 1556, bottomLeft: 95 },
+    { printProfile: "lob_4x6", format: "a6", width: 1875, height: 1275, right: 807 },
+    { printProfile: "stannp_a6", format: "a6", width: 1819, height: 1311, right: 909 },
+  ] as const;
+
+  it.each(profiles)("prints $printProfile at its own geometry with white postal areas", async (profile) => {
+    const { printProfile, format, width, height, right } = profile;
+    const message = "Dear friends, thank you for a wonderful year full of long walks, good food and laughter. ".repeat(7).slice(0, 600);
+    const spec = base({ printProfile, format, orientation: "portrait", font: "print", message, recipient });
+    const front = await sharp(await renderer.renderFront(spec)).metadata();
+    expect(front).toMatchObject({ width: height, height: width, density: 300 });
+
+    const back = sharp(await renderer.renderBack(spec));
+    expect(await back.metadata()).toMatchObject({ width, height, density: 300 });
+    const rightStats = await sharp(await back.clone().extract({ left: right, top: 0, width: width - right, height }).png().toBuffer()).stats();
+    expect(rightStats.channels.every(({ min }) => min === 255)).toBe(true);
+    if ("bottom" in profile) {
+      const strip = await back.clone().extract({ left: profile.bottomLeft, top: profile.bottom, width: width - profile.bottomLeft, height: height - profile.bottom }).png().toBuffer();
+      expect((await sharp(strip).stats()).channels.every(({ min }) => min === 255)).toBe(true);
+    }
+  });
+
+  it("keeps the standard A6 preview geometry when a print profile is supplied", async () => {
+    const spec = base({ purpose: "preview", recipient });
+    expect((await renderer.renderFront({ ...spec, printProfile: "lob_4x6" })).equals(await renderer.renderFront(spec))).toBe(true);
+    expect((await renderer.renderBack({ ...spec, printProfile: "lob_4x6" })).equals(await renderer.renderBack(spec))).toBe(true);
+  });
+
+  it("backs are always landscape, even for portrait fronts", async () => {
+    const png = await renderer.renderBack(base({ orientation: "portrait" }));
+    const meta = await sharp(png).metadata();
+    expect({ width: meta.width, height: meta.height }).toEqual(printPixelSize("a6", "landscape"));
+  });
+
+  it("renders every font and format at print size", async () => {
+    for (const font of ["handwritten", "script", "serif", "print"] as const) {
+      for (const [format, orientation] of FORMATS) {
+        const png = await renderer.renderBack(base({ font, format, orientation, message: "Glædelig jul og godt nytår! Šťastné a veselé." }));
+        const meta = await sharp(png).metadata();
+        expect({ width: meta.width, height: meta.height }).toEqual(printPixelSize(format, "landscape"));
+      }
+    }
+  });
+
+  it("throws message_too_long when the message cannot fit", async () => {
+    await expect(renderer.renderBack(base({ message: "W".repeat(600) }))).rejects.toBeInstanceOf(AppError);
+  });
+
+  it("adds a TEST watermark on previews", async () => {
+    const spec = base({ purpose: "preview" });
+    const plain = await renderer.renderFront(spec);
+    const marked = await renderer.renderFront({ ...spec, watermark: "TEST" });
+    expect(Buffer.compare(plain, marked)).not.toBe(0);
+  });
+});
+
+describe("designSummaries", () => {
+  it("returns absolute thumbnail URLs", async () => {
+    const { designSummaries } = await import("@/designs/registry");
+    const s = designSummaries("https://example.test");
+    expect(s).toHaveLength(15);
+    expect(s[0].thumbnailUrl).toBe(`https://example.test/designs/${s[0].id}.png`);
+  });
+});
