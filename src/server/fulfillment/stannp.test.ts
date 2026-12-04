@@ -2,6 +2,7 @@ import sharp from "sharp";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { FulfilmentOrder } from "@/server/contracts";
 import { createStannpProvider } from "./stannp";
+import { providerReference } from "./local-common";
 
 const REF = "scp_test_mocked-private-capability";
 const order: FulfilmentOrder = {
@@ -97,6 +98,23 @@ describe("Stannp postcards", () => {
     await expect(provider.submit({ ...order, items: [{ ...order.items[0], address: { ...order.items[0].address, postalCode: "" } }] }))
       .rejects.toMatchObject({ code: "address_invalid", opts: { field: "recipients.2.address.postalCode" } });
     expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("tags live postcards so a lost create response can be reconciled in reporting", async () => {
+    const { provider, fetchImpl } = setup({ test: false });
+    const ref = "scp_live_fixture";
+    const tag = providerReference(ref, "stannp", 2);
+    const card = { id: 42, type: "postcard", status: "printing", tags: tag };
+    fetchImpl.mockResolvedValueOnce(json({ success: true, data: card }));
+    await provider.submit({ ...order, mode: "live", ref });
+    const [, request] = fetchImpl.mock.calls[0];
+    const form = await new Response(request?.body, { headers: request?.headers }).formData();
+    expect(form.get("tags")).toBe(tag);
+    fetchImpl.mockResolvedValueOnce(json({ success: true, data: { success: true, data: { singles: [card] } } }));
+    const dispatchedAt = new Date("2026-12-01T10:00:00Z");
+    await expect(provider.lookupSubmission({ mode: "live", ref, index: 2, dispatchedAt, now: new Date("2026-12-02T10:00:00Z") }))
+      .resolves.toMatchObject({ providerOrderId: "42", status: "submitted" });
+    expect(fetchImpl.mock.calls[1][0]).toContain(`/reporting/list/2026-12-01/2026-12-02//${tag}`);
   });
 
   it("gets status and cancels using the documented mailpiece endpoints", async () => {

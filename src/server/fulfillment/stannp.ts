@@ -1,9 +1,11 @@
 import type { RecipientStatus } from "@/core/constants";
 import type { Address } from "@/core/schemas";
-import { AppError, type FulfilmentProvider, type ProviderItemStatus } from "@/server/contracts";
+import { AppError, type ProviderItemStatus } from "@/server/contracts";
+import type { TrackedFulfilmentProvider } from "./submission";
 import { encodeMultipart, prepareArtwork, providerError, providerReference, requestProvider, type MultipartField } from "./local-common";
 
-const POSTCARDS = "https://api-eu1.stannp.com/v1/postcards";
+const BASE = "https://api-eu1.stannp.com/v1";
+const POSTCARDS = `${BASE}/postcards`;
 const POSTCARD_ID = /^[1-9]\d*$/;
 const TEST_ID = /^test-[a-f0-9]{64}$/;
 const STATUSES: ReadonlyMap<string, RecipientStatus> = new Map([
@@ -24,6 +26,8 @@ const STATUSES: ReadonlyMap<string, RecipientStatus> = new Map([
 ]);
 
 type Mailpiece = { id?: number | string; status?: string; dispatched?: string | null };
+type ReportCard = Mailpiece & { type?: string; tags?: string };
+type Report = { success?: boolean; data?: { success?: boolean; data?: { singles?: ReportCard[] } } };
 type StannpResponse = { success?: boolean; data?: Mailpiece | number; error?: string | { code?: string; message?: string }; message?: string };
 
 export function stannpStatus(mailpiece: Mailpiece): { status: RecipientStatus; raw?: string } {
@@ -66,7 +70,7 @@ export function createStannpProvider({ apiKey, test, readBlob, firstClass = fals
   readBlob: (key: string) => Promise<Buffer>;
   firstClass?: boolean;
   fetchImpl?: typeof fetch;
-}): FulfilmentProvider {
+}): TrackedFulfilmentProvider {
   async function request(path: string, init?: RequestInit) {
     const { response, data } = await requestProvider("stannp", fetchImpl, apiKey, `${POSTCARDS}/${path}`, init);
     return { response, payload: (data ?? {}) as StannpResponse };
@@ -74,11 +78,30 @@ export function createStannpProvider({ apiKey, test, readBlob, firstClass = fals
 
   return {
     name: "stannp",
+    tracksDispatch: true,
+    async lookupSubmission({ mode, ref, index, dispatchedAt }) {
+      if (test !== (mode === "test")) return undefined;
+      if (test) return null; // Sandbox creation cannot dispatch mail.
+      const tag = providerReference(ref, "stannp", index);
+      const start = dispatchedAt.toISOString().slice(0, 10);
+      const end = new Date(dispatchedAt.getTime() + 24 * 60 * 60_000).toISOString().slice(0, 10);
+      const { response, data } = await requestProvider("stannp", fetchImpl, apiKey, `${BASE}/reporting/list/${start}/${end}//${tag}`);
+      const report = data as Report | null;
+      const cards = report?.data?.data?.singles;
+      if (!response.ok || !report?.success || !report.data?.success || !Array.isArray(cards)) {
+        throw providerError("stannp", response.status, "Postcard lookup failed.");
+      }
+      if (!cards.length) return null;
+      const card = cards[0];
+      if (cards.length !== 1 || card.type !== "postcard" || !card.tags?.split(",").map((value) => value.trim()).includes(tag)
+          || !POSTCARD_ID.test(String(card.id))) return undefined;
+      return { recipientIndex: index, providerOrderId: String(card.id), ...stannpStatus(card) };
+    },
     async validateAddress(address) {
       const issue = addressIssue(address);
       return issue ? { valid: false, reason: issue.reason } : { valid: true };
     },
-    async submit(order) {
+    async submit(order, beforeDispatch) {
       if (test !== (order.mode === "test")) throw providerError("stannp", 400, "The provider mode does not match the order mode.");
       if (order.format !== "a6" || order.printProfile !== "stannp_a6" || order.items.some(({ address }) => address.country !== "GB")) {
         throw providerError("stannp", 400, "Stannp needs UK recipients and the A6 print profile.");
@@ -107,8 +130,10 @@ export function createStannpProvider({ apiKey, test, readBlob, firstClass = fals
           { name: "back", value: back, filename: "back.png", contentType: "image/png" },
         ];
         if (test) fields.push({ name: "test", value: "true" });
+        else fields.push({ name: "tags", value: key });
         if (firstClass) fields.push({ name: "addons", value: "FIRST_CLASS" });
         const { body, contentType } = encodeMultipart(fields, key);
+        await beforeDispatch?.(item.recipientIndex);
         const { response, payload } = await request("create", {
           method: "POST",
           headers: { "content-type": contentType, "x-idempotency-key": key },

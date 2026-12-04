@@ -31,7 +31,8 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import sharp, { type Metadata } from "sharp";
 import type { Format, Mode, RecipientStatus } from "@/core/constants";
 import type { Address } from "@/core/schemas";
-import { AppError, type FulfilmentItem, type FulfilmentOrder, type FulfilmentProvider, type ProviderItemStatus } from "@/server/contracts";
+import { AppError, type FulfilmentItem, type FulfilmentOrder, type ProviderItemStatus } from "@/server/contracts";
+import type { TrackedFulfilmentProvider } from "./submission";
 import type {
   PrintOneAddress,
   PrintOneCreateOrderRequest,
@@ -75,7 +76,7 @@ export interface PrintOneDeps {
   finish?: PrintOneFinish;
 }
 
-export interface PrintOneProvider extends FulfilmentProvider {
+export interface PrintOneProvider extends TrackedFulfilmentProvider {
   readonly name: "printone";
   validateAddress(address: Address): Promise<{ valid: boolean; reason?: string }>;
   /**
@@ -319,12 +320,15 @@ export function createPrintOneProvider(deps: PrintOneDeps): PrintOneProvider {
     return prepareArtwork(raw, format, side);
   }
 
-  async function listExisting(billingId: string): Promise<PrintOneOrder[]> {
+  async function listExisting(billingId: string): Promise<PrintOnePaginated<PrintOneOrder>> {
     const res = await call<PrintOnePaginated<PrintOneOrder>>("GET", "/v2/orders", {
       query: { "filter.billingId": `$eq:${billingId}`, limit: "200" },
     });
     if (!res.ok) throw toAppError("order lookup", res);
-    return (res.body as PrintOnePaginated<PrintOneOrder>).data ?? [];
+    if (!res.body || !("data" in res.body) || !Array.isArray(res.body.data)) {
+      throw new AppError("fulfilment_error", "The order lookup returned no list.", { retryable: true });
+    }
+    return res.body;
   }
 
   function indexOf(o: PrintOneOrder): number | null {
@@ -335,8 +339,22 @@ export function createPrintOneProvider(deps: PrintOneDeps): PrintOneProvider {
 
   const provider: PrintOneProvider = {
     name: "printone",
+    tracksDispatch: true,
 
-    async submit(order: FulfilmentOrder): Promise<ProviderItemStatus[]> {
+    async lookupSubmission({ mode, ref, index }) {
+      if (mode !== deps.mode) return undefined;
+      const { data, total, pages } = await listExisting(billingIdFor(mode, ref));
+      const matches = data.filter((order) => indexOf(order) === index && order.status !== "order_failed");
+      if (matches.length === 1 && matches[0].id) {
+        const { id, status } = matches[0];
+        return { recipientIndex: index, providerOrderId: id, status: mapPrintOneStatus(status), raw: status };
+      }
+      if (matches.length || (total ?? 0) > data.length || (pages ?? 0) > 1 || data.length >= 200
+          || data.some((order) => indexOf(order) === null)) return undefined;
+      return null;
+    },
+
+    async submit(order: FulfilmentOrder, beforeDispatch): Promise<ProviderItemStatus[]> {
       if (order.mode !== deps.mode) {
         throw new AppError("fulfilment_error", `Refusing a ${order.mode} order on a ${deps.mode} print.one key.`, { retryable: false });
       }
@@ -345,7 +363,7 @@ export function createPrintOneProvider(deps: PrintOneDeps): PrintOneProvider {
 
       // Group what print.one already has for this ref, per recipient index.
       const byIndex = new Map<number, { live?: PrintOneOrder; failed: number }>();
-      for (const o of await listExisting(billingId)) {
+      for (const o of (await listExisting(billingId)).data) {
         const idx = indexOf(o);
         if (idx === null) continue;
         const slot = byIndex.get(idx) ?? { failed: 0 };
@@ -383,6 +401,7 @@ export function createPrintOneProvider(deps: PrintOneDeps): PrintOneProvider {
           billingId,
         };
         const attempt = byIndex.get(item.recipientIndex)?.failed ?? 0;
+        await beforeDispatch?.(item.recipientIndex);
         const res = await call<PrintOneOrder>("POST", "/v2/orders", {
           json: req,
           headers: { "Idempotency-Key": `${billingId}-${item.recipientIndex}-a${attempt}` },

@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { Address } from "@/core/schemas";
 import { AppError, type FulfilmentOrder } from "@/server/contracts";
 import { createLobProvider } from "./lob";
+import { providerReference } from "./local-common";
 
 const US: Address = {
   name: "Ada Lovelace",
@@ -58,6 +59,17 @@ async function formOf(init: RequestInit): Promise<FormData> {
   const headers = new Headers(init.headers);
   return new Response(init.body as BodyInit, { headers: { "content-type": headers.get("content-type")! } }).formData();
 }
+
+it("looks up an accepted postcard by its persisted metadata reference", async () => {
+  const ref = "scp_test_fixture";
+  const metadata = { ref: providerReference(ref, "lob"), index: "0" };
+  const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ data: [{ id: "psc_recovered", metadata }], next_url: null }));
+  const provider = createLobProvider({ apiKey: "test_fixture", readBlob: vi.fn(), fetchImpl });
+  const dispatchedAt = new Date();
+  await expect(provider.lookupSubmission({ mode: "test", ref, index: 0, dispatchedAt, now: dispatchedAt }))
+    .resolves.toMatchObject({ providerOrderId: "psc_recovered", status: "submitted" });
+  expect(new URL(String(fetchImpl.mock.calls[0][0])).searchParams.get("metadata[ref]")).toBe(metadata.ref);
+});
 
 describe("lob submit", () => {
   it("posts multipart with front/back files, basic auth, idempotency key and First-Class", async () => {

@@ -10,7 +10,9 @@
  */
 import type { RecipientStatus } from "@/core/constants";
 import type { Address } from "@/core/schemas";
-import { AppError, type FulfilmentOrder, type FulfilmentProvider, type ProviderItemStatus } from "@/server/contracts";
+import { AppError, type FulfilmentOrder, type ProviderItemStatus } from "@/server/contracts";
+
+import type { TrackedFulfilmentProvider } from "./submission";
 
 export interface MockOptions {
   now?: () => Date;
@@ -20,7 +22,7 @@ export interface MockOptions {
   mailAfterMs?: number;
 }
 
-export interface MockProvider extends FulfilmentProvider {
+export interface MockProvider extends TrackedFulfilmentProvider {
   readonly name: "mock";
   validateAddress(address: Address): Promise<{ valid: boolean; reason?: string }>;
   /** Number of distinct items held (for tests / admin). */
@@ -70,8 +72,15 @@ export function createMockProvider(opts: MockOptions = {}): MockProvider {
 
   return {
     name: "mock",
+    tracksDispatch: true,
 
-    async submit(order: FulfilmentOrder): Promise<ProviderItemStatus[]> {
+    async lookupSubmission({ mode, ref, index }) {
+      if (mode !== "test") return undefined;
+      const providerOrderId = mockOrderId(ref, index);
+      return items.has(providerOrderId) ? { recipientIndex: index, providerOrderId, ...current(providerOrderId) } : null;
+    },
+
+    async submit(order: FulfilmentOrder, beforeDispatch): Promise<ProviderItemStatus[]> {
       if (order.mode !== "test") {
         throw new AppError("fulfilment_error", "The mock fulfilment provider only accepts test orders.", { retryable: false });
       }
@@ -87,14 +96,16 @@ export function createMockProvider(opts: MockOptions = {}): MockProvider {
           });
         }
       }
-      return order.items
-        .map((item) => {
-          const id = mockOrderId(order.ref, item.recipientIndex);
-          if (!items.has(id)) items.set(id, { submittedAt: now(), cancelled: false });
-          const s = current(id);
-          return { recipientIndex: item.recipientIndex, providerOrderId: id, status: s.status, raw: s.raw };
-        })
-        .sort((a, b) => a.recipientIndex - b.recipientIndex);
+      const submitted: ProviderItemStatus[] = [];
+      for (const { recipientIndex } of order.items) {
+        const id = mockOrderId(order.ref, recipientIndex);
+        if (!items.has(id)) {
+          await beforeDispatch?.(recipientIndex);
+          items.set(id, { submittedAt: now(), cancelled: false });
+        }
+        submitted.push({ recipientIndex, providerOrderId: id, ...current(id) });
+      }
+      return submitted.sort((a, b) => a.recipientIndex - b.recipientIndex);
     },
 
     async cancel(providerOrderId: string) {

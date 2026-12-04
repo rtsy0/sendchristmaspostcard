@@ -4,7 +4,8 @@
  * Configured adapters read print files through the private blob reader.
  */
 import type { Format, Mode, ProviderName } from "@/core/constants";
-import { AppError, type FulfilmentProvider } from "@/server/contracts";
+import { AppError } from "@/server/contracts";
+import type { TrackedFulfilmentProvider } from "./submission";
 import { lobApiKey, providerConfigured, stannpSettings } from "./config";
 import { createLobProvider } from "./lob";
 import { createMockProvider, type MockProvider } from "./mock";
@@ -16,6 +17,7 @@ export { createPrintOneProvider, createPrintoneWebhookHandler, printoneWebhookHa
 
 export interface FulfilmentDeps {
   provider?: ProviderName;
+  existingOrder?: boolean;
   readBlob?: (key: string) => Promise<Buffer>;
   env?: Record<string, string | undefined>;
   fetch?: typeof fetch;
@@ -24,11 +26,11 @@ export interface FulfilmentDeps {
 let mockSingleton: MockProvider | null = null;
 
 export function getFulfilmentProvider(mode: Mode, {
-  provider = "printone", env = process.env, readBlob, fetch: fetchImpl,
-}: FulfilmentDeps = {}): FulfilmentProvider {
+  provider = "printone", existingOrder = false, env = process.env, readBlob, fetch: fetchImpl,
+}: FulfilmentDeps = {}): TrackedFulfilmentProvider {
   const printoneKey = env[mode === "live" ? "PRINTONE_LIVE_API_KEY" : "PRINTONE_TEST_API_KEY"];
   const configured = provider === "printone" ? Boolean(printoneKey) : providerConfigured(provider, mode, env);
-  if (mode === "live" && (env.LIVE_MODE_ENABLED !== "true" || !configured)) {
+  if (mode === "live" && ((!existingOrder && env.LIVE_MODE_ENABLED !== "true") || !configured)) {
     throw new AppError("live_mode_unavailable", "Live printing is not enabled for this route.", {
       status: 503,
       hint: 'Use mode "test" for now.',

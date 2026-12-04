@@ -77,6 +77,17 @@ function happyRoutes(extra: Record<string, (c: RecordedCall) => Response | Promi
   };
 }
 
+it("finds a postcard after a lost response using its billing reference and recipient index", async () => {
+  const submitted = printOneOrder("order_recovered", "order_created", { mergeVariables: { back: "scp-fixture-0-back-hash.png" } });
+  const { fetch, calls } = fakeFetch({ "GET /v2/orders": () => json(200, { data: [submitted], total: 1 }) });
+  const provider = createPrintOneProvider({ apiKey: "fixture", mode: "test", readBlob: async () => Buffer.alloc(0), fetch });
+  const ref = "scp_test_fixture";
+  const dispatchedAt = new Date();
+  await expect(provider.lookupSubmission({ mode: "test", ref, index: 0, dispatchedAt, now: dispatchedAt }))
+    .resolves.toMatchObject({ providerOrderId: "order_recovered", status: "submitted" });
+  expect(calls[0].url.searchParams.get("filter.billingId")).toBe(`$eq:${billingIdFor("test", ref)}`);
+});
+
 describe("print.one provider: submit", () => {
   it("builds the correct requests (auth, template, sizes, address mapping, our ref) and returns submitted ids", async () => {
     const { fetch, calls } = fakeFetch(happyRoutes());

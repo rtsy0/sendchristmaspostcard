@@ -1,7 +1,8 @@
 import sharp from "sharp";
 import { LOB_ARTWORK_MAX_BYTES, type RecipientStatus } from "@/core/constants";
 import type { Address } from "@/core/schemas";
-import { AppError, type FulfilmentProvider, type ProviderItemStatus } from "@/server/contracts";
+import { AppError, type ProviderItemStatus } from "@/server/contracts";
+import type { TrackedFulfilmentProvider } from "./submission";
 import { encodeMultipart, prepareArtwork, providerError, providerReference, requestProvider, type MultipartField } from "./local-common";
 
 const POSTCARDS = "https://api.lob.com/v1/postcards";
@@ -25,6 +26,7 @@ type LobPostcard = {
   status?: string;
   tracking_events?: Array<{ name?: string; type?: string }>;
   error?: { code?: string };
+  metadata?: { ref?: string; index?: string };
 };
 
 function lobStatus(card: LobPostcard): { status: RecipientStatus; raw?: string } {
@@ -96,7 +98,7 @@ export function createLobProvider({ apiKey, readBlob, fetchImpl = fetch }: {
   apiKey: string;
   readBlob: (key: string) => Promise<Buffer>;
   fetchImpl?: typeof fetch;
-}): FulfilmentProvider {
+}): TrackedFulfilmentProvider {
   async function request(url: string, init?: RequestInit) {
     const { response, data } = await requestProvider("lob", fetchImpl, apiKey, url, init);
     return { response, card: (data ?? {}) as LobPostcard };
@@ -104,11 +106,28 @@ export function createLobProvider({ apiKey, readBlob, fetchImpl = fetch }: {
 
   return {
     name: "lob",
+    tracksDispatch: true,
+    async lookupSubmission({ mode, ref, index }) {
+      if (!apiKey.startsWith(`${mode}_`)) return undefined;
+      const metadata = { ref: providerReference(ref, "lob"), index: String(index) };
+      const url = new URL(POSTCARDS);
+      url.searchParams.set("metadata[ref]", metadata.ref);
+      url.searchParams.set("metadata[index]", metadata.index);
+      const { response, data } = await requestProvider("lob", fetchImpl, apiKey, url.href);
+      const page = data as { data?: LobPostcard[]; next_url?: string | null } | null;
+      if (!response.ok || !Array.isArray(page?.data)) throw providerError("lob", response.status, "Postcard lookup failed.");
+      const card = page.data[0];
+      if (!card && page.next_url === null) return null;
+      if (page.data.length !== 1 || page.next_url || !card?.id || !POSTCARD_ID.test(card.id)
+          || card.metadata?.ref !== metadata.ref || card.metadata.index !== metadata.index) return undefined;
+      if (card.status === "failed" && !card.tracking_events?.length && !card.deleted) return null;
+      return { recipientIndex: index, providerOrderId: card.id, ...lobStatus(card) };
+    },
     async validateAddress(address) {
       const issue = addressIssue(address);
       return issue ? { valid: false, reason: issue.reason } : { valid: true };
     },
-    async submit(order) {
+    async submit(order, beforeDispatch) {
       if (!apiKey.startsWith(`${order.mode}_`)) throw providerError("lob", 400, "The API key does not match the order mode.");
       if (order.format !== "a6" || order.printProfile !== "lob_4x6" || order.items.some(({ address }) => address.country !== "US")) {
         throw providerError("lob", 400, "Lob needs US recipients and the 4x6 print profile.");
@@ -137,6 +156,7 @@ export function createLobProvider({ apiKey, readBlob, fetchImpl = fetch }: {
           { name: "front", value: front, filename: "front.png", contentType: "image/png" },
           { name: "back", value: back, filename: "back.png", contentType: "image/png" },
         ], key);
+        await beforeDispatch?.(item.recipientIndex);
         const { response, card } = await request(POSTCARDS, {
           method: "POST",
           headers: { "content-type": contentType, "idempotency-key": key },
