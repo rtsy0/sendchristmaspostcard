@@ -1632,6 +1632,21 @@ const handleAgentFront: (
   event: import("next/server").NextFetchEvent,
 ) => Promise<import("next/server").NextResponse | null> = handleAgentFrontResponse;
 export { handleAgentFront };
+
+/**
+ * Site customisation (not part of ora's generated delivery): report a request without letting ora answer it.
+ * The proxy uses it for this app's own content, which ora must never replace with its own copy.
+ */
+export function reportAgentFront(
+  req: import("next/server").NextRequest,
+  event: import("next/server").NextFetchEvent,
+): void {
+  try {
+    finish(nextRequest(req), event, null, Date.now());
+  } catch (err) {
+    console.error(`[ora] reporting failed: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
 export default function agentFront(
   req: import("next/server").NextRequest,
   event: import("next/server").NextFetchEvent,
