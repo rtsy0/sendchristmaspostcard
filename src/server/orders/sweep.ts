@@ -43,6 +43,12 @@ const batches = {
   uploads: { limit: 50, budget: 40_000 },
 };
 
+/**
+ * print.one has no webhooks on our plan, so the tracking sweep is how its items progress. Its API allows
+ * 150 requests per 10 minutes per endpoint and the sweep runs every 10 minutes: cap item polls per run.
+ */
+export const PRINTONE_POLLS_PER_SWEEP = 60;
+
 const pendingRefund = and(isNotNull(recipients.refundRequestedAt), isNull(recipients.refundedAt));
 const refundWork = or(isNotNull(orders.stripeRefundRequestedIntentId),
   sql`exists (select 1 from ${recipients} where ${recipients.orderId} = ${orders.id}
@@ -196,9 +202,15 @@ export async function runOrderSweep(now: Date, { storage, payments, worker, reco
       sql`exists (select 1 from ${recipients} where ${recipients.orderId} = ${orders.id}
         and ${recipients.providerOrderId} is not null and ${inArray(recipients.status, statuses)})`,
     )).orderBy(leastRecentlyChecked("tracking"), asc(orders.id)).limit(batches.tracking.limit);
+    let printonePolls = 0;
     await processOrders(rows, async (op) => {
       const { order } = op;
       if (order.status === "refunded" || order.piiPurgedAt || order.stripeRefundRequestedIntentId) return;
+      const tracked = order.recipients.filter((item) => item.providerOrderId && statuses.includes(item.status) && !item.cancelRequestedAt);
+      const polls = order.mode === "live" ? tracked.filter((item) => (item.provider ?? "printone") === "printone").length : 0;
+      // Over budget: leave the order unmarked so it is first in line next run.
+      if (polls && printonePolls && printonePolls + polls > PRINTONE_POLLS_PER_SWEEP) return;
+      printonePolls += polls;
       await op.markSweep("tracking", now);
       for (const item of order.recipients) {
         if (remainingTime() === 0) break;
