@@ -66,11 +66,12 @@ export async function findPreview(id: string, now: Date) {
   if (!/^[a-f0-9]{32}\.png$/.test(id)) return null;
   const keys = [`test/preview/${id}`, `live/preview/${id}`];
   const [front, back] = await Promise.all([
-    db.select({ key: orders.frontPreviewKey, expiresAt: orders.expiresAt }).from(orders)
+    db.select({ key: orders.frontPreviewKey }).from(orders)
       .where(and(inArray(orders.frontPreviewKey, keys), gt(orders.expiresAt, now))).limit(1),
-    db.select({ key: recipients.backPreviewKey, expiresAt: orders.expiresAt }).from(recipients)
+    db.select({ key: recipients.backPreviewKey }).from(recipients)
       .innerJoin(orders, eq(recipients.orderId, orders.id))
-      .where(and(inArray(recipients.backPreviewKey, keys), gt(orders.expiresAt, now))).limit(1),
+      .where(and(inArray(recipients.backPreviewKey, keys), gt(orders.expiresAt, now),
+        eq(orders.status, "awaiting_payment"), isNull(orders.paidAt))).limit(1),
   ]);
   return front[0] ?? back[0] ?? null;
 }

@@ -109,6 +109,11 @@ describe("discovery proxy", () => {
     }
   });
 
+  it("uses no-referrer on a capability-bearing order page", () => {
+    const response = proxy(new NextRequest(`${origin}/o/scp_test_${"0".repeat(32)}?paid=1`));
+    expect(response.headers.get("referrer-policy")).toBe("no-referrer");
+  });
+
   it("creates a fresh framework nonce for HTML responses", () => {
     const first = proxy(new NextRequest(origin));
     const second = proxy(new NextRequest(origin));

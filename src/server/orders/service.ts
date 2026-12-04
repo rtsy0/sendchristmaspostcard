@@ -144,7 +144,7 @@ export function createOrderService({
     return {
       order: orderView(order, at),
       quote: statusQuote(order, at),
-      backs: order.expiresAt > at
+      backs: order.status === "awaiting_payment" && !order.paidAt && order.expiresAt > at
         ? order.recipients.map(({ backPreviewKey }) => backPreviewKey ? previewUrl(backPreviewKey) : null)
         : [],
     };
@@ -153,8 +153,7 @@ export function createOrderService({
   async function getPreview(id: string) {
     const preview = await findPreview(id, now());
     if (!preview?.key) return null;
-    const asset = await storage.getPrivate(preview.key);
-    return asset && { ...asset, expiresAt: preview.expiresAt };
+    return storage.getPrivate(preview.key);
   }
 
   async function createCheckout(ref: string, ctx: RequestContext) {

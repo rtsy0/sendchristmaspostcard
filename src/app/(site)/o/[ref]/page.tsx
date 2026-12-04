@@ -52,7 +52,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/o/
               <h2>Postcard previews</h2>
               <div className={styles.previewGrid}>
                 <figure><Image unoptimized src={new URL(order.frontPreviewUrl).pathname} alt="Front preview" width={1200} height={850} /><figcaption>Front</figcaption></figure>
-                {backs.map((back, index) => back && <figure key={back}><Image unoptimized src={new URL(back).pathname} alt={`Back preview for recipient ${index + 1}`} width={1200} height={850} />
+                {query.paid !== "1" && backs.map((back, index) => back && <figure key={back}><Image unoptimized src={new URL(back).pathname} alt={`Back preview for recipient ${index + 1}`} width={1200} height={850} />
                   <figcaption>Back · Recipient {index + 1}</figcaption></figure>)}
               </div>
             </section>

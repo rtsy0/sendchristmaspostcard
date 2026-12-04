@@ -9,12 +9,17 @@ import { GET as getCutoffs } from "@/app/api/v1/cutoffs/route";
 import { GET as getOpenApi } from "@/app/openapi.json/route";
 import { POST as prepare } from "@/app/api/v1/orders/route";
 import { POST as quote } from "@/app/api/v1/quotes/route";
+import { GET as preview } from "@/app/api/v1/previews/[id]/route";
 import { GET as status } from "@/app/api/v1/orders/[ref]/route";
 import { POST as upload } from "@/app/api/v1/uploads/route";
 import { GET as uploadPreview } from "@/app/api/v1/uploads/[id]/preview/route";
-import { DesignSummarySchema, QuoteSchema, UploadResultSchema } from "@/core/schemas";
+import { CardSchema, DesignSummarySchema, QuoteSchema, UploadResultSchema } from "@/core/schemas";
 import { db } from "@/server/db/client";
-import { uploads } from "@/server/db/schema";
+import { orders, uploads } from "@/server/db/schema";
+import { insertOrder } from "@/server/orders/repo";
+import { getOrderReview } from "@/server/orders/service";
+import { previewUrl } from "@/server/orders/views";
+import { blobStore, newBlobKey } from "@/server/storage/blob";
 import { CutoffsResultSchema, PricesResultSchema } from "@/server/http/catalog";
 
 vi.mock("@vercel/blob", () => {
@@ -101,10 +106,50 @@ describe.skipIf(!hasDb)("REST endpoints with the local rate-limit store", () => 
       const request = new Request(result.previewUrl, { headers: { "x-forwarded-for": addr } });
       const preview = await uploadPreview(request, { params: Promise.resolve({ id: result.uploadId }) });
       expect(preview.headers.get("content-type")).toBe("image/jpeg");
-      expect(preview.headers.get("cache-control")).toMatch(/^private/);
+      expect(preview.headers.get("cache-control")).toBe("private, no-store");
       expect((await sharp(Buffer.from(await preview.arrayBuffer())).metadata()).format).toBe("jpeg");
     } finally {
       await db.delete(uploads).where(eq(uploads.id, result.uploadId));
+    }
+  });
+});
+
+
+describe.skipIf(!hasDb)("order review and preview access", () => {
+  it("keeps the front visible and revokes back previews when payment or cancellation is recorded", async () => {
+    vi.stubEnv("PRIVATE_READ_WRITE_TOKEN", "blob-test-fixture");
+    const id = crypto.randomUUID();
+    const ref = `scp_test_${id.replaceAll("-", "")}`;
+    const front = newBlobKey("test", "preview", "png");
+    const back = newBlobKey("test", "preview", "png");
+    const card = CardSchema.parse({ front: { type: "design", designId: "robin" }, message: "Christmas wishes" });
+    const expiresAt = new Date(Date.now() + 60_000);
+    function readImage(key: string) {
+      const url = new URL(previewUrl(key));
+      return preview(new Request(url), { params: Promise.resolve({ id: url.pathname.split("/").at(-1)! }) });
+    }
+    await insertOrder({ id, ref, card, expiresAt, mode: "test", status: "awaiting_payment", currency: "EUR", totalAmount: 325,
+      payloadHash: "fixture", frontPreviewKey: front }, [{ orderId: id, index: 0, address: {
+      name: "Private recipient", line1: "1 Example Road", city: "Berlin", postalCode: "10115", country: "DE",
+    }, message: card.message, country: "DE", zone: "europe", unitAmount: 325, status: "pending", backPreviewKey: back }]);
+    try {
+      await Promise.all([front, back].map((key) => blobStore.putPrivate(key, Buffer.from("preview fixture"), "image/png")));
+      expect((await getOrderReview(ref)).backs).toEqual([previewUrl(back)]);
+      const backResponse = await readImage(back);
+      expect(backResponse.status).toBe(200);
+      expect(backResponse.headers.get("cache-control")).toBe("private, no-store");
+      expect((await readImage(front)).headers.get("cache-control")).toBe("private, no-store");
+      for (const status of ["paid", "held_for_review", "submitted", "failed", "cancelled", "refunded", "expired"] as const) {
+        await db.update(orders).set({ status }).where(eq(orders.id, id));
+        expect((await readImage(back)).status, status).toBe(404);
+        expect((await getOrderReview(ref)).backs, status).toEqual([]);
+        expect((await readImage(front)).status, status).toBe(200);
+      }
+      await db.update(orders).set({ status: "awaiting_payment", expiresAt: new Date(0) }).where(eq(orders.id, id));
+      expect((await getOrderReview(ref)).backs).toEqual([]);
+      expect((await readImage(back)).status).toBe(404);
+    } finally {
+      await db.delete(orders).where(eq(orders.id, id));
     }
   });
 });
