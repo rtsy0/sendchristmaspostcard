@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { CURRENCIES, LIMITS, type Currency, type Lang, type Mode } from "@/core/constants";
+import { PHOTO_SIZE_HINT, orientationFor } from "@/core/photo-size";
 import type { GalleryDesign } from "@/content/designs";
 import { designThumbnail } from "@/content/designs";
 import { prepareFromForm } from "./actions";
@@ -64,6 +65,7 @@ export function CreateForm({ designs, frames, countries, languages, design, lang
   const [from, setFrom] = useState("");
   const [font, setFont] = useState("handwritten");
   const [orientation, setOrientation] = useState("landscape");
+  const orientationChosen = useRef(false);
   const [fit, setFit] = useState<{ fits: boolean; lines: number; maxLines: number } | null>(null);
   const [mode, setMode] = useState<Mode>(testEnabled ? "test" : "live");
   const [upload, setUpload] = useState<{ id?: string; busy?: boolean; note?: string }>({});
@@ -107,7 +109,12 @@ export function CreateForm({ designs, frames, countries, languages, design, lang
       const response = await fetch("/api/v1/uploads", { method: "POST", body: form, signal: controller.signal });
       const result = await response.json();
       if (!response.ok || typeof result.uploadId !== "string") throw new Error("Photo upload failed");
-      if (!controller.signal.aborted) setUpload({ id: result.uploadId, note: "Photo ready." });
+      if (controller.signal.aborted) return;
+      // Until the visitor picks an orientation, follow the photo's shape so filling the card crops as little as possible.
+      const shape = orientationChosen.current ? undefined : orientationFor(result);
+      const turn = shape && shape !== orientation ? shape : undefined;
+      if (turn) { setFit(null); setOrientation(turn); }
+      setUpload({ id: result.uploadId, note: turn ? `Photo ready. Orientation set to ${turn} to match it.` : "Photo ready." });
     } catch {
       if (!controller.signal.aborted) setUpload({ note: "Photo upload failed. Try another image or submit the form to retry." });
     }
@@ -128,13 +135,13 @@ export function CreateForm({ designs, frames, countries, languages, design, lang
           {mode === "test" && <p className={styles.hint}>Test cards use Stripe’s sandbox. No postcard is printed or mailed.</p>}
         </fieldset>
       ) : <input type="hidden" name="mode" value="live" />}
-      <fieldset className={styles.panel}>
+      <fieldset className={`${styles.panel} ${styles.front}`}>
         <legend>Card front</legend>
         <div className={styles.inline}>
           <label htmlFor="front-design"><input id="front-design" type="radio" name="frontType" value="design" defaultChecked /> Choose a design</label>
           <label htmlFor="front-photo"><input id="front-photo" type="radio" name="frontType" value="photo" /> Use my photo</label>
         </div>
-        <div className={styles.picker}>
+        <div className={`${styles.picker} ${styles.designOnly}`}>
           {designs.map(({ id, name }) => (
             <label key={id} htmlFor={`design-${id}`} className={styles.design}>
               <input id={`design-${id}`} type="radio" name="designId" value={id} defaultChecked={id === design} />
@@ -143,12 +150,20 @@ export function CreateForm({ designs, frames, countries, languages, design, lang
             </label>
           ))}
         </div>
+        {/* The design and photo controls show for the chosen front type through CSS, so the form also works without JavaScript. */}
         <div className={styles.fields}>
-          <label htmlFor="photo">Upload a photo<input id="photo" name={upload.id ? undefined : "photo"} type="file" accept="image/jpeg,image/png,image/webp,image/heic,.heic" onChange={(event) => void uploadPhoto(event.target.files?.[0])} /></label>
-          <label htmlFor="photoFit">Photo fit<select id="photoFit" name="photoFit" defaultValue="frame"><option value="frame">Festive frame</option><option value="cover">Fill the card</option><option value="full">Fit entire photo</option></select></label>
-          <label htmlFor="frameDesignId">Photo frame<select id="frameDesignId" name="frameDesignId">{frames.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}</select></label>
-          <label htmlFor="greetingLang">Greeting language<select id="greetingLang" name="greetingLang" defaultValue={language}>{languages.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}</select></label>
-          <label htmlFor="orientation">Orientation<select id="orientation" name="orientation" value={orientation} onChange={(event) => { setFit(null); setOrientation(event.target.value); }}><option value="landscape">Landscape</option><option value="portrait">Portrait</option></select></label>
+          <div className={`${styles.field} ${styles.photoOnly}`}>
+            <label htmlFor="photo">Upload a photo<input id="photo" name={upload.id ? undefined : "photo"} type="file" accept="image/jpeg,image/png,image/webp,image/heic,.heic" aria-describedby="photo-size" onChange={(event) => void uploadPhoto(event.target.files?.[0])} /></label>
+            <small id="photo-size" className={styles.hint}>{PHOTO_SIZE_HINT}</small>
+          </div>
+          <label htmlFor="frameDesignId" className={styles.photoOnly}>Photo frame<select id="frameDesignId" name="frameDesignId" defaultValue=""><option value="">No frame</option>{frames.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}</select></label>
+          <label htmlFor="photoFit" className={`${styles.photoOnly} ${styles.unframed}`}>Photo fit<select id="photoFit" name="photoFit" defaultValue="cover"><option value="cover">Fill the card</option><option value="full">Fit entire photo</option></select></label>
+          <label htmlFor="greetingLang" className={styles.designOnly}>Greeting language<select id="greetingLang" name="greetingLang" defaultValue={language}>{languages.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}</select></label>
+          <label htmlFor="orientation">Orientation<select id="orientation" name="orientation" value={orientation} onChange={(event) => { orientationChosen.current = true; setFit(null); setOrientation(event.target.value); }}><option value="landscape">Landscape</option><option value="portrait">Portrait</option></select></label>
+          <div className={`${styles.field} ${styles.photoOnly} ${styles.caption}`}>
+            <label htmlFor="photoGreeting" className={styles.check}><input id="photoGreeting" name="photoGreeting" type="checkbox" /> Add a greeting caption</label>
+            <label htmlFor="photoGreetingLang">Caption language<select id="photoGreetingLang" name="photoGreetingLang" defaultValue={language}>{languages.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}</select></label>
+          </div>
         </div>
         {upload.note && <p className={styles.hint} role="status">{upload.note}</p>}
       </fieldset>

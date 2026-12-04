@@ -42,7 +42,13 @@ export async function prepareFromForm(_previous: CreateState, form: FormData): P
         const uploaded = await createUpload({ mode, source: { type: "base64", data: Buffer.from(await photo.arrayBuffer()).toString("base64") } }, uploadContext);
         uploadId = uploaded.uploadId;
       }
-      front = { type: "photo", uploadId, fit: value("photoFit"), frameDesignId: value("frameDesignId"), greetingLang };
+      // A plain photo unless a frame template is chosen. The caption is opt-in: the design greeting select is ignored here.
+      const frameDesignId = value("frameDesignId");
+      const caption = value("photoGreeting") ? value("photoGreetingLang") : undefined;
+      front = {
+        type: "photo", uploadId, fit: frameDesignId ? "frame" : value("photoFit") === "full" ? "full" : "cover",
+        ...(frameDesignId && { frameDesignId }), ...(caption && { greetingLang: caption }),
+      };
     }
     const recipients = Array.from({ length: LIMITS.maxRecipients }, (_, index) => {
       const address = Object.fromEntries(addressFields.map((field) => [field, value(`recipient.${index}.${field}`)]));
