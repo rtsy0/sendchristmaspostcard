@@ -796,6 +796,7 @@ describe.skipIf(!hasDb)("machine payments (MPP) with Postgres and sandbox paymen
     const body = await response.json();
     expect(body.order).toMatchObject({ ref, status: "submitted", checkoutUrl: null });
     expect(response.headers.get("payment-receipt")).toBe(body.receipt);
+    expect(response.headers.get("cache-control")).toBe("no-store");
     expect(Receipt.deserialize(body.receipt)).toMatchObject({ method: "stripe", reference: "pi_mpp_fixture", status: "success" });
     const stored = (await readOrder(ref))!;
     expect(stored).toMatchObject({ paymentMethod: "mpp", stripePaymentIntentId: "pi_mpp_fixture", mppAttemptedAt: null, stripeCheckoutSessionId: sessionId });
@@ -880,6 +881,17 @@ describe.skipIf(!hasDb)("machine payments (MPP) with Postgres and sandbox paymen
     expect(f.payments.chargeSharedToken).toHaveBeenCalledTimes(1);
     expect(f.payments.findMppPayment).toHaveBeenCalledWith("test", ref, expect.any(Date));
     expect(await readOrder(ref)).toMatchObject({ status: "paid", paymentMethod: "mpp", stripePaymentIntentId: "pi_lost", mppAttemptedAt: null });
+  });
+
+  it("never charges a second token when a lost charge turns out not to match the order", async () => {
+    const f = mppSetup();
+    const { ref } = await f.prepared();
+    f.payments.chargeSharedToken.mockRejectedValueOnce(new SharedTokenChargeError("Stripe did not confirm the payment.", "unknown"));
+    expect((await f.pay(ref, await f.credential(ref))).status).toBe(402);
+    f.payments.findMppPayment.mockResolvedValueOnce({ id: "pi_lost_partial", status: "succeeded", amount: 600, currency: "eur" });
+    await expect(f.pay(ref, await f.credential(ref))).rejects.toMatchObject({ code: "order_not_payable" });
+    expect(f.payments.chargeSharedToken).toHaveBeenCalledTimes(1);
+    expect(await readOrder(ref)).toMatchObject({ status: "awaiting_payment", stripeRefundRequestedIntentId: "pi_lost_partial", mppAttemptedAt: null });
   });
 
   it("keeps the order payable after a declined token", async () => {

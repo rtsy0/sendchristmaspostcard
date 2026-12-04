@@ -728,6 +728,8 @@ export function createOrderService({
       if (order.mppAttemptedAt) {
         await reconcileMppAttempt(op, now(), true);
         if (order.status !== "awaiting_payment") throw alreadyPaid();
+        // A found payment that could not be applied leaves a refund pending: never charge a second token then.
+        if (!mppPayable(order, now())) throw unpayable();
       }
       if (order.stripeCheckoutSessionId) {
         await op.renew();
@@ -735,6 +737,7 @@ export function createOrderService({
         if (session.status === "complete") {
           await applyCheckoutPayment(op, order.mode, session, true);
           if (order.status !== "awaiting_payment") throw alreadyPaid();
+          if (!mppPayable(order, now())) throw unpayable();
           throw new AppError("order_not_payable", "A Checkout payment for this order is still processing.", { status: 409, retryable: true });
         }
       }
@@ -765,7 +768,9 @@ export function createOrderService({
   async function payWithMppHttp(ref: string, request: Request, _ctx: RequestContext, maxAmount?: number): Promise<Response> {
     const result = await payWithMpp(ref, { transport: "http", request }, maxAmount);
     if (result.kind === "receipt") {
-      return Response.json({ order: result.order, receipt: result.receipt }, { headers: result.headers });
+      const headers = new Headers(result.headers);
+      headers.set("Cache-Control", "no-store");
+      return Response.json({ order: result.order, receipt: result.receipt }, { headers });
     }
     const challenge = result.http!;
     const headers = new Headers(challenge.headers);
