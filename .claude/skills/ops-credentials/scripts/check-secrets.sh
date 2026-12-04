@@ -25,4 +25,6 @@ check openai_api_key '^sk-'
 check agentmail_api_key ""
 check mcp-registry-key.pem '^-----BEGIN'
 check mcp-registry-auth.txt '^v=MCPv1'
+check ora_ingest_key '^ora_sk_'
+check ora_salt ""
 printf 'vercel   '; npx -y vercel@latest whoami --token "$(cat "$S/vercel_token")" 2>&1 | grep -v -i token | tail -1
