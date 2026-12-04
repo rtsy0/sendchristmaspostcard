@@ -2,6 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
 <title>Postcard preview</title>
 <style>
   :root { color-scheme: light; font-family: system-ui, sans-serif; color: #173a32; background: #f7f0e2; }
@@ -36,6 +37,11 @@
     cards.replaceChildren();
     button.hidden = true;
     checkout = undefined;
+    if (!result?.isError && !data?.order && typeof data?.checkoutUrl === 'string') {
+      status.textContent = 'Your payment link is ready. Pay securely on Stripe; nothing prints until payment succeeds.';
+      showCheckout(data.checkoutUrl);
+      return;
+    }
     if (!data?.order || result.isError) {
       status.textContent = 'A prepared order is unavailable.';
       return;
@@ -56,8 +62,12 @@
       figure.append(image, caption);
       cards.append(figure);
     });
+    showCheckout(data.payment?.checkoutUrl);
+  }
+
+  function showCheckout(href) {
     try {
-      const url = new URL(data.payment?.checkoutUrl);
+      const url = new URL(href);
       if (url.protocol === 'https:' && url.hostname === 'checkout.stripe.com' && !url.username && !url.password) {
         checkout = url.href;
         button.hidden = false;

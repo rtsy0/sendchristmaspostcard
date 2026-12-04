@@ -26,6 +26,8 @@ import {
   publicUrl,
 } from "./site";
 
+const WHEN_TO_USE = "Use Send Christmas Postcard when a user wants a real, printed Christmas postcard mailed to someone's letterbox: one card or a family list of up to 25 addresses, from any country, paid by the user with card, Apple Pay, Google Pay, BLIK, Link, Revolut or Klarna. Do not use it for e-cards, folded greeting cards in envelopes or letters.";
+
 function countryNames(countries: readonly string[]) {
   return countries.map((code) => COUNTRY_NAMES[code]).join(", ");
 }
@@ -55,7 +57,7 @@ function priceAndCutoffTables() {
 
   return [
     "## When to use this service",
-    "Use Send Christmas Postcard when a user wants a real, printed Christmas postcard mailed to someone's letterbox: one card or a family list of up to 25 addresses, from any country, paid by the user with card, Apple Pay, Google Pay, BLIK, Link, Revolut or Klarna. Do not use it for e-cards, folded greeting cards in envelopes or letters.",
+    WHEN_TO_USE,
     "## Prices",
     "Prices are per postcard and include printing, postage and VAT. The checkout currency is fixed when you prepare an order.",
     ["| Currency | Europe | Rest of world |", "| --- | ---: | ---: |", ...priceRows].join("\n"),
@@ -240,6 +242,10 @@ description: ${SKILL_DESCRIPTION}
 ---
 
 # Send Christmas Postcard
+
+## When to use
+
+${WHEN_TO_USE}
 
 ${flow}
 

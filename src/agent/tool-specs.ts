@@ -10,36 +10,36 @@ export const PREVIEW_RESOURCE_URI = "ui://postcard-preview";
 
 export const TOOL_SPECS = {
   list_designs: {
-    title: "List postcard designs", description: "List original Christmas postcard designs and photo frames with thumbnail URLs.",
+    title: "List postcard designs", description: "Use first, when the user has not picked a front. Returns every original Christmas design and photo frame with id, name, tags, whether it prints a greeting, and a thumbnail URL to show the user.",
     inputSchema: z.object({}), outputSchema: DesignsResultSchema, annotations: ReadOnly, method: "GET", path: "/api/v1/designs",
   },
   upload_photo: {
-    title: "Upload a photo", description: "Upload a photo from a public HTTPS URL or base64 bytes. Select test or live mode explicitly.",
+    title: "Upload a photo", description: "Use only when the user wants their own photo on the front. Accepts a public HTTPS URL or base64 bytes (JPEG, PNG, WebP, HEIC, max 15 MB) and an explicit mode. Returns an uploadId for prepare_postcard, pixel size, a preview URL and quality warnings.",
     inputSchema: UploadInputSchema.extend({ idempotencyKey }), outputSchema: UploadResultSchema, annotations: Writes, method: "POST", path: "/api/v1/uploads",
   },
   quote_postcard: {
-    title: "Quote a postcard order", description: "Get the total, delivery estimates, and Christmas order-by dates for one card per destination.",
+    title: "Quote a postcard order", description: "Use before preparing, or whenever the user asks about price or timing. Takes one country per card and a currency; returns per-card prices (VAT and postage included), the total, order-by dates and whether each card will likely arrive before Christmas. Charges nothing.",
     inputSchema: QuoteInputSchema, outputSchema: QuoteSchema, annotations: ReadOnly, method: "POST", path: "/api/v1/quotes",
   },
   prepare_postcard: {
-    title: "Prepare a postcard order", description: "Prepare an order with an explicit mode, preview both sides, and get a hosted Stripe checkout link. Preparation does not charge or mail anything.",
+    title: "Prepare a postcard order", description: "Use once the design or photo, message, recipient addresses and mode are confirmed with the user. Returns the private order ref, front and per-recipient back previews to show the user, the locked quote, and a hosted Stripe checkoutUrl. Charges and mails nothing until the user pays.",
     inputSchema: PrepareInputSchema.extend({ idempotencyKey }), outputSchema: PreparedOrderSchema, annotations: Writes, method: "POST", path: "/api/v1/orders",
   },
   get_checkout_link: {
-    title: "Get a checkout link", description: "Get or refresh the Stripe checkout link for a payable order. Share it with the customer for payment.",
+    title: "Get a checkout link", description: "Use when the checkout link from prepare_postcard expired or was lost, for an order still awaiting payment. Returns a fresh hosted Stripe checkoutUrl and its expiry; give the URL to the user, who pays there.",
     inputSchema: OrderRefInput, outputSchema: CheckoutLinkSchema, annotations: { ...Writes, idempotentHint: true }, method: "POST", path: "/api/v1/orders/{ref}/checkout",
   },
   pay_with_mpp: {
-    title: "Pay using MPP", description: "Pay a prepared order using Machine Payments Protocol where enabled. Requires the customer's explicit confirmation and a maximum amount in minor units.",
+    title: "Pay using MPP", description: "Use only when you hold Machine Payments Protocol credentials and the user explicitly approved this exact payment. Requires confirm=true and maxAmount in minor units. Returns the paid order and a receipt. Fails with mpp_unavailable when not enabled; fall back to the checkout link.",
     inputSchema: OrderRefInput.extend({ confirm: z.literal(true), maxAmount: z.number().int().positive() }),
     outputSchema: z.object({ order: OrderViewSchema, receipt: z.string() }), annotations: { ...Writes, destructiveHint: true }, method: "POST", path: "/api/v1/orders/{ref}/pay",
   },
   get_order_status: {
-    title: "Get order status", description: "Read order and recipient status using a private order reference. The result omits names, addresses, and messages.",
+    title: "Get order status", description: "Use after payment, or when the user asks where their cards are. Takes the private order ref and returns the order status and each recipient's status (submitted, printed, mailed). Never returns names, addresses or messages.",
     inputSchema: OrderRefInput, outputSchema: OrderViewSchema, annotations: ReadOnly, method: "GET", path: "/api/v1/orders/{ref}",
   },
   cancel_order: {
-    title: "Cancel an order", description: "Request cancellation of an order using its private reference. Cards already in print may no longer be cancellable.",
+    title: "Cancel an order", description: "Use only when the user asks to cancel. Takes the private order ref; unpaid orders are cancelled and paid orders are refunded if they have not gone to print. Returns the updated order; fails with order_not_cancellable once printing has started.",
     inputSchema: OrderRefInput, outputSchema: OrderViewSchema, annotations: { ...Writes, destructiveHint: true, idempotentHint: true }, method: "POST", path: "/api/v1/orders/{ref}/cancel",
   },
 } as const;

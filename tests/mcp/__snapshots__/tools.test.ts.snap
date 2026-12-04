@@ -3,35 +3,35 @@
 exports[`lists eight annotated tools through Streamable HTTP within the schema budget 1`] = `
 [
   {
-    "description": "List original Christmas postcard designs and photo frames with thumbnail URLs.",
+    "description": "Use first, when the user has not picked a front. Returns every original Christmas design and photo frame with id, name, tags, whether it prints a greeting, and a thumbnail URL to show the user.",
     "name": "list_designs",
   },
   {
-    "description": "Upload a photo from a public HTTPS URL or base64 bytes. Select test or live mode explicitly.",
+    "description": "Use only when the user wants their own photo on the front. Accepts a public HTTPS URL or base64 bytes (JPEG, PNG, WebP, HEIC, max 15 MB) and an explicit mode. Returns an uploadId for prepare_postcard, pixel size, a preview URL and quality warnings.",
     "name": "upload_photo",
   },
   {
-    "description": "Get the total, delivery estimates, and Christmas order-by dates for one card per destination.",
+    "description": "Use before preparing, or whenever the user asks about price or timing. Takes one country per card and a currency; returns per-card prices (VAT and postage included), the total, order-by dates and whether each card will likely arrive before Christmas. Charges nothing.",
     "name": "quote_postcard",
   },
   {
-    "description": "Prepare an order with an explicit mode, preview both sides, and get a hosted Stripe checkout link. Preparation does not charge or mail anything.",
+    "description": "Use once the design or photo, message, recipient addresses and mode are confirmed with the user. Returns the private order ref, front and per-recipient back previews to show the user, the locked quote, and a hosted Stripe checkoutUrl. Charges and mails nothing until the user pays.",
     "name": "prepare_postcard",
   },
   {
-    "description": "Get or refresh the Stripe checkout link for a payable order. Share it with the customer for payment.",
+    "description": "Use when the checkout link from prepare_postcard expired or was lost, for an order still awaiting payment. Returns a fresh hosted Stripe checkoutUrl and its expiry; give the URL to the user, who pays there.",
     "name": "get_checkout_link",
   },
   {
-    "description": "Pay a prepared order using Machine Payments Protocol where enabled. Requires the customer's explicit confirmation and a maximum amount in minor units.",
+    "description": "Use only when you hold Machine Payments Protocol credentials and the user explicitly approved this exact payment. Requires confirm=true and maxAmount in minor units. Returns the paid order and a receipt. Fails with mpp_unavailable when not enabled; fall back to the checkout link.",
     "name": "pay_with_mpp",
   },
   {
-    "description": "Read order and recipient status using a private order reference. The result omits names, addresses, and messages.",
+    "description": "Use after payment, or when the user asks where their cards are. Takes the private order ref and returns the order status and each recipient's status (submitted, printed, mailed). Never returns names, addresses or messages.",
     "name": "get_order_status",
   },
   {
-    "description": "Request cancellation of an order using its private reference. Cards already in print may no longer be cancellable.",
+    "description": "Use only when the user asks to cancel. Takes the private order ref; unpaid orders are cancelled and paid orders are refunded if they have not gone to print. Returns the updated order; fails with order_not_cancellable once printing has started.",
     "name": "cancel_order",
   },
 ]

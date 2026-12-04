@@ -1,9 +1,10 @@
 import { randomBytes } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
-import { languageForPath, LOCALIZED_ROUTES } from "@/content/i18n/routes";
+import { languageForPath, localizedPath, LOCALIZED_ROUTES } from "@/content/i18n/routes";
 import { getMarkdownPage, MARKDOWN_PAGES } from "@/server/seo/content";
-import { markdownResponse } from "@/server/seo/responses";
-import { DISCOVERY_PATHS as PATHS } from "@/server/seo/site";
+import { localizedMarkdown, localizedRouteFor, localizedTwinPath } from "@/server/seo/localized";
+import { markdownResponse, textResponse } from "@/server/seo/responses";
+import { DISCOVERY_PATHS as PATHS, publicUrl } from "@/server/seo/site";
 import { isAdmin } from "@/server/security/admin";
 
 const discoveryLinks = [
@@ -56,31 +57,52 @@ function contentSecurityPolicy(nonce?: string) {
   ].join("; ");
 }
 
-/** Every two-segment HTML page. Anything else of that shape would hit the `[lang]/[slug]` (or `docs/[kind]`) catch and,
+/** One-segment pages and route prefixes. Anything else of that shape is a 404. */
+const KNOWN_ONE_SEGMENT = new Set(["agents", "auth", "contact", "create", "faq", "pricing", "admin", "mcp", "api"]);
+/** Every two-segment page. Anything else of that shape would hit the `[lang]/[slug]` (or `docs/[kind]`) catch and,
  *  with cacheComponents, stream a soft 404 with status 200, so the proxy answers it with a real 404 instead. */
-const KNOWN_TWO_SEGMENT_PAGES = new Set([
-  ...LOCALIZED_ROUTES.map(({ lang, slug }) => `/${lang}/${slug}`),
-  "/legal/imprint",
-  "/legal/privacy",
-  "/legal/terms",
-  "/docs/api",
-  "/docs/mcp",
+const KNOWN_TWO_SEGMENT = new Set([
+  ...LOCALIZED_ROUTES.flatMap(({ lang, slug }) => [`/${lang}/${slug}`, `/${lang}/${slug}.md`]),
+  ...["imprint", "privacy", "terms"].flatMap((doc) => [`/legal/${doc}`, `/legal/${doc}.md`]),
+  ...["api", "mcp"].flatMap((kind) => [`/docs/${kind}`, `/docs/${kind}.md`]),
 ]);
 /** First segments whose two-segment paths are served by route handlers or have their own guard. */
-const TWO_SEGMENT_PASSTHROUGH = new Set(["api", "o", "admin", "create", "_next"]);
+const TWO_SEGMENT_PASSTHROUGH = new Set(["api", "o", "admin", "create"]);
 
-function isUnknownTwoSegmentPage(pathname: string) {
-  const match = /^\/([^/.]+)\/([^/.]+)\/?$/.exec(pathname);
-  if (!match || TWO_SEGMENT_PASSTHROUGH.has(match[1])) return false;
-  return !KNOWN_TWO_SEGMENT_PAGES.has(`/${match[1]}/${match[2]}`);
+/** True for paths no page serves. Files (other than .md twins) and deeper paths are left to the framework. */
+export function isUnknownPage(pathname: string) {
+  const path = pathname.length > 1 ? pathname.replace(/\/$/, "") : pathname;
+  const one = /^\/([^/.]+)$/.exec(path);
+  if (one) return !KNOWN_ONE_SEGMENT.has(one[1]) && !one[1].startsWith("_");
+  const two = /^\/([^/.]+)\/([^/.]+(?:\.md)?)$/.exec(path);
+  if (!two || two[1].startsWith("_")) return false;
+  if (TWO_SEGMENT_PASSTHROUGH.has(two[1]) && !two[2].endsWith(".md")) return false;
+  return !KNOWN_TWO_SEGMENT.has(path);
 }
+
+const NOT_FOUND_MARKDOWN = `# Not found
+
+There is no page at this address.
+
+- Home: https://sendchristmaspostcard.com/
+- For AI agents: https://sendchristmaspostcard.com/llms.txt
+- REST API: https://sendchristmaspostcard.com/openapi.json
+- MCP server: https://sendchristmaspostcard.com/mcp
+`;
+
+/** Internal path with no route: rewriting to it renders the app's HTML not-found page with status 404. */
+const NOT_FOUND_REWRITE = "/__not-found";
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  if (isUnknownTwoSegmentPage(pathname)) {
-    return new Response("# Not found\n\nThis page does not exist. Start at https://sendchristmaspostcard.com/ or read /llms.txt.\n", {
+  const accept = request.headers.get("accept") ?? "";
+  const isRead = request.method === "GET" || request.method === "HEAD";
+  const unknown = isUnknownPage(pathname);
+  // Agents (and dotted .md paths, which never render HTML) get a markdown 404; browsers get the HTML 404 page below.
+  if (unknown && (!accept.toLowerCase().includes("text/html") || pathname.includes("."))) {
+    return textResponse(request.method === "HEAD" ? null : NOT_FOUND_MARKDOWN, "text/markdown", {
       status: 404,
-      headers: { "Content-Type": "text/markdown; charset=utf-8", "Cache-Control": "no-store" },
+      headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" },
     });
   }
   if (pathname.startsWith("/o/") && !/^\/o\/scp_(test|live)_[a-f0-9]{32}$/.test(pathname)) {
@@ -93,35 +115,51 @@ export function proxy(request: NextRequest) {
     return new Response(null, { status: configured ? 401 : 503, headers });
   }
   const page = getMarkdownPage(pathname);
-  const isRead = request.method === "GET" || request.method === "HEAD";
-  const accept = request.headers.get("accept") ?? "";
-  const serveMarkdown = page && isRead
+  const localized = unknown ? undefined : localizedRouteFor(pathname);
+  const wantsMarkdown = isRead
     && (prefersMarkdown(accept) || agentWantsMarkdown(request.headers.get("user-agent") ?? "", accept));
+  const serveMarkdown = Boolean(page && wantsMarkdown);
+  if (localized && isRead && (localized.twin || wantsMarkdown)) {
+    return textResponse(request.method === "HEAD" ? null : localizedMarkdown(localized.route), "text/markdown", {
+      headers: {
+        Vary: "Accept, User-Agent",
+        Link: `<${publicUrl(localizedPath(localized.route.lang))}>; rel="canonical"`,
+        "Cache-Control": "public, max-age=0, must-revalidate",
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
+  }
   const mayRenderHtml = !serveMarkdown && pathname !== PATHS.mcp && !pathname.startsWith("/api/")
     && !pathname.startsWith("/.well-known/") && !pathname.startsWith("/_next/") && !/\.[^/]+$/.test(pathname);
   const nonce = mayRenderHtml ? randomBytes(16).toString("base64") : undefined;
   const csp = contentSecurityPolicy(nonce);
 
   let response: Response;
-  if (serveMarkdown) {
+  if (serveMarkdown && page) {
     response = markdownResponse(page, request.method === "HEAD");
   } else if (nonce) {
     const headers = new Headers(request.headers);
     headers.set("x-nonce", nonce);
     headers.set("x-site-lang", languageForPath(pathname));
     headers.set("Content-Security-Policy", csp);
-    response = NextResponse.next({ request: { headers } });
+    response = unknown
+      ? NextResponse.rewrite(new URL(NOT_FOUND_REWRITE, request.url), { request: { headers } })
+      : NextResponse.next({ request: { headers } });
   } else {
     response = NextResponse.next();
   }
 
+  if (localized) {
+    response.headers.append("Link", `<${localizedTwinPath(localized.route)}>; rel="alternate"; type="text/markdown"`);
+    response.headers.append("Vary", "Accept, User-Agent");
+  }
   if (page) {
     const twin = MARKDOWN_PAGES[page].twin;
     response.headers.append("Link", `<${twin}>; rel="alternate"; type="text/markdown"`);
     response.headers.append("Link", discoveryLinks);
     if (!serveMarkdown) response.headers.append("Vary", "Accept, User-Agent");
   }
-  if (page || nonce) {
+  if (page || localized || nonce) {
     // The App Router can replace Vary on HTML, and a response nonce must stay request-specific.
     response.headers.set("Cache-Control", "private, no-store");
   }

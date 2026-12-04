@@ -1,6 +1,8 @@
 import { NextRequest } from "next/server";
 import { describe, expect, it } from "vitest";
-import { proxy } from "@/proxy";
+import { readdirSync } from "node:fs";
+import path from "node:path";
+import { isUnknownPage, proxy } from "@/proxy";
 
 const origin = "https://sendchristmaspostcard.com";
 
@@ -37,9 +39,10 @@ describe("discovery proxy", () => {
   it.each(["/legal/nope", "/designs/nope", "/docs/nope", "/mcp/nope", "/pricing/x", "/fr/wrong-slug"])(
     "returns a real 404 for unknown two-segment page %s",
     (path) => {
-      const response = proxy(new NextRequest(origin + path));
+      const response = proxy(new NextRequest(origin + path, { headers: { Accept: "application/json" } }));
       expect(response.status).toBe(404);
       expect(response.headers.get("cache-control")).toBe("no-store");
+      expect(response.headers.get("content-type")).toBe("text/markdown; charset=utf-8");
     },
   );
 
@@ -50,6 +53,35 @@ describe("discovery proxy", () => {
       expect(response.status).not.toBe(404);
     },
   );
+
+  it("never treats a real page or route handler as unknown", () => {
+    const samples: Record<string, string> = { "[lang]": "pl", "[slug]": "kartki-swiateczne", "[kind]": "api", "[ref]": "scp_test_" + "0".repeat(32), "[id]": "robin", "[image]": "thumb.png", "[provider]": "lob", "[mode]": "test", "[...path]": "x" };
+    const root = path.join(process.cwd(), "src/app");
+    const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+      entry.isDirectory() ? walk(path.join(dir, entry.name)) : /^(page\.tsx|route\.ts)$/.test(entry.name) ? [dir] : []);
+    const paths = walk(root).map((dir) => "/" + path.relative(root, dir).split(path.sep)
+      .filter((segment) => segment && !/^\(.*\)$/.test(segment)).map((segment) => samples[segment] ?? segment).join("/"));
+    expect(paths.length).toBeGreaterThan(30);
+    for (const route of paths) expect(isUnknownPage(route), route).toBe(false);
+  });
+
+  it("serves localized markdown twins and agent-friendly 404s", async () => {
+    const twin = proxy(new NextRequest(origin + "/pl/kartki-swiateczne.md"));
+    expect(twin.status).toBe(200);
+    expect(twin.headers.get("content-type")).toBe("text/markdown; charset=utf-8");
+    expect(await twin.text()).toContain("# Kartki świąteczne wysyłane pocztą");
+    const negotiated = proxy(new NextRequest(origin + "/de/weihnachtskarten-verschicken", { headers: { Accept: "text/markdown" } }));
+    expect(negotiated.headers.get("content-type")).toBe("text/markdown; charset=utf-8");
+    const html = proxy(new NextRequest(origin + "/pl/kartki-swiateczne", { headers: { Accept: "text/html" } }));
+    expect(html.headers.get("link")).toContain('</pl/kartki-swiateczne.md>; rel="alternate"; type="text/markdown"');
+    const agent404 = proxy(new NextRequest(origin + "/no-such-page", { headers: { Accept: "*/*" } }));
+    expect(agent404.status).toBe(404);
+    expect(await agent404.text()).toContain("/llms.txt");
+    expect(proxy(new NextRequest(origin + "/pl/nope.md", { headers: { Accept: "text/html" } })).status).toBe(404);
+    const browser404 = proxy(new NextRequest(origin + "/legal/nope", { headers: { Accept: "text/html" } }));
+    expect(browser404.headers.get("x-middleware-rewrite")).toContain("/__not-found");
+    expect(browser404.headers.get("content-security-policy")).toContain("nonce-");
+  });
 
   it("keeps the query and method of unrelated requests on their normal path", () => {
     const response = proxy(new NextRequest(origin + "/api/v1/orders?test=true", {

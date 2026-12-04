@@ -74,12 +74,13 @@ export function registerPostcardTools(server: McpServer, context: RequestContext
     const { title, description, inputSchema, outputSchema, annotations } = TOOL_SPECS[name];
     server.registerTool(name, {
       title, description, inputSchema, outputSchema, annotations,
-      _meta: name === "prepare_postcard" ? ui : undefined,
+      _meta: name === "prepare_postcard" || name === "get_checkout_link" ? ui : undefined,
     }, async (input: Record<string, unknown>) => {
       try {
         await limitTool(name, context, input);
         const structured = await execute(name, input, context);
         const text = { type: "text" as const, text: JSON.stringify(structured) };
+        if (name === "get_checkout_link") return { structuredContent: structured, content: [text], _meta: ui };
         if (name !== "prepare_postcard") return { structuredContent: structured, content: [text] };
         const images = await previewImages(structured as PreparedOrder).catch(() => []);
         return { structuredContent: structured, content: [text, ...images], _meta: ui };

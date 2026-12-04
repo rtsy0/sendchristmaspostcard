@@ -1,0 +1,41 @@
+/** Markdown twins of the localized landing pages (/pl/kartki-swiateczne.md and Accept: text/markdown). */
+import { localizedCopy } from "@/content/i18n";
+import { LOCALIZED_ROUTES } from "@/content/i18n/routes";
+import { PRICES } from "@/core/constants";
+import { cutoffFor } from "@/core/cutoffs";
+import { formatMoney } from "@/core/money";
+import { publicUrl } from "./site";
+
+type LocalizedRoute = (typeof LOCALIZED_ROUTES)[number];
+
+/** The localized route for `/xx/slug` (HTML page) or `/xx/slug.md` (markdown twin). */
+export function localizedRouteFor(pathname: string): { route: LocalizedRoute; twin: boolean } | undefined {
+  const match = /^\/([a-z]{2})\/([^/]+?)(\.md)?\/?$/.exec(pathname);
+  if (!match) return undefined;
+  const route = LOCALIZED_ROUTES.find(({ lang, slug }) => lang === match[1] && slug === match[2]);
+  return route ? { route, twin: Boolean(match[3]) } : undefined;
+}
+
+export function localizedTwinPath(route: LocalizedRoute) {
+  return `/${route.lang}/${route.slug}.md`;
+}
+
+export function localizedMarkdown(route: LocalizedRoute) {
+  const copy = localizedCopy[route.lang];
+  const price = formatMoney(PRICES[route.currency].europe, route.currency, route.locale);
+  const deadline = new Intl.DateTimeFormat(route.locale, { month: "long", day: "numeric", timeZone: "Europe/Warsaw" })
+    .format(cutoffFor(route.country).orderBy);
+  const faq = copy.faq.map(([question, answer]) => `### ${question}\n\n${answer}`).join("\n\n");
+  return [
+    `---\ntitle: ${JSON.stringify(copy.title)}\ndescription: ${JSON.stringify(copy.lead)}\nlang: ${route.lang}\n---`,
+    `# ${copy.title}`,
+    copy.lead,
+    `${copy.price}: **${price}**`,
+    `${copy.cutoff} **${deadline}, 23:59 CET**.`,
+    `[${copy.action}](${publicUrl(`/create?lang=${route.lang}`)})`,
+    `## ${copy.faqTitle}`,
+    faq,
+    "---",
+    `For AI agents (English): ${publicUrl("/llms.txt")} · OpenAPI ${publicUrl("/openapi.json")} · MCP ${publicUrl("/mcp")}`,
+  ].join("\n\n") + "\n";
+}
