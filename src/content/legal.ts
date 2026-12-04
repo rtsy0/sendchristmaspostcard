@@ -24,7 +24,7 @@ ${BRAND} (${DOMAIN}) is run by ${OWNER.legalName}, ${OWNER_REGISTER}, tax ID (NI
 
 ## 1. What we do
 
-We print the postcards you design and post them to the addresses you give us. Printing and posting are carried out by our fulfilment partner in the Netherlands. A contract is formed when your payment is confirmed. If you use an AI agent, you are responsible for the orders it places for you.
+We print the postcards you design and post them to the addresses you give us. Printing and posting are carried out by our fulfilment partners: in the United States for US addresses, in the United Kingdom for UK addresses and in the Netherlands for every other destination. A contract is formed when your payment is confirmed. If you use an AI agent, you are responsible for the orders it places for you.
 
 ## 2. Prices and payment
 
@@ -40,7 +40,7 @@ You write the message, choose the design or upload the photo, and give us the ad
 - hate speech, or sexual or violent content
 - other people's sensitive personal data
 - material that infringes anyone's copyright, trademark or other rights
-- anything illegal in Poland, in the country of printing (the Netherlands) or in the recipient's country
+- anything illegal in Poland, in the country of printing (the Netherlands, the United Kingdom or the United States) or in the recipient's country
 
 We review orders before printing. We may hold, refuse or cancel any card that breaks these rules. Any card we refuse is refunded.
 
@@ -101,9 +101,9 @@ We do not use advertising or tracking cookies.
 We share data only with service providers who process it on our behalf under data processing agreements:
 
 - **Stripe** (payments): Stripe Payments Europe, Ltd., Ireland.
-- **print.one** (printing and posting): the Netherlands. It receives the print file and the recipient's name and postal address.
-- **Lob** (printing and posting US cards, when used): it receives the print file and the recipient's name and postal address.
-- **Stannp** (printing and posting UK cards, when used): it receives the print file and the recipient's name and postal address.
+- **print.one** (printing and posting cards to every other country): the Netherlands. It receives the print file and the recipient's name and postal address.
+- **Lob** (printing and posting cards to the United States): the USA. It receives the print file and the recipient's name and postal address.
+- **Stannp** (printing and posting cards to the United Kingdom): the United Kingdom. It receives the print file and the recipient's name and postal address.
 - **Vercel** (website hosting and file storage): Vercel Inc., USA.
 - **Neon** (database): Neon, Inc., USA, with data stored in the EU (Frankfurt).
 - **OpenAI** (automated content moderation, only if enabled): OpenAI, L.L.C., USA. We send the message text, the from line and any photo for moderation. The service never sends recipient names or addresses to OpenAI.

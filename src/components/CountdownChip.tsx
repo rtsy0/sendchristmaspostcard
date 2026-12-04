@@ -4,8 +4,8 @@ import { DaysLeft } from "./DaysLeft";
 import styles from "./CountdownChip.module.css";
 
 /**
- * "Order by Dec 16 for Germany & UK". The sentence is static, server-rendered text from
- * CUTOFF_RULES; the days-left count is added in the browser.
+ * "Order by Dec 16 for Germany & UK". The sentence is static, server-rendered text from the
+ * per-supplier cutoff rules; the days-left count is added in the browser.
  */
 export function CountdownChip({ tone = "light" }: { tone?: "light" | "dark" }) {
   const { label, orderBy } = HEADLINE_CUTOFF;

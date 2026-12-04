@@ -4,16 +4,13 @@ import {
   BLOCKED_COUNTRIES,
   CHRISTMAS_YEAR,
   CURRENCIES,
-  CUTOFF_RULES,
   LIMITS,
-  LOCAL_CUTOFF_RULES,
-  LOCAL_ROUTES,
   PRICES,
   PRINT_SPECS,
 } from "@/core/constants";
 import { COUNTRY_NAMES } from "@/core/countries";
 import { formatMoney } from "@/core/money";
-import { formatPrice } from "@/lib/display";
+import { cutoffRows, formatPrice } from "@/lib/display";
 import {
   CONTACT_EMAIL,
   DESCRIPTION,
@@ -43,19 +40,10 @@ function priceAndCutoffTables() {
   const priceRows = CURRENCIES.map((currency) =>
     `| ${currency} | ${formatPrice(PRICES[currency].europe, currency)} | ${formatPrice(PRICES[currency].world, currency)} |`,
   );
-  const baselineCutoffs = CUTOFF_RULES.map(({ countries, orderBy, deliveryDays }) => {
-    const destination = typeof countries !== "string"
-      ? countryNames(countries)
-      : countries === "europe-rest" ? "Other European destinations" : "Other worldwide destinations";
-    return `| ${destination} | ${orderBy} | ${deliveryDays.join("–")} |`;
+  const cutoffRowsMd = cutoffRows().map(({ label, countries, key, printedIn, orderBy, deliveryDays }) => {
+    const destination = key.endsWith("-rest") ? `${label} (${countries[0]})` : label;
+    return `| ${destination} | ${orderBy} | ${deliveryDays.join("–")} | ${printedIn} |`;
   });
-  const localCutoffs = LOCAL_ROUTES.flatMap(({ provider, countries, formats }) =>
-    LOCAL_CUTOFF_RULES[provider]
-      .filter((rule) => rule.countries.some((country) => countries.includes(country)))
-      .map(({ countries, orderBy, deliveryDays }) =>
-        `| ${countryNames(countries)} (${formats.map((format) => format.toUpperCase()).join(", ")}) | ${orderBy} | ${deliveryDays.join("–")} |`,
-      ),
-  );
 
   return [
     "## When to use this service",
@@ -64,14 +52,12 @@ function priceAndCutoffTables() {
     "Prices are per postcard and include printing, postage and VAT. The checkout currency is fixed when you prepare an order.",
     ["| Currency | Europe | Rest of world |", "| --- | ---: | ---: |", ...priceRows].join("\n"),
     `## Christmas ${CHRISTMAS_YEAR} order-by dates`,
-    "Order by 23:59 Europe/Warsaw on the listed date for likely delivery before Christmas. Delivery estimates are business days after printing.",
+    "Order by 23:59 Europe/Warsaw on the listed date for likely delivery before Christmas. Each destination is printed by one supplier: the United States in the US (Lob, USPS First-Class), the United Kingdom in the UK (Stannp), everything else in the Netherlands (print.one, PostNL). Delivery estimates are working days after printing. The order's quote gives its current estimate.",
     [
-      "| Destination | Order by | Delivery estimate |",
-      "| --- | --- | --- |",
-      ...baselineCutoffs,
+      "| Destination | Order by | Delivery estimate (working days) | Printed in |",
+      "| --- | --- | --- | --- |",
+      ...cutoffRowsMd,
     ].join("\n"),
-    "These cutoffs apply when the local print route is active for the destination and format. The estimates include local print time. The order's quote gives its current estimate.",
-    ["| Local route | Order by | Delivery estimate |", "| --- | --- | --- |", ...localCutoffs].join("\n"),
     `Service is unavailable for ${countryNames(BLOCKED_COUNTRIES)}.`,
   ].join("\n\n");
 }

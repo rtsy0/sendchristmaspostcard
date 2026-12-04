@@ -45,7 +45,9 @@ export default function PricingPage() {
             </h2>
             <p>
               Order by 23:59 Polish time (CET) on the date for your recipient&apos;s country and the card will likely
-              arrive before Christmas. Cards are printed every working morning and posted the same day.
+              arrive before Christmas. Cards to the US are printed in the US and cards to the UK in the UK, so they
+              go out in the local post. Everything else is printed in the Netherlands every working morning and
+              posted the same day.
             </p>
             <p>After the date you can still order. The card may arrive after Christmas, just in time for New Year.</p>
           </div>

@@ -1,16 +1,18 @@
 /**
  * Display helpers for prices, countries and cutoffs. Pure functions over the shared
- * constants; every number shown on the site comes from PRICES / CUTOFF_RULES.
+ * constants; every number shown on the site comes from PRICES and the per-supplier cutoff rules
+ * (christmasCutoffs: US → Lob, GB → Stannp, everywhere else print.one).
  */
 import {
   BLOCKED_COUNTRIES,
-  CUTOFF_RULES,
   CURRENCIES,
   PRICES,
   type Currency,
   type Lang,
+  type ProviderName,
   type Zone,
 } from "@/core/constants";
+import { christmasCutoffs, cutoffFor, plannedProvider } from "@/core/cutoffs";
 
 const CURRENCY_LOCALE: Record<Currency, string> = {
   EUR: "en-IE",
@@ -85,7 +87,11 @@ export function orderByInstant(isoDay: string): string {
 export type CutoffRow = {
   key: string;
   label: string;
+  /** Country names, or for the "rest" rows a one-line description of what they cover. */
   countries: string[];
+  /** Where the cards are printed. */
+  printedIn: string;
+  provider: ProviderName;
   orderBy: string;
   deliveryDays: [number, number];
 };
@@ -97,44 +103,37 @@ const REST_LABELS = {
 
 const REST_NOTES = {
   "europe-rest": "Every other EU and EEA country, plus the rest of geographic Europe",
-  "world-rest": "United States, Canada, Australia, New Zealand and everywhere else we deliver",
+  "world-rest": "Canada, Australia, New Zealand and everywhere else we deliver",
 } as const;
 
-/** Cutoff table rows with readable country names. */
+export const PRINTED_IN: Record<ProviderName, string> = {
+  printone: "the Netherlands",
+  stannp: "the UK",
+  lob: "the US",
+};
+
+/** Cutoff table rows with readable country names, each under the supplier that prints it. */
 export function cutoffRows(): CutoffRow[] {
-  return CUTOFF_RULES.map((rule) => {
-    if (typeof rule.countries === "string") {
-      return {
-        key: rule.countries,
-        label: REST_LABELS[rule.countries],
-        countries: [REST_NOTES[rule.countries]],
-        orderBy: rule.orderBy,
-        deliveryDays: rule.deliveryDays,
-      };
+  return christmasCutoffs().map(({ countries, provider, orderBy, deliveryDays }) => {
+    const common = { provider, printedIn: PRINTED_IN[provider], orderBy, deliveryDays };
+    if (typeof countries === "string") {
+      return { key: countries, label: REST_LABELS[countries], countries: [REST_NOTES[countries]], ...common };
     }
-    const names = rule.countries.map((c) => countryName(c));
-    return {
-      key: rule.countries.join("-"),
-      label: joinNames(names),
-      countries: names,
-      orderBy: rule.orderBy,
-      deliveryDays: rule.deliveryDays,
-    };
+    const names = countries.map((c) => countryName(c));
+    return { key: `${provider}-${countries.join("-")}`, label: joinNames(names), countries: names, ...common };
   });
 }
 
-/** The cutoff rule covering `code` (explicit lists first, then the Europe/world fallbacks). */
-export function cutoffForCountry(code: string, zone: Zone) {
-  const explicit = CUTOFF_RULES.find((r) => Array.isArray(r.countries) && (r.countries as readonly string[]).includes(code));
-  if (explicit) return explicit;
-  const fallback = zone === "europe" ? "europe-rest" : "world-rest";
-  return CUTOFF_RULES.find((r) => r.countries === fallback)!;
+/** The order-by day (YYYY-MM-DD, Europe/Warsaw) for `code` on its planned supplier. */
+function orderByDay(code: string): string {
+  const instant = cutoffFor(code, plannedProvider(code)).orderBy;
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Warsaw" }).format(instant);
 }
 
-/** The headline cutoff shown on the landing page: Germany & the UK. */
+/** The headline cutoff shown on the landing page: Germany, joined by the UK when the dates match. */
 export const HEADLINE_CUTOFF = (() => {
-  const rule = cutoffForCountry("DE", "europe");
-  return { label: "Germany & UK", orderBy: rule.orderBy };
+  const orderBy = orderByDay("DE");
+  return { label: orderByDay("GB") === orderBy ? "Germany & UK" : "Germany", orderBy };
 })();
 
 export const BLOCKED_COUNTRY_NAMES = BLOCKED_COUNTRIES.map((c) => countryName(c));

@@ -1,6 +1,6 @@
-import { BLOCKED_COUNTRIES, LOCAL_CUTOFF_RULES, LOCAL_ROUTES, PRICES, ZONES, type Zone } from "@/core/constants";
+import { BLOCKED_COUNTRIES, PRICES, ZONES, type Zone } from "@/core/constants";
 import { COUNTRY_NAMES, zoneFor } from "@/core/countries";
-import { cutoffFor } from "@/core/cutoffs";
+import { cutoffFor, plannedProvider } from "@/core/cutoffs";
 import type { DesignSummary } from "@/core/schemas";
 import { OWNER } from "@/content/legal";
 import type { FaqEntry } from "./content";
@@ -83,13 +83,8 @@ function euros(minor: number) {
 
 function shippingDetails(zone: Zone) {
   const countries = destinations.filter((country) => zoneFor(country) === zone);
-  const baseline = countries.map((country) => cutoffFor(country).deliveryDays);
-  const local = LOCAL_ROUTES.flatMap(({ provider }) =>
-    LOCAL_CUTOFF_RULES[provider]
-      .filter(({ countries: routeCountries }) => routeCountries.some((country) => countries.includes(country)))
-      .map(({ deliveryDays }) => deliveryDays),
-  );
-  const deliveryDays = [...baseline, ...local].flat();
+  // Each destination's estimate from the supplier that prints it (US → Lob, GB → Stannp, else print.one).
+  const deliveryDays = countries.flatMap((country) => cutoffFor(country, plannedProvider(country)).deliveryDays);
   return {
     "@type": "OfferShippingDetails",
     shippingDestination: { "@type": "DefinedRegion", addressCountry: countries },

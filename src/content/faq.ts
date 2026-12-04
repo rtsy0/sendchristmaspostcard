@@ -44,7 +44,7 @@ You can still order after that. Your card is printed and posted the same way, bu
   },
   {
     q: "How long does delivery take?",
-    a: `Cards are printed in the Netherlands every working morning and handed to the post the same day. After printing, delivery usually takes:
+    a: `Each card is printed close to its recipient. Cards to the United States are printed in the US and posted with USPS First-Class Mail. Cards to the United Kingdom are printed and posted in the UK. Everything else is printed in the Netherlands every working morning and handed to PostNL the same day. After printing, delivery usually takes:
 
 ${deliveryList}
 

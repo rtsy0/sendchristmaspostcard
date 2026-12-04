@@ -69,11 +69,11 @@ describe("discovery routes", () => {
     expect(await response.text()).not.toBe("");
   });
 
-  it("discloses conditional printing processors and the exact moderation fields in the privacy notice", async () => {
+  it("discloses each printing processor with its destinations and the exact moderation fields in the privacy notice", async () => {
     const privacy = await getRoute(getPrivacy, "/legal/privacy.md").text();
     expect(privacy).toMatch(/\*\*print\.one\*\*.*printing and posting/i);
-    expect(privacy).toMatch(/\*\*Lob\*\*.*US cards.*when used/i);
-    expect(privacy).toMatch(/\*\*Stannp\*\*.*UK cards.*when used/i);
+    expect(privacy).toMatch(/\*\*Lob\*\*.*cards to the United States\): the USA/i);
+    expect(privacy).toMatch(/\*\*Stannp\*\*.*cards to the United Kingdom\): the United Kingdom/i);
     expect(privacy).toMatch(/\*\*OpenAI\*\*.*message text, the from line and any photo.*never sends recipient names or addresses/i);
     expect(privacy).toContain(`${OWNER.legalName}, registered in Poland's business register (CEIDG), tax ID (NIP) ${OWNER.nip}`);
     expect(privacy).not.toContain("[[OWNER");
@@ -86,7 +86,7 @@ describe("discovery routes", () => {
     expect(body).toContain("4242 4242 4242 4242");
   });
 
-  it("describes baseline and conditional local Christmas pricing and cutoffs", async () => {
+  it("describes Christmas pricing and one per-supplier cutoff table", async () => {
     const pricing = await getRoute(getPricing, "/pricing.md").text();
     expect(pricing).toMatch(/EUR\s*\|\s*€3\.25\s*\|\s*€3\.49/);
     // Same whole-amount formatting as the HTML price table: no ".00" on whole amounts.
@@ -94,8 +94,12 @@ describe("discovery routes", () => {
     expect(pricing).toMatch(/\| DKK \| 29\skr\. \| 32\skr\. \|/);
     expect(pricing).toMatch(/\| SEK \| 39\skr \| 45\skr \|/);
     expect(pricing).not.toMatch(/\d[.,]00\b/);
-    expect(pricing).toMatch(/United States.*2026-12-11.*5–9/);
-    expect(pricing).toMatch(/United Kingdom.*2026-12-16.*3–5/);
+    expect(pricing).toMatch(/\| United States \| 2026-12-11 \| 5–7 \| the US \|/);
+    expect(pricing).toMatch(/\| United Kingdom \| 2026-12-16 \| 3–5 \| the UK \|/);
+    expect(pricing).toMatch(/\| Belgium, Luxembourg, Germany & Ireland \| 2026-12-16 \| 2–4 \| the Netherlands \|/);
+    // The US and the UK appear once each: never also under a print.one row.
+    expect(pricing.match(/United States/g)).toHaveLength(2); // the row and the supplier sentence
+    expect(pricing).not.toMatch(/Local route/);
     expect(pricing).toContain("23:59 Europe/Warsaw");
   });
 

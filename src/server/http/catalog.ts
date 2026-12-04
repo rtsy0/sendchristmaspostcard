@@ -11,8 +11,10 @@ export const PricesResultSchema = z.object({ taxIncluded: z.literal(true), price
 const cutoffFields = { orderBy: z.string().date(), deliveryDays: z.array(z.number().int()).length(2).describe("[min, max] business days after the print run.") };
 export const CutoffsResultSchema = z.object({
   timeZone: z.literal("Europe/Warsaw"),
-  cutoffs: z.array(z.object({ countries: z.union([z.array(z.string()), z.enum(["europe-rest", "world-rest"])]), ...cutoffFields })),
-  local: z.array(z.object({ provider: z.enum(["lob", "stannp"]), countries: z.array(z.string()), formats: z.array(FormatSchema), ...cutoffFields })),
+  cutoffs: z.array(z.object({ countries: z.union([z.array(z.string()), z.enum(["europe-rest", "world-rest"])]), ...cutoffFields }))
+    .describe("print.one (Netherlands) rules. Countries listed under `local` are printed locally instead; these rules apply to them only if that route is unavailable."),
+  local: z.array(z.object({ provider: z.enum(["lob", "stannp"]), countries: z.array(z.string()), formats: z.array(FormatSchema), ...cutoffFields }))
+    .describe("Local print routes in use: US → Lob (printed in the US), GB → Stannp (printed in the UK). These dates replace the print.one rule for those countries."),
 });
 
 export function catalogDesigns() {

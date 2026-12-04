@@ -1,7 +1,7 @@
 import { cutoffRows, longDate, orderByInstant } from "@/lib/display";
 import styles from "./Tables.module.css";
 
-/** Christmas order-by dates and delivery estimates per destination, read from CUTOFF_RULES. */
+/** Christmas order-by dates and delivery estimates per destination, each under the supplier that prints it. */
 export function CutoffTable({ caption }: { caption?: string }) {
   const rows = cutoffRows();
   return (
@@ -26,6 +26,7 @@ export function CutoffTable({ caption }: { caption?: string }) {
               <th scope="row">
                 {r.label}
                 {r.key.endsWith("-rest") && <span className={styles.sub}>{r.countries[0]}</span>}
+                {r.provider !== "printone" && <span className={styles.sub}>Printed in {r.printedIn}</span>}
               </th>
               <td>
                 <time dateTime={orderByInstant(r.orderBy)} className={styles.date}>

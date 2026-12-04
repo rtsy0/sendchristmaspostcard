@@ -43,7 +43,7 @@ export function SiteFooter() {
           <div className={styles.brand}>
             <LogoMark holeColor="#0b271f" size={36} />
             <p className={styles.name}>{BRAND}</p>
-            <p className={styles.tag}>Real postcards, printed in the Netherlands and posted worldwide.</p>
+            <p className={styles.tag}>Real postcards, printed in the Netherlands, the UK or the US and posted worldwide.</p>
             <p className={styles.tag}>
               <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
             </p>

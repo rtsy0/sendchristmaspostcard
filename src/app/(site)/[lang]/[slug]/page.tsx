@@ -7,7 +7,7 @@ import { designThumbnail } from "@/content/designs";
 import { localizedCopy } from "@/content/i18n";
 import { languageAlternates, localizedPath, LOCALIZED_ROUTES } from "@/content/i18n/routes";
 import { PRICES } from "@/core/constants";
-import { cutoffFor } from "@/core/cutoffs";
+import { cutoffFor, plannedProvider } from "@/core/cutoffs";
 import { formatPrice } from "@/lib/display";
 import { pageMetadata } from "@/lib/site";
 import styles from "./locale.module.css";
@@ -41,7 +41,7 @@ export default async function LocalizedLanding({ params }: PageProps<"/[lang]/[s
   const copy = localizedCopy[route.lang];
   const price = formatPrice(PRICES[route.currency].europe, route.currency, route.locale);
   const deadline = new Intl.DateTimeFormat(route.locale, { month: "long", day: "numeric", timeZone: "Europe/Warsaw" })
-    .format(cutoffFor(route.country).orderBy);
+    .format(cutoffFor(route.country, plannedProvider(route.country)).orderBy);
   return (
     <>
       <PageHeader title={copy.title} lead={copy.lead}>
