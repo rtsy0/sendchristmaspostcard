@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getMarkdownPage, MARKDOWN_PAGES } from "@/server/seo/content";
 import { markdownResponse } from "@/server/seo/responses";
 import { DISCOVERY_PATHS as PATHS } from "@/server/seo/site";
+import { isAdmin } from "@/server/security/admin";
 
 const discoveryLinks = [
   `<${PATHS.openApi}>; rel="service-desc"; type="application/json"`,
@@ -47,6 +48,15 @@ function contentSecurityPolicy(nonce?: string) {
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  if (pathname.startsWith("/o/") && !/^\/o\/scp_(test|live)_[a-f0-9]{32}$/.test(pathname)) {
+    return new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
+  }
+  if ((pathname === "/admin" || pathname.startsWith("/admin/")) && !isAdmin(request.headers)) {
+    const configured = Boolean(process.env.ADMIN_TOKEN);
+    const headers = new Headers({ "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" });
+    if (configured) headers.set("WWW-Authenticate", 'Basic realm="Postcard administration", charset="UTF-8"');
+    return new Response(null, { status: configured ? 401 : 503, headers });
+  }
   const page = getMarkdownPage(pathname);
   const isRead = request.method === "GET" || request.method === "HEAD";
   const serveMarkdown = page && isRead && prefersMarkdown(request.headers.get("accept") ?? "");
