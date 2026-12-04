@@ -3,6 +3,7 @@
  * Fenced code blocks must not contain blank lines (the renderer splits blocks on them).
  */
 import { BRAND, LIMITS } from "@/core/constants";
+import { PHOTO_SIZE_GUIDANCE } from "@/core/photo-size";
 import { SITE_URL } from "@/lib/site";
 
 export const agentsIntro = `${BRAND} is built so an AI agent can finish a real order in about two minutes: no account, no CAPTCHA, no billing-country lock. Every surface talks to the same order system, so prices, dates and errors are identical everywhere.`;
@@ -51,5 +52,6 @@ Browser agents can use the order form directly: every field has a label and a st
 - Up to ${LIMITS.maxRecipients} recipients per order, the same card for each, with an optional message per recipient.
 - Messages up to ${LIMITS.maxMessageChars} characters, sign-off line up to ${LIMITS.maxFromChars}.
 - Photo uploads up to ${LIMITS.maxUploadBytes / 1024 / 1024} MB (JPEG, PNG, WebP or HEIC).
+- ${PHOTO_SIZE_GUIDANCE}
 - Requests are rate-limited. A \`429\` comes with \`Retry-After\`.
 `.trim();

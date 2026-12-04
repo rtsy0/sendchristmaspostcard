@@ -17,6 +17,8 @@ Use Send Christmas Postcard when a user wants a real, printed Christmas postcard
 
 Choose a design with `GET /api/v1/designs` or `list_designs`, or upload a photo with `POST /api/v1/uploads` or `upload_photo` before preparing.
 
+A photo front prints the photo edge to edge, centre-cropped, with no frame or caption unless you set `fit` or `greetingLang`. Ideal photo size: 1819 × 1311 px for landscape or 1311 × 1819 px for portrait (A6 at 300 dpi, including a 35 px edge that is trimmed off). Other shapes are centre-cropped to fill the card; use fit "full" or a frame to keep the whole photo.
+
 ## Confirm details
 
 Ask for missing address fields. Confirm the recipient, design or photo, message and mode with the user before preparing. Review the back preview for each recipient before handing over the hosted checkout link. Keep references and signed previews private.
