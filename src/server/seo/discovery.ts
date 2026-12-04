@@ -74,7 +74,7 @@ export function ardManifest() {
   return {
     entries: [
       {
-        identifier: `urn:air:${domain}:postcards/mcp`,
+        identifier: `urn:air:${domain}:postcards:mcp`,
         displayName: `${SITE_NAME} MCP server`,
         type: "application/mcp-server-card+json",
         url: publicUrl(PATHS.mcpCard),
@@ -83,7 +83,7 @@ export function ardManifest() {
         representativeQueries: skillExamples,
       },
       {
-        identifier: `urn:air:${domain}:postcards/rest`,
+        identifier: `urn:air:${domain}:postcards:rest`,
         displayName: `${SITE_NAME} REST API`,
         type: "application/vnd.oai.openapi+json",
         url: publicUrl(PATHS.openApi),
@@ -94,7 +94,7 @@ export function ardManifest() {
         ],
       },
       {
-        identifier: `urn:air:${domain}:postcards/skill`,
+        identifier: `urn:air:${domain}:postcards:skill`,
         displayName: "Send a Christmas postcard",
         type: "application/agent-skills+md",
         url: publicUrl(PATHS.skill),

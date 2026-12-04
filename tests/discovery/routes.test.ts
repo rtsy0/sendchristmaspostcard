@@ -178,9 +178,17 @@ describe("discovery routes", () => {
     expect(names.includes("pay_with_mpp")).toBe(listed);
     for (const get of [getArd, getAiCatalog]) {
       const { entries } = await (await getRoute(get, "/.well-known/ard.json")).json();
-      const mcp = entries.find(({ identifier }: { identifier: string }) => identifier.endsWith("postcards/mcp"));
+      const mcp = entries.find(({ identifier }: { identifier: string }) => identifier.endsWith("postcards:mcp"));
       expect(mcp.capabilities).toContain("prepare_postcard");
       expect(mcp.capabilities.includes("pay_with_mpp")).toBe(listed);
+    }
+  });
+
+  it("uses ARD identifiers that match the urn:air pattern", async () => {
+    for (const get of [getArd, getAiCatalog]) {
+      const { entries } = await (await getRoute(get, "/.well-known/ard.json")).json();
+      expect(entries.length).toBeGreaterThan(0);
+      for (const { identifier } of entries) expect(identifier).toMatch(/^urn:air:[a-zA-Z0-9.-]+(:[a-zA-Z0-9._-]+)+$/);
     }
   });
 
