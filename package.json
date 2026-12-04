@@ -22,6 +22,7 @@
     "@vercel/blob": "^2.9.0",
     "@vercel/firewall": "^1.2.6",
     "drizzle-orm": "^0.45.4",
+    "heic-decode": "^2.1.0",
     "mcp-handler": "^2.5.0",
     "mppx": "^0.22.7",
     "next": "16.5.0",
@@ -33,6 +34,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",
+    "@types/heic-decode": "^2.0.1",
     "@types/node": "^24.19.4",
     "@types/react": "^19",
     "@types/react-dom": "^19",
