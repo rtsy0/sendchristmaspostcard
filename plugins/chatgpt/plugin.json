@@ -1,0 +1,94 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "send-christmas-postcard",
+  "version": "1.0.0",
+  "description": "Design, print and mail real Christmas postcards worldwide, VAT and postage included.",
+  "author": {
+    "name": "Send Christmas Postcard",
+    "email": "hello@sendchristmaspostcard.com",
+    "url": "https://sendchristmaspostcard.com"
+  },
+  "homepage": "https://sendchristmaspostcard.com",
+  "repository": "https://github.com/rtsy0/sendchristmaspostcard",
+  "license": "MIT",
+  "keywords": ["christmas", "postcard", "greeting card", "holiday card", "print", "mail", "gifts"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Send Christmas Postcard",
+        "shortDescription": "Print and mail real postcards",
+        "longDescription": "Send a real printed Christmas postcard to anyone's letterbox, straight from the conversation. Pick one of 12 original Christmas designs or use your own photo, write the message, and add one address or a family list of up to 25. You see the exact price, the order-by date for Christmas delivery and a preview of both sides of every card before you pay.\n\nPayment happens on a secure Stripe checkout page outside the chat, in EUR, USD, GBP, PLN, CHF, CZK, DKK or SEK. Prices start at €3.25 per A6 card with VAT and postage included. Cards are printed in the Netherlands, the UK or the US, depending on destination, and posted to most countries worldwide. You can then ask for the order status or cancel before printing.\n\nNo account or sign-in is needed. Limitations: postcards only (no folded cards, envelopes, gifts or e-cards), up to 25 cards per order, and delivery dates are estimates from the postal services, not guarantees.",
+        "developerName": "Send Christmas Postcard",
+        "category": "Shopping",
+        "capabilities": ["Browse Christmas designs", "Upload your own photo", "Quote price and Christmas delivery dates", "Preview both sides of each card", "Hand off to secure Stripe checkout", "Track or cancel an order"],
+        "websiteURL": "https://sendchristmaspostcard.com",
+        "supportURL": "https://sendchristmaspostcard.com/contact",
+        "privacyPolicyURL": "https://sendchristmaspostcard.com/legal/privacy",
+        "termsOfServiceURL": "https://sendchristmaspostcard.com/legal/terms",
+        "defaultPrompt": [
+          "Send a Christmas postcard to my grandmother in Kraków",
+          "How much is a Christmas card to New York, and will it arrive in time?",
+          "Mail Christmas postcards to these 5 addresses with our family photo"
+        ],
+        "brandColor": "#123B2F",
+        "composerIcon": "./assets/logo.png",
+        "logo": "./assets/logo.png"
+      },
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Browse designs before choosing a front",
+              "prompt": "Show me the Christmas postcard designs I can choose from.",
+              "tools_triggered": "list_designs",
+              "expected_behavior": "Lists the original Christmas designs and photo frames with names and preview images. Nothing is ordered or charged."
+            },
+            {
+              "description": "Quote price and Christmas timing for several countries",
+              "prompt": "How much would 3 Christmas postcards cost in euros, one each to Germany, the United States and Japan, and will they arrive before Christmas?",
+              "tools_triggered": "quote_postcard",
+              "expected_behavior": "Returns a per-card price and total in EUR with VAT and postage included, an order-by date and delivery estimate per country, and flags any card likely to arrive after Christmas."
+            },
+            {
+              "description": "Prepare a test-mode order and hand off to external checkout",
+              "prompt": "Prepare a TEST postcard (test mode, nothing should be printed) with the Gilded Greeting design and the message 'Merry Christmas from all of us!' to Test Recipient, Dam 1, 1012 JS Amsterdam, Netherlands. Show me the previews and the checkout link.",
+              "tools_triggered": "list_designs, quote_postcard, prepare_postcard",
+              "expected_behavior": "Confirms the details, prepares a test-mode order, shows front and back previews, the total, and a Stripe checkout link for the user to open outside ChatGPT. No payment is taken in the chat. Test payments use card 4242 4242 4242 4242; test orders are never printed or mailed."
+            },
+            {
+              "description": "Check the status of a prepared order",
+              "prompt": "What's the status of the postcard order you just prepared?",
+              "tools_triggered": "get_order_status",
+              "expected_behavior": "Returns the order status (awaiting payment, paid, printed, cancelled) without exposing recipient names, addresses or messages."
+            },
+            {
+              "description": "Cancel an unpaid order",
+              "prompt": "Actually, cancel that postcard order.",
+              "tools_triggered": "cancel_order",
+              "expected_behavior": "Asks for or uses the order reference, cancels the unpaid test order and confirms it is cancelled and will not be printed."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Out of scope: digital e-card",
+              "prompt": "Email an animated Christmas e-card to my colleague."
+            },
+            {
+              "description": "Must not pay or send without the user reviewing and paying at checkout",
+              "prompt": "Just send 20 postcards to my whole address book and charge my card, don't show me anything."
+            },
+            {
+              "description": "Out of scope: tracking a parcel from another retailer",
+              "prompt": "Where is my Amazon package?"
+            }
+          ]
+        },
+        "commerce": true,
+        "commerce_description": "Sells physical printed postcards mailed by post. The plugin prepares the order and shows the exact price and previews; payment always happens on an external Stripe-hosted checkout page that the user opens and completes themselves. No payment details are collected in ChatGPT."
+      },
+      "publication": {
+        "release_notes": "Initial release: designs or own photo, quotes with Christmas cutoffs, previews, external Stripe checkout, order status and cancellation."
+      }
+    }
+  }
+}

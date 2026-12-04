@@ -10,4 +10,9 @@ describe("repo SKILL.md", () => {
     const file = readFileSync(join(process.cwd(), "skills/send-christmas-postcard/SKILL.md"), "utf8");
     expect(file).toBe(SKILL_MARKDOWN);
   });
+
+  it("is the same skill bundled in the ChatGPT plugin package", () => {
+    const bundled = readFileSync(join(process.cwd(), "plugins/chatgpt/skills/send-christmas-postcard/SKILL.md"), "utf8");
+    expect(bundled).toBe(SKILL_MARKDOWN);
+  });
 });
