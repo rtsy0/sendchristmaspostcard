@@ -62,6 +62,7 @@ const KNOWN_ONE_SEGMENT = new Set(["agents", "auth", "contact", "create", "faq",
 /** Every two-segment page. Anything else of that shape would hit the `[lang]/[slug]` (or `docs/[kind]`) catch and,
  *  with cacheComponents, stream a soft 404 with status 200, so the proxy answers it with a real 404 instead. */
 const KNOWN_TWO_SEGMENT = new Set([
+  "/checkout/return",
   ...LOCALIZED_ROUTES.flatMap(({ lang, slug }) => [`/${lang}/${slug}`, `/${lang}/${slug}.md`]),
   ...["imprint", "privacy", "terms"].flatMap((doc) => [`/legal/${doc}`, `/legal/${doc}.md`]),
   ...["api", "mcp"].flatMap((kind) => [`/docs/${kind}`, `/docs/${kind}.md`]),
@@ -103,7 +104,7 @@ const NOT_FOUND_REWRITE = "/__not-found";
 function withSecurityHeaders(response: Response, pathname: string, csp = "default-src 'none'; frame-ancestors 'none'") {
   response.headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
   response.headers.set("X-Content-Type-Options", "nosniff");
-  response.headers.set("Referrer-Policy", pathname.startsWith("/o/") ? "no-referrer" : "strict-origin-when-cross-origin");
+  response.headers.set("Referrer-Policy", (pathname.startsWith("/o/") || pathname === "/checkout/return") ? "no-referrer" : "strict-origin-when-cross-origin");
   response.headers.set("X-Frame-Options", "DENY");
   response.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), tools=(self)");
   response.headers.set("Content-Security-Policy", csp);

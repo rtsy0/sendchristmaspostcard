@@ -2,6 +2,7 @@
  * Helpers shared by the local-route adapters (Lob, Stannp): a deterministic multipart encoder,
  * print-artwork geometry checks and provider error construction.
  */
+import { externalTimeout } from "@/server/http/deadline";
 import { createHash } from "node:crypto";
 import sharp from "sharp";
 import { profilePixelSize, type PrintProfile, type ProviderName } from "@/core/constants";
@@ -60,7 +61,7 @@ export async function requestProvider(
   headers.set("authorization", basicAuth(apiKey));
   headers.set("accept", "application/json");
   try {
-    const response = await fetchImpl(url, { ...init, headers, redirect: "error", signal: AbortSignal.timeout(30_000) });
+    const response = await fetchImpl(url, { ...init, headers, redirect: "error", signal: AbortSignal.timeout(externalTimeout(30_000)) });
     return { response, data: await readJson(response) };
   } catch {
     throw providerError(provider, 0, "The provider response could not be read.");

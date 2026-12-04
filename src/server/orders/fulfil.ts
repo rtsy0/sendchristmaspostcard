@@ -5,13 +5,14 @@ import { AppError, type BlobStore, type Moderator, type ProviderItemStatus, type
 import type { RecipientRow } from "@/server/db/schema";
 import type { OrderFulfilmentProvider } from "@/server/fulfillment/submission";
 import type { OrderPayments } from "@/server/payments/stripe";
+import { externalTimeout } from "@/server/http/deadline";
 import { renderer } from "@/server/render";
 import { newBlobKey } from "@/server/storage/blob";
-import { markFullyRefunded, readChargeRefund } from "./refunds";
-import type { OrderOperation, OrderRecord } from "./repo";
+import { allocatedRefundAmount, markFullyRefunded, readChargeRefund, refundWholePayment } from "./refunds";
+import { storeChargeRefund, type OrderOperation, type OrderRecord } from "./repo";
 
 // Stop short of the providers' 24-hour idempotency window, including slow attempts.
-const SAFE_RETRY_MS = 23 * 60 * 60 * 1000;
+export const SAFE_RETRY_MS = 23 * 60 * 60 * 1000;
 const FIRST_RETRY_MS = 15 * 60 * 1000;
 const MAX_RETRY_MS = 4 * 60 * 60 * 1000;
 
@@ -27,7 +28,7 @@ function possibleDispatch(item: RecipientRow) {
   return item.submitDispatchedAt ?? (item.submitAttempts === 0 ? item.submitStartedAt : null);
 }
 
-function dispatchAllowed(mode: Mode) {
+export function dispatchAllowed(mode: Mode) {
   return mode !== "live" || process.env.LIVE_MODE_ENABLED === "true";
 }
 
@@ -81,16 +82,39 @@ export function createFulfilmentWorker({ storage, payments, moderation, provider
     return adapter;
   }
 
-  async function refundRecipient(op: OrderOperation, item: RecipientRow, status: RefundStatus) {
+  async function refundRecipient(op: OrderOperation, item: RecipientRow, status: RefundStatus, receipt?: Partial<RecipientRow>) {
     const { order } = op;
-    if (!order.stripePaymentIntentId) throw new AppError("payment_provider_error", "Payment reference is missing.", { status: 502 });
+    const intent = order.stripePaymentIntentId;
+    if (!intent) throw new AppError("payment_provider_error", "Payment reference is missing.", { status: 502 });
     if (item.refundedAt) return;
-    if (!item.refundRequestedAt) {
-      await op.updateRecipient(item.index, { status, refundRequestedStatus: status, refundRequestedAt: now(), cancelRequestedAt: null });
+    const requestedAt = item.refundRequestedAt;
+    if (!requestedAt) {
+      await op.updateRecipient(item.index, { ...receipt, status, refundRequestedStatus: status, refundRequestedAt: now(), cancelRequestedAt: null });
     }
-    const reconcile = item.refundRequestedAt !== null && now().getTime() - item.refundRequestedAt.getTime() >= SAFE_RETRY_MS;
+    const refund = await readChargeRefund(op, payments, intent);
+    if (refund.full) {
+      await markFullyRefunded(op, intent);
+      return;
+    }
+    const key = `scp-item-refund-${order.id}-${item.index}`;
+    const unallocated = refund.amount > allocatedRefundAmount(order);
+    if (requestedAt && (unallocated || now().getTime() - requestedAt.getTime() >= SAFE_RETRY_MS)) {
+      await op.renew();
+      if (await payments.findRefund(order.mode, intent, key) === item.unitAmount) {
+        await op.updateRecipient(item.index, { refundedAt: now() });
+        return;
+      }
+    }
+    if (unallocated || refund.balance < item.unitAmount) {
+      // The charge has no card-level information for external refunds. Once every card is
+      // confirmed unsent, the unpaid credit can safely be settled at the order level.
+      if (order.recipients.every((recipient) => ["cancelled", "rejected"].includes(recipient.status))) {
+        await refundWholePayment(op, payments, intent);
+      }
+      return;
+    }
     await op.renew();
-    await payments.refund(order.mode, order.stripePaymentIntentId, `scp-item-refund-${order.id}-${item.index}`, item.unitAmount, reconcile);
+    await payments.refund(order.mode, intent, key, item.unitAmount);
     await op.updateRecipient(item.index, { refundedAt: now() });
   }
 
@@ -100,18 +124,26 @@ export function createFulfilmentWorker({ storage, payments, moderation, provider
   }
 
   async function recordAcceptance(op: OrderOperation, item: RecipientRow, accepted: ProviderItemStatus) {
-    // Store the provider ID before any refund, so a failed refund cannot cause another submission.
-    await op.updateRecipient(item.index, { providerOrderId: accepted.providerOrderId, submitRetryAt: null });
-    await applyProviderStatus(op, item, accepted.status);
+    const { providerOrderId, status } = accepted;
+    const receipt = { providerOrderId, submitRetryAt: null };
+    if (status === "cancelled" || status === "rejected") await refundRecipient(op, item, status, receipt);
+    else await op.updateRecipient(item.index, { ...receipt, status });
   }
 
-  async function lookupSubmission(op: OrderOperation, item: RecipientRow, dispatchedAt: Date) {
+  async function lookupSubmission(op: OrderOperation, item: RecipientRow, dispatchedAt: Date, confirmedUnsent = false) {
     if (item.provider === "stannp" && item.submitAttempts === 0 && op.order.mode === "live") return undefined;
-    const adapter = adapterFor(op.order, item);
     await op.renew();
-    const found = await adapter.lookupSubmission?.({
-      mode: op.order.mode, ref: op.order.ref, index: item.index, dispatchedAt, now: now(),
-    });
+    let found;
+    try {
+      const adapter = adapterFor(op.order, item);
+      found = await adapter.lookupSubmission?.({
+        mode: op.order.mode, ref: op.order.ref, index: item.index, dispatchedAt, now: now(),
+      });
+    } catch (error) {
+      if (!confirmedUnsent) throw error;
+      await op.event("provider_lookup_failed", { index: item.index, code: error instanceof AppError ? error.code : "unknown" });
+      return undefined;
+    }
     if (found && (found.recipientIndex !== item.index || !found.providerOrderId)) return undefined;
     if (found) await recordAcceptance(op, item, found);
     return found;
@@ -172,7 +204,7 @@ export function createFulfilmentWorker({ storage, payments, moderation, provider
     }
     const dispatchedAt = possibleDispatch(item);
     if (dispatchedAt) {
-      const found = await lookupSubmission(op, item, dispatchedAt);
+      const found = await lookupSubmission(op, item, dispatchedAt, confirmedUnsent);
       if (found) return found.status === "cancelled" || found.status === "rejected";
       if (!confirmedUnsent && (found === undefined || now().getTime() - dispatchedAt.getTime() < SAFE_RETRY_MS)) return false;
     }
@@ -183,11 +215,12 @@ export function createFulfilmentWorker({ storage, payments, moderation, provider
   async function submitPaid(op: OrderOperation, at = now(), recipientIndex?: number) {
     const { order, update, renew } = op;
     const intent = order.stripePaymentIntentId;
-    if (!["paid", "failed"].includes(order.status) || !intent || order.stripeRefundRequestedIntentId === intent) return;
+    if (!["paid", "failed"].includes(order.status) || order.piiPurgedAt || !intent || order.stripeRefundRequestedIntentId === intent) return;
 
     async function prepareFront(): Promise<ResolvedFront> {
       if (order.card.front.type !== "photo") return order.card.front;
       if (!order.photoKey) throw new AppError("fulfilment_error", "The prepared photo is unavailable.", { status: 503, retryable: true });
+      externalTimeout(Infinity);
       return { ...order.card.front, image: await readBlob(order.photoKey) };
     }
     let front: Promise<ResolvedFront> | undefined;
@@ -244,6 +277,7 @@ export function createFulfilmentWorker({ storage, payments, moderation, provider
         let frontKey = order.profileFrontKeys[printProfile];
         if (!frontKey) {
           const bytes = await renderer.renderFront(artwork);
+          externalTimeout(Infinity);
           const stored = await storage.putPrivate(newBlobKey(order.mode, "print", "png"), bytes, "image/png");
           frontKey = stored.key;
           await update({ profileFrontKeys: { ...order.profileFrontKeys, [printProfile]: frontKey } });
@@ -251,6 +285,7 @@ export function createFulfilmentWorker({ storage, payments, moderation, provider
         let backKey = item.backPrintKey;
         if (!backKey) {
           const bytes = await renderer.renderBack(artwork);
+          externalTimeout(Infinity);
           const stored = await storage.putPrivate(newBlobKey(order.mode, "print", "png"), bytes, "image/png");
           backKey = stored.key;
           await op.updateRecipient(item.index, { backPrintKey: backKey });
@@ -263,18 +298,19 @@ export function createFulfilmentWorker({ storage, payments, moderation, provider
             await markFullyRefunded(op, intent!);
             throw new DispatchBlocked();
           }
-          const allocated = order.recipients.reduce((total, recipient) => total + (
-            recipient.refundedAt || (!recipient.refundRequestedAt && ["cancelled", "rejected"].includes(recipient.status))
-              ? recipient.unitAmount : 0
-          ), 0);
-          if (refund.amount > allocated || order.recipients.some((recipient) => recipient.refundRequestedAt && !recipient.refundedAt)) {
+          if (refund.amount > allocatedRefundAmount(order) || order.recipients.some((recipient) => recipient.refundRequestedAt && !recipient.refundedAt)) {
             throw new DispatchBlocked();
           }
           if (!dispatchAllowed(order.mode)) throw new DispatchBlocked();
-          await op.updateRecipient(item.index, { provider: adapter.name, submitDispatchedAt: now() });
+          if (!await op.markDispatch(item.index, adapter.name, now(), intent!, refund)) {
+            const saved = await storeChargeRefund(order.ref, order.mode, intent!, { amount: 0, full: false });
+            if (saved?.refunds[intent!]?.full) await markFullyRefunded(op, intent!);
+            throw new DispatchBlocked();
+          }
         }
 
         if (!adapter.tracksDispatch) await beforeDispatch();
+        externalTimeout(Infinity);
         const [accepted] = await adapter.submit({
           ref: order.ref, mode: order.mode, format: order.card.format, orientation: order.card.orientation, printProfile,
           items: [{ recipientIndex: item.index, address, frontKey, backKey }],
@@ -316,7 +352,10 @@ export function createFulfilmentWorker({ storage, payments, moderation, provider
     for (const mode of MODES) {
       if (mode === "live" && !dispatchAllowed(mode)) continue;
       const adapter = provider(mode, "printone", readBlob);
-      if ("purgeOldFiles" in adapter && typeof adapter.purgeOldFiles === "function") await adapter.purgeOldFiles();
+      if ("purgeOldFiles" in adapter && typeof adapter.purgeOldFiles === "function") {
+        externalTimeout(Infinity);
+        await adapter.purgeOldFiles();
+      }
     }
   }
 

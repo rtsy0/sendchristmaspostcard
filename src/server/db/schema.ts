@@ -24,6 +24,8 @@ const tstz = (name: string) => timestamp(name, { withTimezone: true, mode: "date
 
 /* ------------------------------------------------------------------ orders */
 
+export type OrderSweepClass = "dispatch" | "refund" | "tracking";
+
 export const orders = pgTable(
   "orders",
   {
@@ -63,6 +65,8 @@ export const orders = pgTable(
     operationId: uuid("operation_id"),
     operationUntil: tstz("operation_until"),
     piiPurgedAt: tstz("pii_purged_at"),
+    terminalAt: tstz("terminal_at"),
+    sweepCheckedAt: jsonb("sweep_checked_at").$type<Partial<Record<OrderSweepClass, string>>>().notNull().default({}),
     expiresAt: tstz("expires_at").notNull(),
   },
   (t) => [

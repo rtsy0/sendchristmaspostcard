@@ -21,28 +21,39 @@ export const instant = false;
 export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
   if (!isAdmin(await headers())) notFound();
   const query = await searchParams;
+  const paidStatuses = ["paid", "failed", "submitted", "printed", "mailed", "held_for_review"] as const;
+  const liveShutdown = process.env.LIVE_MODE_ENABLED !== "true";
+  const shutdownIssue = liveShutdown ? and(eq(orders.mode, "live"), eq(orders.status, "paid")) : undefined;
+  const unallocated = sql<number>`greatest(0,
+    coalesce((${orders.stripeChargeRefunds} -> ${orders.stripePaymentIntentId} ->> 'amount')::integer, 0)
+    - coalesce((select sum(${recipients.unitAmount}) from ${recipients} where ${recipients.orderId} = ${orders.id}
+      and (${recipients.refundedAt} is not null or (${recipients.refundRequestedAt} is null
+        and ${recipients.status} in ('cancelled', 'rejected')))), 0))`.mapWith(Number);
   const issue = or(
     eq(recipients.status, "failed"),
-    and(eq(recipients.status, "pending"), isNull(recipients.providerOrderId),
-      or(isNotNull(recipients.submitStartedAt), sql`${recipients.createdAt} <= now() - interval '10 minutes'`)),
+    and(eq(recipients.status, "pending"), or(isNotNull(recipients.providerOrderId), isNotNull(recipients.submitStartedAt),
+      sql`${recipients.createdAt} <= now() - interval '10 minutes'`, sql`${unallocated} > 0`, shutdownIssue)),
     isNotNull(recipients.cancelRequestedAt),
     and(isNotNull(recipients.refundRequestedAt), isNull(recipients.refundedAt)),
   );
   const filter = query.status === "held_for_review" ? eq(orders.status, "held_for_review")
     : query.status === "fulfilment"
-      ? and(isNotNull(orders.paidAt), inArray(orders.status, ["paid", "failed", "submitted", "printed"]),
-        sql`exists (select 1 from ${recipients} where ${recipients.orderId} = ${orders.id} and ${issue})`)
+      ? and(isNotNull(orders.paidAt), inArray(orders.status, paidStatuses), or(
+        sql`${unallocated} > 0`,
+        sql`exists (select 1 from ${recipients} where ${recipients.orderId} = ${orders.id} and ${issue})`,
+      ))
       : undefined;
   const entries = await db.select({
     id: orders.id, ref: orders.ref, status: orders.status, mode: orders.mode, total: orders.totalAmount, currency: orders.currency,
-    paymentIntent: orders.stripePaymentIntentId, photoKey: orders.photoKey, createdAt: orders.createdAt,
+    paymentIntent: orders.stripePaymentIntentId, photoKey: orders.photoKey, createdAt: orders.createdAt, unallocated,
   }).from(orders).where(filter).orderBy(desc(orders.createdAt)).limit(50);
-  const paidIds = entries.filter(({ status }) => ["paid", "failed", "submitted", "printed"].includes(status)).map(({ id }) => id);
+  const paidIds = entries.filter(({ status }) => paidStatuses.some((paidStatus) => status === paidStatus)).map(({ id }) => id);
   const affected = paidIds.length ? await db.select({
     orderId: recipients.orderId, index: recipients.index, status: recipients.status, provider: recipients.provider, providerId: recipients.providerOrderId,
     dispatchedAt: recipients.submitDispatchedAt, startedAt: recipients.submitStartedAt, attempts: recipients.submitAttempts,
     cancelRequestedAt: recipients.cancelRequestedAt, refundRequestedAt: recipients.refundRequestedAt, refundedAt: recipients.refundedAt,
-  }).from(recipients).where(and(inArray(recipients.orderId, paidIds), issue)).orderBy(recipients.index) : [];
+  }).from(recipients).innerJoin(orders, eq(recipients.orderId, orders.id))
+    .where(and(inArray(recipients.orderId, paidIds), issue)).orderBy(recipients.index) : [];
   return (
     <main>
       <PageHeader title="Postcard administration" lead="Recent orders and moderation review." />
@@ -51,13 +62,15 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
           <nav aria-label="Order filters" className={styles.inline}><Link href="/admin">All orders</Link><Link href="/admin?status=held_for_review">Awaiting review</Link><Link href="/admin?status=fulfilment">Fulfilment issues</Link></nav>
           {query.error && <p className={styles.error} role="alert">That order action could not be completed.</p>}
           {!entries.length && <p>No orders match this filter.</p>}
-          {entries.map(({ id, ref, mode, status, total, currency, paymentIntent, photoKey, createdAt }) => (
+          {entries.map(({ id, ref, mode, status, total, currency, paymentIntent, photoKey, createdAt, unallocated }) => (
             <section key={ref} className={styles.panel}>
               <h2>{status.replaceAll("_", " ")} · {formatMoney(total, currency)}</h2>
               <p>{mode === "test" ? "Test" : "Live"} · <time dateTime={createdAt.toISOString()}>{createdAt.toISOString().slice(0, 10)}</time></p>
               <nav className={styles.inline} aria-label="Order details"><a href={`/o/${ref}`}>Open order</a>
                 {paymentIntent && /^pi_[a-z0-9_]+$/i.test(paymentIntent) && <a rel="noreferrer" href={`https://dashboard.stripe.com/${mode === "test" ? "test/" : ""}payments/${paymentIntent}`}>Stripe payment</a>}
               </nav>
+              {liveShutdown && mode === "live" && status === "paid" && <p>Live dispatch is disabled.</p>}
+              {unallocated > 0 && status !== "refunded" && <p>Unallocated Stripe refunds {formatMoney(unallocated, currency)}. Dispatch is blocked.</p>}
               {status === "held_for_review" && photoKey && <Image unoptimized alt="Photo submitted for review" src={`/admin/photos/${ref}`} width={640} height={480} style={{ maxWidth: "100%", height: "auto" }} />}
               {affected.filter((item) => item.orderId === id).map((item) => {
                 const refundPending = item.refundRequestedAt && !item.refundedAt;

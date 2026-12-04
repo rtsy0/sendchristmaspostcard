@@ -1,5 +1,7 @@
+import { after } from "next/server";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { LIMITS, printProfileFor, type Mode, type ProviderName } from "@/core/constants";
+import { nextPrintRun } from "@/core/cutoffs";
 import { addressRequirements, assertShippable } from "@/core/countries";
 import { canonicalPayloadHash } from "@/core/hash";
 import { addressLineError, inputError, missingOrder } from "@/core/input-errors";
@@ -21,8 +23,8 @@ import { ipHash } from "@/server/security/ip";
 import { blobStore, newBlobKey } from "@/server/storage/blob";
 import { getUpload } from "@/server/uploads/service";
 import { acceptsTrackingStatus, advanceOrderStatus, createFulfilmentWorker, type ProviderForOrder } from "./fulfil";
-import { markFullyRefunded, readChargeRefund } from "./refunds";
-import { findDraftRef, findPreview, findProviderRecipient, insertOrder, readOrder, storeChargeRefund, withOrderOperation, type OrderOperation, type OrderRecord } from "./repo";
+import { markFullyRefunded, readChargeRefund, refundWholePayment } from "./refunds";
+import { findCheckoutOrder, findDraftRef, findPreview, findProviderRecipient, insertOrder, readOrder, storeChargeRefund, withOrderOperation, type OrderOperation, type OrderRecord } from "./repo";
 import { CHECKOUT_RECONCILE_INTERVAL_MS, runOrderSweep } from "./sweep";
 import { orderView, previewUrl } from "./views";
 
@@ -96,7 +98,10 @@ export type OrderServiceDeps = {
   moderation?: Moderator;
   provider?: ProviderForOrder;
   now?: () => Date;
+  deferReconciliation?: (task: () => Promise<void>) => void;
 };
+
+type CheckoutSnapshot = Pick<OrderRecord, "ref" | "status" | "stripeCheckoutSessionId" | "checkoutReconciledAt">;
 
 const pinnedMock = createMockProvider();
 
@@ -108,6 +113,7 @@ export function createOrderService({
     ? pinnedMock
     : getFulfilmentProvider(mode, { provider: name === "mock" ? "printone" : name, readBlob, existingOrder: true, legacyTestOrder }),
   now = () => new Date(),
+  deferReconciliation,
 }: OrderServiceDeps = {}) {
   async function mustReadBlob(key: string) {
     const asset = await storage.getPrivate(key);
@@ -117,22 +123,24 @@ export function createOrderService({
 
   const fulfilment = createFulfilmentWorker({ storage, payments, moderation, provider, readBlob: mustReadBlob, now });
 
+  function scheduleCheckoutReconciliation(order: CheckoutSnapshot) {
+    if (!deferReconciliation || !checkoutLookupDue(order, now())) return;
+    deferReconciliation(async () => {
+      try {
+        await withOrderOperation(order.ref, (op) => reconcileCheckout(op, now()));
+      } catch (error) {
+        if (!(error instanceof AppError && error.code === "idempotency_conflict")) {
+          console.warn("Background Checkout reconciliation failed", { code: error instanceof AppError ? error.code : "unknown" });
+        }
+      }
+    });
+  }
+
   async function readOrderForStatus(ref: string) {
     const order = await readOrder(ref);
     if (!order) throw missingOrder();
-    const at = now();
-    if (!checkoutLookupDue(order, at)) return order;
-    try {
-      return await withOrderOperation(ref, async (op) => {
-        await reconcileCheckout(op, at);
-        return op.order;
-      });
-    } catch (error) {
-      if (!(error instanceof AppError && error.code === "idempotency_conflict")) {
-        console.warn("Checkout reconciliation during status read failed", { code: error instanceof AppError ? error.code : "unknown" });
-      }
-      return await readOrder(ref) ?? order;
-    }
+    scheduleCheckoutReconciliation(order);
+    return order;
   }
 
   async function getOrderView(ref: string) {
@@ -148,6 +156,19 @@ export function createOrderService({
       backs: order.status === "awaiting_payment" && !order.paidAt && order.expiresAt > at
         ? order.recipients.map(({ backPreviewKey }) => backPreviewKey ? previewUrl(backPreviewKey) : null)
         : [],
+    };
+  }
+
+  async function getCheckoutReturn(sessionId: string) {
+    const order = await findCheckoutOrder(sessionId);
+    if (!order) return null;
+    scheduleCheckoutReconciliation(order);
+    const at = now();
+    return {
+      ref: order.ref,
+      paid: Boolean(order.paidAt || (order.status === "refunded" && order.stripePaymentIntentId)),
+      front: order.frontPreviewKey && order.expiresAt > at ? previewUrl(order.frontPreviewKey) : null,
+      nextPrint: nextPrintRun(at),
     };
   }
 
@@ -312,22 +333,10 @@ export function createOrderService({
     });
   }
 
-  async function refundWhole(op: OrderOperation, paymentIntentId = op.order.stripePaymentIntentId, disposition: "cancelled" | "rejected" = "cancelled") {
-    const { order } = op;
-    if (!paymentIntentId) throw new AppError("payment_provider_error", "Payment reference is missing.", { status: 502 });
-    const retry = order.stripeRefundRequestedIntentId === paymentIntentId;
-    if (!retry) await op.update({ stripeRefundRequestedIntentId: paymentIntentId, stripeRefundDisposition: disposition });
-    if (!retry || !(await readChargeRefund(op, payments, paymentIntentId)).full) {
-      await op.renew();
-      await payments.refund(order.mode, paymentIntentId, `scp-full-refund-${order.id}-${paymentIntentId}`);
-    }
-    await markFullyRefunded(op, paymentIntentId);
-  }
-
   async function resumeWholeRefund(op: OrderOperation) {
     const { order } = op;
     if (order.stripeRefundRequestedIntentId && order.status !== "refunded") {
-      await refundWhole(op, order.stripeRefundRequestedIntentId);
+      await refundWholePayment(op, payments, order.stripeRefundRequestedIntentId);
     }
   }
 
@@ -346,7 +355,7 @@ export function createOrderService({
       } else if (order.stripeRefundRequestedIntentId) {
         await resumeWholeRefund(op);
       } else if ((order.status === "paid" || order.status === "held_for_review") && order.recipients.every((item) => !item.submitStartedAt && item.status === "pending")) {
-        await refundWhole(op);
+        await refundWholePayment(op, payments);
       } else if (["submitted", "paid", "failed", "printed", "held_for_review"].includes(order.status)) {
         let stopped = false;
         for (const item of order.recipients) {
@@ -377,7 +386,7 @@ export function createOrderService({
         await op.event("review_approved");
         await fulfilment.submitPaid(op);
       } else {
-        await refundWhole(op, order.stripePaymentIntentId, "rejected");
+        await refundWholePayment(op, payments, order.stripePaymentIntentId, "rejected");
         await op.event("review_rejected");
       }
       return orderView(order, now());
@@ -416,7 +425,7 @@ export function createOrderService({
     });
   }
 
-  async function applyCheckoutPayment(op: OrderOperation, mode: Mode, session: Partial<CheckoutState>) {
+  async function applyCheckoutPayment(op: OrderOperation, mode: Mode, session: Partial<CheckoutState>, settleOnly = false) {
     const { order } = op;
     if (order.mode !== mode || !order.stripeCheckoutSessionId || order.stripeCheckoutSessionId !== session.id
         || session.metadata?.ref !== order.ref || session.metadata.mode !== mode || session.client_reference_id !== order.ref) return;
@@ -430,7 +439,11 @@ export function createOrderService({
     }
     const mismatched = session.currency !== order.currency.toLowerCase() || session.amount_total !== order.totalAmount;
     if (mismatched || order.status === "cancelled" || order.status === "expired") {
-      await refundWhole(op, intent);
+      if (settleOnly) {
+        await op.update({ stripeRefundRequestedIntentId: intent, stripeRefundDisposition: "cancelled" });
+      } else {
+        await refundWholePayment(op, payments, intent);
+      }
       if (mismatched) await op.event("payment_amount_mismatch");
       return;
     }
@@ -438,21 +451,21 @@ export function createOrderService({
       await op.update({ status: transition(order.status, "paid"), stripePaymentIntentId: intent, paidAt: now() });
       await op.event("paid");
     }
-    await fulfilment.submitPaid(op);
+    if (!settleOnly) await fulfilment.submitPaid(op);
   }
 
-  function checkoutLookupDue(order: OrderRecord, at: Date) {
+  function checkoutLookupDue(order: CheckoutSnapshot, at: Date) {
     return order.status === "awaiting_payment" && order.stripeCheckoutSessionId
       && (!order.checkoutReconciledAt || at.getTime() - order.checkoutReconciledAt.getTime() >= CHECKOUT_RECONCILE_INTERVAL_MS);
   }
 
-  async function reconcileCheckout(op: OrderOperation, at: Date) {
+  async function reconcileCheckout(op: OrderOperation, at: Date, settleOnly = false) {
     const { order } = op;
     if (!order.stripeCheckoutSessionId || !checkoutLookupDue(order, at)) return null;
     await op.update({ checkoutReconciledAt: at });
     await op.renew();
     const session = await payments.readCheckout(order.mode, order.stripeCheckoutSessionId);
-    if (session.status === "complete") await applyCheckoutPayment(op, order.mode, session);
+    if (session.status === "complete") await applyCheckoutPayment(op, order.mode, session, settleOnly);
     return session;
   }
 
@@ -492,12 +505,12 @@ export function createOrderService({
   }
 
   return {
-    prepareOrder, getOrderView, getOrderReview, getPreview, createCheckout, submitOrder, cancelOrder, adminDecide, adminRecover,
+    prepareOrder, getOrderView, getOrderReview, getCheckoutReturn, getPreview, createCheckout, submitOrder, cancelOrder, adminDecide, adminRecover,
     handleStripeEvent, handleFulfilmentEvent, sweep,
   };
 }
 
 export const {
-  prepareOrder, getOrderView, getOrderReview, getPreview, createCheckout, submitOrder, cancelOrder, adminDecide, adminRecover,
+  prepareOrder, getOrderView, getOrderReview, getCheckoutReturn, getPreview, createCheckout, submitOrder, cancelOrder, adminDecide, adminRecover,
   handleStripeEvent, handleFulfilmentEvent, sweep,
-} = createOrderService();
+} = createOrderService({ deferReconciliation: after });

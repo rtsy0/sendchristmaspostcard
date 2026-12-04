@@ -12,6 +12,11 @@ import { PreparedOrderSchema } from "@/core/schemas";
 import { db } from "@/server/db/client";
 import { orders } from "@/server/db/schema";
 
+vi.mock("next/server", async (importOriginal) => ({
+  ...await importOriginal<typeof import("next/server")>(),
+  after: vi.fn(),
+}));
+
 vi.mock("@vercel/blob", () => {
   const contents = new Map<string, Uint8Array>();
   return {

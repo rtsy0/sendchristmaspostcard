@@ -1,18 +1,22 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import type { Mode, ProviderName } from "@/core/constants";
+import { isTerminalOrderStatus } from "@/core/order-state";
 import { missingOrder } from "@/core/input-errors";
 import { AppError } from "@/server/contracts";
+import { externalTimeout } from "@/server/http/deadline";
 import { db } from "@/server/db/client";
 import type { ChargeRefund } from "@/server/payments/stripe";
-import { orderEvents, orders, recipients, type NewOrderRow, type NewRecipientRow, type OrderRow, type RecipientRow } from "@/server/db/schema";
+import { orderEvents, orders, recipients, type NewOrderRow, type NewRecipientRow, type OrderRow, type OrderSweepClass, type RecipientRow } from "@/server/db/schema";
 
 export type OrderRecord = OrderRow & { recipients: RecipientRow[] };
 export type OrderOperation = {
   order: OrderRecord;
   update(patch: Partial<OrderRow>): Promise<void>;
   updateRecipient(index: number, patch: Partial<RecipientRow>): Promise<void>;
+  markDispatch(index: number, provider: NonNullable<RecipientRow["provider"]>, at: Date, intent: string, refund: ChargeRefund): Promise<boolean>;
   renew(): Promise<void>;
+  markSweep(work: OrderSweepClass, at: Date): Promise<void>;
   event(type: string, data?: Record<string, unknown>): Promise<void>;
 };
 
@@ -50,6 +54,16 @@ export async function storeChargeRefund(ref: string, mode: Mode, intent: string,
     ))`,
   }).where(match).returning(fields);
   return row;
+}
+
+export async function findCheckoutOrder(sessionId: string) {
+  if (!/^cs_(test|live)_[A-Za-z0-9_-]{1,250}$/.test(sessionId)) return null;
+  const [order] = await db.select({
+    ref: orders.ref, status: orders.status, paidAt: orders.paidAt, expiresAt: orders.expiresAt,
+    frontPreviewKey: orders.frontPreviewKey, stripeCheckoutSessionId: orders.stripeCheckoutSessionId,
+    checkoutReconciledAt: orders.checkoutReconciledAt, stripePaymentIntentId: orders.stripePaymentIntentId,
+  }).from(orders).where(eq(orders.stripeCheckoutSessionId, sessionId));
+  return order ?? null;
 }
 
 export async function findDraftRef(mode: Mode, key: string, since: Date) {
@@ -96,27 +110,51 @@ export async function withOrderOperation<T>(ref: string, run: (operation: OrderO
     if (!snapshot || snapshot.operationId !== operationId) throw operationBusy();
     const order = snapshot;
     async function update(patch: Partial<OrderRow>) {
-      const [row] = await db.update(orders).set({ ...patch, updatedAt: new Date() }).where(identity).returning();
+      const updatedAt = new Date();
+      const status = patch.status && patch.status !== order.status ? patch.status : null;
+      const terminalAt = status ? (isTerminalOrderStatus(status) ? updatedAt : null) : order.terminalAt;
+      const [row] = await db.update(orders).set({ ...patch, updatedAt, terminalAt }).where(identity).returning();
       if (!row) throw operationBusy();
       Object.assign(order, row);
     }
     async function renew() {
       const [row] = await db.update(orders).set({ operationUntil: leaseUntil }).where(identity).returning({ id: orders.id });
       if (!row) throw operationBusy();
+      externalTimeout(Infinity);
     }
-    async function updateRecipient(index: number, patch: Partial<RecipientRow>) {
+    async function markSweep(work: OrderSweepClass, at: Date) {
+      await db.update(orders).set({
+        sweepCheckedAt: sql`${orders.sweepCheckedAt} || jsonb_build_object(${work}::text, ${at.toISOString()}::text)`,
+      }).where(identity);
+    }
+    async function patchRecipient(index: number, patch: Partial<RecipientRow>, orderCondition = identity) {
       const [row] = await db.update(recipients).set({ ...patch, updatedAt: new Date() }).where(and(
         eq(recipients.orderId, claim.id), eq(recipients.index, index),
-        sql`exists (select 1 from ${orders} where ${identity} for update)`,
+        sql`exists (select 1 from ${orders} where ${orderCondition} for update)`,
       )).returning();
-      if (!row) throw operationBusy();
+      if (!row) return false;
       const item = order.recipients.find((recipient) => recipient.index === index);
       if (item) Object.assign(item, row);
+      return true;
+    }
+    async function updateRecipient(index: number, patch: Partial<RecipientRow>) {
+      if (!await patchRecipient(index, patch)) throw operationBusy();
+    }
+    function markDispatch(index: number, provider: NonNullable<RecipientRow["provider"]>, at: Date, intent: string, refund: ChargeRefund) {
+      // The order-row lock serializes the marker with refund webhook writes, even when they bypass the lease.
+      const current = sql`${orders.stripeChargeRefunds} -> ${intent}::text`;
+      const safe = and(identity, eq(orders.stripePaymentIntentId, intent),
+        sql`${orders.stripeRefundRequestedIntentId} is distinct from ${intent}`,
+        sql`coalesce((${current} ->> 'amount')::integer, 0) = ${refund.amount}`,
+        sql`coalesce((${current} ->> 'full')::boolean, false) = ${refund.full}`,
+        sql`not exists (select 1 from ${recipients} where ${recipients.orderId} = ${orders.id}
+          and ${recipients.refundRequestedAt} is not null and ${recipients.refundedAt} is null)`);
+      return patchRecipient(index, { provider, submitDispatchedAt: at }, safe);
     }
     function event(type: string, data?: Record<string, unknown>) {
       return db.insert(orderEvents).values({ orderId: claim.id, type, data }).then(() => undefined);
     }
-    return await run({ order, update, updateRecipient, renew, event });
+    return await run({ order, update, updateRecipient, markDispatch, renew, markSweep, event });
   } finally {
     await db.update(orders).set({ operationId: null, operationUntil: null }).where(identity);
   }

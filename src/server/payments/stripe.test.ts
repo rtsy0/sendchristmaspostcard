@@ -31,6 +31,21 @@ describe("Stripe Checkout tax configuration", () => {
   });
 });
 
+it("returns third-party payers through a session-scoped page", async () => {
+  vi.stubEnv("STRIPE_TEST_SECRET_KEY", "sk_test_fixture");
+  const create = vi.spyOn(stripeFor("test").checkout.sessions, "create").mockResolvedValue({
+    id: "cs_test_fixture", url: "https://checkout.stripe.com/fixture", status: "open", expires_at: 1893456000,
+  } as Stripe.Response<Stripe.Checkout.Session>);
+  await stripePayments.createCheckout("test", {
+    ref: "scp_test_" + "0".repeat(32), quote: quote({ countries: ["DE"], currency: "EUR" }, new Date()),
+    buyerEmail: null, expiresAt: new Date(1893456000000),
+  }, "fixture");
+  expect(create).toHaveBeenCalledWith(expect.objectContaining({
+    success_url: "https://sendchristmaspostcard.com/checkout/return?session_id={CHECKOUT_SESSION_ID}",
+    cancel_url: "https://sendchristmaspostcard.com/checkout/return?session_id={CHECKOUT_SESSION_ID}&cancelled=1",
+  }), expect.anything());
+});
+
 it("can verify, look up and refund existing live payments after live ordering is disabled", async () => {
   vi.stubEnv("LIVE_MODE_ENABLED", "true");
   vi.stubEnv("PRINTONE_LIVE_API_KEY", "fixture");

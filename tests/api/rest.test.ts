@@ -4,9 +4,13 @@ import { readFileSync } from "node:fs";
 import { POST as printWebhook } from "@/app/api/fulfilment/webhook/[provider]/route";
 import { GET as unknownEndpoint } from "@/app/api/[...path]/route";
 import { eq } from "drizzle-orm";
+import { cookies, headers } from "next/headers";
+import { NextRequest } from "next/server";
 import { renderToStaticMarkup } from "react-dom/server";
 import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import CheckoutReturnPage, { metadata as checkoutReturnMetadata } from "@/app/(site)/checkout/return/page";
+import AdminPage from "@/app/admin/page";
 import OrderPage from "@/app/(site)/o/[ref]/page";
 import { GET as getDesigns } from "@/app/api/v1/designs/route";
 import { GET as getPrices } from "@/app/api/v1/prices/route";
@@ -21,6 +25,7 @@ import { GET as uploadPreview } from "@/app/api/v1/uploads/[id]/preview/route";
 import { CardSchema, DesignSummarySchema, QuoteSchema, UploadResultSchema } from "@/core/schemas";
 import { db } from "@/server/db/client";
 import { orders, uploads } from "@/server/db/schema";
+import { checkoutReturnCookie } from "@/server/orders/checkout-return";
 import { insertOrder } from "@/server/orders/repo";
 import { getOrderReview } from "@/server/orders/service";
 import { previewUrl } from "@/server/orders/views";
@@ -30,7 +35,10 @@ import { CutoffsResultSchema, PricesResultSchema } from "@/server/http/catalog";
 vi.mock("next/server", async (importOriginal) => ({
   ...await importOriginal<typeof import("next/server")>(),
   connection: vi.fn().mockResolvedValue(undefined),
+  after: vi.fn(),
 }));
+
+vi.mock("next/headers", () => ({ cookies: vi.fn(), headers: vi.fn() }));
 
 vi.mock("@vercel/blob", () => {
   const contents = new Map<string, Uint8Array>();
@@ -188,5 +196,72 @@ describe.skipIf(!hasDb)("order review and preview access", () => {
     } finally {
       await db.delete(orders).where(eq(orders.id, id));
     }
+  });
+});
+
+describe.skipIf(!hasDb)("private Checkout return and fulfilment admin", () => {
+  it("only links to management in the browser that prepared the Checkout order", async () => {
+    const id = crypto.randomUUID();
+    const ref = `scp_test_${id.replaceAll("-", "")}`;
+    const sessionId = `cs_test_${id}`;
+    const card = CardSchema.parse({ front: { type: "design", designId: "robin" }, message: "Christmas wishes" });
+    const front = newBlobKey("test", "preview", "png");
+    const back = newBlobKey("test", "preview", "png");
+    await insertOrder({
+      id, ref, mode: "test", card, status: "awaiting_payment", currency: "EUR", totalAmount: 325,
+      expiresAt: new Date(Date.now() + 60_000), payloadHash: "fixture", frontPreviewKey: front, stripeCheckoutSessionId: sessionId,
+    }, [{
+      orderId: id, index: 0, address: { name: "Private recipient", line1: "Example Road", city: "Berlin", postalCode: "10115", country: "DE" },
+      message: card.message, country: "DE", zone: "europe", unitAmount: 325, status: "pending", backPreviewKey: back,
+    }]);
+    try {
+      const searchParams = Promise.resolve({ session_id: sessionId, cancelled: "1" });
+      const jar = new NextRequest(origin).cookies;
+      vi.mocked(cookies).mockResolvedValue(jar as unknown as Awaited<ReturnType<typeof cookies>>);
+      const props = { params: Promise.resolve({}), searchParams };
+      const html = renderToStaticMarkup(await CheckoutReturnPage(props));
+      expect(html).toContain("Payment unconfirmed");
+      expect(html).toContain("Front preview");
+      expect(html).toContain("Next print date");
+      for (const secret of [ref, new URL(previewUrl(back)).pathname, "Cancel order", "Manage your order"]) expect(html).not.toContain(secret);
+      expect(checkoutReturnMetadata.robots).toMatchObject({ index: false, follow: false });
+
+      jar.set(checkoutReturnCookie(ref), "1");
+      await db.update(orders).set({ status: "paid", paidAt: new Date() }).where(eq(orders.id, id));
+      const management = renderToStaticMarkup(await CheckoutReturnPage(props));
+      expect(management).toContain("Payment confirmed");
+      expect(management).toContain(`href="/o/${ref}"`);
+      expect(management).not.toContain(new URL(previewUrl(back)).pathname);
+    } finally { await db.delete(orders).where(eq(orders.id, id)); }
+  });
+
+  it("offers Retry and Refund for a fresh live shutdown payment and displays unallocated refunds", async () => {
+    const id = crypto.randomUUID();
+    const ref = `scp_live_${id.replaceAll("-", "")}`;
+    const intent = "pi_admin_fixture";
+    const card = CardSchema.parse({ front: { type: "design", designId: "robin" }, message: "Christmas wishes" });
+    vi.stubEnv("ADMIN_TOKEN", "admin-fixture");
+    vi.stubEnv("LIVE_MODE_ENABLED", "false");
+    vi.mocked(headers).mockResolvedValue(new Headers({ authorization: `Basic ${Buffer.from("admin:admin-fixture").toString("base64")}` }));
+    await insertOrder({
+      id, ref, mode: "live", card, status: "paid", paidAt: new Date(), currency: "EUR", totalAmount: 325,
+      expiresAt: new Date(Date.now() + 60_000), payloadHash: "fixture", stripePaymentIntentId: intent,
+    }, [{
+      orderId: id, index: 0, address: { name: "Private recipient", line1: "Example Road", city: "Berlin", postalCode: "10115", country: "DE" },
+      message: card.message, country: "DE", zone: "europe", unitAmount: 325, status: "pending",
+    }]);
+    try {
+      const searchParams = Promise.resolve({ status: "fulfilment" });
+      const admin = renderToStaticMarkup(await AdminPage({ params: Promise.resolve({}), searchParams }));
+      expect(admin).toContain(`href="/o/${ref}"`);
+      expect(admin).toContain("Live dispatch is disabled.");
+      expect(admin).toMatch(/<button[^>]*value="retry"[^>]*>Retry<\/button>/);
+      expect(admin).toMatch(/<button[^>]*value="refund"[^>]*>Refund<\/button>/);
+      vi.stubEnv("LIVE_MODE_ENABLED", "true");
+      await db.update(orders).set({ stripeChargeRefunds: { [intent]: { amount: 125, full: false } } }).where(eq(orders.id, id));
+      const refunds = renderToStaticMarkup(await AdminPage({ params: Promise.resolve({}), searchParams }));
+      expect(refunds).toContain(`href="/o/${ref}"`);
+      expect(refunds).toContain("Unallocated Stripe refunds €1.25");
+    } finally { await db.delete(orders).where(eq(orders.id, id)); }
   });
 });

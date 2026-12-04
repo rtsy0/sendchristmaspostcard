@@ -3,6 +3,7 @@
  * Keys are internal pathnames `{mode}/{kind}/{32 hex}.{ext}`; there are no public URLs.
  * Serve content through our own routes (e.g. /api/v1/uploads/{id}/preview).
  */
+import { budgetSignal } from "@/server/http/deadline";
 import { randomBytes } from "node:crypto";
 import { del, get, put } from "@vercel/blob";
 import type { Mode } from "@/core/constants";
@@ -44,6 +45,7 @@ export const blobStore: BlobStore = {
     const res = await put(key, data, {
       access: "private",
       token: token(),
+      abortSignal: budgetSignal(),
       contentType,
       addRandomSuffix: false,
       allowOverwrite: true, // keys are server-generated & random; lets a timed-out put be retried
@@ -53,7 +55,7 @@ export const blobStore: BlobStore = {
 
   async getPrivate(key) {
     assertValidKey(key);
-    const res = await get(key, { access: "private", token: token(), useCache: false });
+    const res = await get(key, { access: "private", token: token(), useCache: false, abortSignal: budgetSignal() });
     if (!res || res.statusCode !== 200) return null;
     return { data: await readAll(res.stream), contentType: res.blob.contentType };
   },
@@ -61,7 +63,7 @@ export const blobStore: BlobStore = {
   async deletePrivate(keys) {
     if (keys.length === 0) return;
     keys.forEach(assertValidKey);
-    await del(keys, { token: token() });
+    await del(keys, { token: token(), abortSignal: budgetSignal() });
   },
 };
 

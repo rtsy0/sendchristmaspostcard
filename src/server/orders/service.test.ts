@@ -1,15 +1,16 @@
 import { hasDb } from "@/server/test-support/env";
 import { randomUUID } from "node:crypto";
-import { inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import sharp from "sharp";
 import Stripe from "stripe";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/server/db/client";
-import { idempotencyKeys, orders, uploads } from "@/server/db/schema";
+import { idempotencyKeys, orders, recipients, uploads } from "@/server/db/schema";
 import { createModerator, createOpenAIModerator } from "@/server/moderation";
 import type { FulfilmentOrder, FulfilmentProvider, ProviderItemStatus } from "@/server/contracts";
 import type { OrderPayments } from "@/server/payments/stripe";
 import { createMemoryBlobStore } from "@/server/storage/blob";
+import { readOrder } from "./repo";
 import { createOrderService } from "./service";
 
 const input = {
@@ -33,14 +34,18 @@ function setup(moderation = createModerator()) {
   const idempotencyKey = randomUUID();
   keys.push(idempotencyKey);
   const ctx = { ip: "127.0.0.1", surface: "rest", idempotencyKey } as const;
+  let refunded = 0;
   const payments = {
     createCheckout: vi.fn(async () => ({
       id: `cs_test_${randomUUID()}`, url: "https://checkout.stripe.com/c/pay/cs_test_example", expiresAt: new Date(Date.now() + 3_600_000),
     })),
     readCheckout: vi.fn<OrderPayments["readCheckout"]>().mockResolvedValue({ status: "open" }),
-    readChargeRefund: vi.fn().mockResolvedValue({ full: false, amount: 0 }),
+    readChargeRefund: vi.fn<OrderPayments["readChargeRefund"]>().mockImplementation(async () => ({
+      full: refunded === 650, amount: refunded, balance: 650 - refunded,
+    })),
+    findRefund: vi.fn<OrderPayments["findRefund"]>().mockResolvedValue(null),
     expireCheckout: vi.fn(),
-    refund: vi.fn(),
+    refund: vi.fn<OrderPayments["refund"]>().mockImplementation(async (_mode, _intent, _key, amount) => { refunded += amount ?? (650 - refunded); }),
   };
   const dispatch = vi.fn();
   const provider = {
@@ -57,8 +62,9 @@ function setup(moderation = createModerator()) {
   };
   const storage = createMemoryBlobStore();
   const clock = { offset: 0 };
+  const deferred: (() => Promise<void>)[] = [];
   const service = createOrderService({
-    payments, storage, moderation, provider: () => provider, now: () => new Date(Date.now() + clock.offset),
+    payments, storage, moderation, provider: () => provider, deferReconciliation: (task: () => Promise<void>) => deferred.push(task), now: () => new Date(Date.now() + clock.offset),
   });
   function sign(event: object) {
     const body = JSON.stringify(event);
@@ -78,7 +84,8 @@ function setup(moderation = createModerator()) {
       metadata: { ref }, payment_intent: "pi_signed_fixture", refunded: true, amount_refunded: 650,
     } } });
   }
-  return { service, ctx, payments, provider, dispatch, signPaid, signRefund, storage, clock };
+  const runDeferred = async () => { for (const task of deferred.splice(0)) await task(); };
+  return { runDeferred, service, ctx, payments, provider, dispatch, signPaid, signRefund, storage, clock };
 }
 
 function paidCheckout(ref: string, id: string, mode = "test") {
@@ -206,8 +213,8 @@ describe.skipIf(!hasDb)("orders with Postgres and sandbox payments", () => {
     const { order } = await service.prepareOrder(input, ctx);
     refs.push(order.ref);
     const { id } = await payments.createCheckout.mock.results[0].value;
-    if (when === "before dispatch") payments.readChargeRefund.mockResolvedValueOnce({ full: false, amount: 0 });
-    payments.readChargeRefund.mockResolvedValue({ full: true, amount: 650 });
+    if (when === "before dispatch") payments.readChargeRefund.mockResolvedValueOnce({ full: false, amount: 0, balance: 650 });
+    payments.readChargeRefund.mockResolvedValue({ full: true, amount: 650, balance: 0 });
     const payment = signPaid(order.ref, id);
     await service.handleStripeEvent("test", payment.body, payment.signature);
     expect(await service.getOrderView(order.ref)).toMatchObject({ status: "refunded" });
@@ -220,7 +227,7 @@ describe.skipIf(!hasDb)("orders with Postgres and sandbox payments", () => {
     refs.push(order.ref);
     const { id } = await payments.createCheckout.mock.results[0].value;
     const entered = Promise.withResolvers<void>();
-    const verified = Promise.withResolvers<{ amount: number; full: boolean }>();
+    const verified = Promise.withResolvers<Awaited<ReturnType<OrderPayments["readChargeRefund"]>>>();
     payments.readChargeRefund.mockImplementationOnce(async () => {
       entered.resolve();
       return verified.promise;
@@ -232,11 +239,31 @@ describe.skipIf(!hasDb)("orders with Postgres and sandbox payments", () => {
       const refund = signRefund(order.ref);
       await service.handleStripeEvent("test", refund.body, refund.signature);
     } finally {
-      verified.resolve({ amount: 0, full: false });
+      verified.resolve({ amount: 0, full: false, balance: 650 });
       await processing;
     }
     expect(await service.getOrderView(order.ref)).toMatchObject({ status: "refunded" });
     expect(dispatch).not.toHaveBeenCalled();
+  });
+
+  it("blocks provider creation when a refund is recorded just before writing the dispatch marker", async () => {
+    const fixture = setup();
+    const dbFetch = globalThis.fetch;
+    let interrupted = false;
+    const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      if (!interrupted && typeof init?.body === "string" && JSON.parse(init.body).query?.includes('"submit_dispatched_at" =')) {
+        interrupted = true;
+        const { body, signature } = fixture.signRefund(refs.at(-1)!);
+        await expect(fixture.service.handleStripeEvent("test", body, signature)).rejects.toMatchObject({ code: "idempotency_conflict" });
+      }
+      return dbFetch(input, init);
+    });
+    let ref: string;
+    try { ref = await pay(fixture); }
+    finally { fetch.mockRestore(); }
+    expect(interrupted).toBe(true);
+    expect(fixture.dispatch).not.toHaveBeenCalled();
+    expect(await fixture.service.getOrderView(ref)).toMatchObject({ status: "refunded" });
   });
 
   it("refunds a late payment without submitting a cancelled order", async () => {
@@ -299,33 +326,41 @@ describe.skipIf(!hasDb)("orders with Postgres and sandbox payments", () => {
   });
 
   it("refunds a reconciled Checkout whose amount disagrees with the stored order", async () => {
-    const { service, ctx, payments, dispatch } = setup();
+    const { service, ctx, payments, dispatch, runDeferred } = setup();
     const { order } = await service.prepareOrder(input, ctx);
     refs.push(order.ref);
     const { id } = await payments.createCheckout.mock.results[0].value;
     const session = { ...paidCheckout(order.ref, id), amount_total: 649 };
     payments.readCheckout.mockResolvedValue(session);
+    expect(await service.getOrderView(order.ref)).toMatchObject({ status: "awaiting_payment" });
+    await runDeferred();
     expect(await service.getOrderView(order.ref)).toMatchObject({ status: "refunded" });
     expect(payments.refund).toHaveBeenCalledTimes(1);
     expect(dispatch).not.toHaveBeenCalled();
   });
 
-  it("limits status reads to one Checkout lookup per order per 30 seconds", async () => {
-    const { service, ctx, clock, payments, provider } = setup();
+  it("returns persisted status before background reconciliation and throttles lookups for 30 seconds", async () => {
+    const { service, ctx, clock, payments, provider, runDeferred } = setup();
     const { order } = await service.prepareOrder(input, ctx);
     refs.push(order.ref);
     const { id } = await payments.createCheckout.mock.results[0].value;
     expect(await service.getOrderView(order.ref)).toMatchObject({ status: "awaiting_payment" });
+    expect(payments.readCheckout).not.toHaveBeenCalled();
+    await runDeferred();
     payments.readCheckout.mockResolvedValue(paidCheckout(order.ref, id));
     expect((await service.getOrderReview(order.ref)).order.status).toBe("awaiting_payment");
+    await runDeferred();
     expect(payments.readCheckout).toHaveBeenCalledTimes(1);
     clock.offset = 31_000;
-    expect((await service.getOrderReview(order.ref)).order.status).toBe("submitted");
+    expect((await service.getOrderReview(order.ref)).order.status).toBe("awaiting_payment");
+    expect(provider.submit).not.toHaveBeenCalled();
+    await runDeferred();
+    expect(await service.getOrderView(order.ref)).toMatchObject({ status: "submitted" });
     expect(provider.submit).toHaveBeenCalledTimes(2);
   });
 
   it("records an existing live payment during shutdown and leaves it unsubmitted", async () => {
-    const { service, ctx, payments, provider } = setup();
+    const { service, ctx, payments, provider, runDeferred } = setup();
     vi.stubEnv("LIVE_MODE_ENABLED", "true");
     vi.stubEnv("STRIPE_LIVE_SECRET_KEY", "sk_live_fixture");
     vi.stubEnv("PRINTONE_LIVE_API_KEY", "fixture");
@@ -334,10 +369,26 @@ describe.skipIf(!hasDb)("orders with Postgres and sandbox payments", () => {
     const { id } = await payments.createCheckout.mock.results[0].value;
     payments.readCheckout.mockResolvedValue(paidCheckout(order.ref, id, "live"));
     vi.stubEnv("LIVE_MODE_ENABLED", "false");
+    expect(await service.getOrderView(order.ref)).toMatchObject({ status: "awaiting_payment" });
+    await runDeferred();
     expect(await service.getOrderView(order.ref)).toMatchObject({ status: "paid" });
     expect(provider.submit).not.toHaveBeenCalled();
     await expect(service.cancelOrder(order.ref, ctx)).resolves.toMatchObject({ status: "refunded" });
     expect(payments.refund).toHaveBeenCalledTimes(1);
+  });
+
+  it("expires even a newly opened live Checkout when ordering is disabled", async () => {
+    const { service, ctx, payments } = setup();
+    vi.stubEnv("LIVE_MODE_ENABLED", "true");
+    vi.stubEnv("STRIPE_LIVE_SECRET_KEY", "sk_live_fixture");
+    vi.stubEnv("PRINTONE_LIVE_API_KEY", "fixture");
+    const { order } = await service.prepareOrder({ ...input, mode: "live" }, ctx);
+    refs.push(order.ref);
+    const { id } = await payments.createCheckout.mock.results[0].value;
+    vi.stubEnv("LIVE_MODE_ENABLED", "false");
+    await service.sweep();
+    expect(payments.expireCheckout).toHaveBeenCalledWith("live", id);
+    expect(await service.getOrderView(order.ref)).toMatchObject({ status: "awaiting_payment", checkoutUrl: null });
   });
 
   async function pay(fixture: ReturnType<typeof setup>) {
@@ -350,6 +401,77 @@ describe.skipIf(!hasDb)("orders with Postgres and sandbox payments", () => {
     await service.handleStripeEvent("test", body, signature).catch(() => undefined);
     return order.ref;
   }
+
+  it("polls a persisted provider receipt whose status is still pending", async () => {
+    const fixture = setup();
+    const ref = await pay(fixture);
+    const order = (await readOrder(ref))!;
+    await db.update(orders).set({ status: "paid" }).where(eq(orders.id, order.id));
+    await db.update(recipients).set({ status: "pending" }).where(and(eq(recipients.orderId, order.id), eq(recipients.index, 0)));
+    fixture.clock.offset = 11 * 60_000;
+    await fixture.service.sweep();
+    expect(fixture.provider.status).toHaveBeenCalledWith("mock_0");
+    expect(await fixture.service.getOrderView(ref)).toMatchObject({ status: "submitted" });
+    expect(fixture.dispatch).toHaveBeenCalledTimes(2);
+  });
+
+  it("returns only the verified balance when an external partial refund leaves every card unsent", async () => {
+    const fixture = setup();
+    fixture.payments.readChargeRefund.mockResolvedValue({ full: false, amount: 125, balance: 525 });
+    fixture.payments.refund.mockImplementation(async (_mode, _intent, _key, amount) => {
+      if (amount !== 525) throw new Error("Refund exceeds the remaining balance");
+    });
+    const ref = await pay(fixture);
+    expect(fixture.dispatch).not.toHaveBeenCalled();
+    await expect(fixture.service.cancelOrder(ref, fixture.ctx)).resolves.toMatchObject({ status: "refunded" });
+    expect(fixture.payments.refund).toHaveBeenCalledExactlyOnceWith(
+      "test", "pi_signed_fixture", expect.any(String), 525,
+    );
+  });
+
+  it("starts paid dispatch while a Checkout lookup is still outstanding", async () => {
+    const fixture = setup();
+    fixture.provider.submit.mockRejectedValueOnce(new Error("artwork interrupted"));
+    const ref = await pay(fixture);
+    const waiting = await fixture.service.prepareOrder(input, { ...fixture.ctx, idempotencyKey: undefined });
+    refs.push(waiting.order.ref);
+    let releaseCheckout!: () => void;
+    const checkoutGate = new Promise<void>((resolve) => { releaseCheckout = resolve; });
+    fixture.payments.readCheckout.mockImplementationOnce(async () => {
+      await checkoutGate;
+      return { status: "open" };
+    });
+    let releaseDispatch!: () => void;
+    const dispatched = new Promise<boolean>((resolve) => { releaseDispatch = () => resolve(true); });
+    fixture.dispatch.mockImplementationOnce(releaseDispatch);
+    fixture.clock.offset = 16 * 60_000;
+    const sweep = fixture.service.sweep();
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const stalled = new Promise<boolean>((resolve) => { timeout = setTimeout(() => resolve(false), 6_000); });
+      expect(await Promise.race([dispatched, stalled])).toBe(true);
+    } finally {
+      clearTimeout(timeout);
+      releaseCheckout();
+      await sweep;
+    }
+    expect(await fixture.service.getOrderView(ref)).toMatchObject({ status: "submitted" });
+  });
+
+  it("redacts failed orders after the retention window despite a sweep on the prior day", async () => {
+    const fixture = setup();
+    const ref = await pay(fixture);
+    const order = (await readOrder(ref))!;
+    const day = 24 * 60 * 60_000;
+    const failedAt = new Date(Date.now() - 59 * day);
+    await db.update(orders).set({ status: "failed", updatedAt: failedAt, terminalAt: failedAt }).where(eq(orders.id, order.id));
+    await db.update(recipients).set({ status: "failed" }).where(eq(recipients.orderId, order.id));
+    await fixture.service.sweep();
+    expect(fixture.storage.size()).toBeGreaterThan(0);
+    fixture.clock.offset = 2 * day;
+    await fixture.service.sweep();
+    expect(fixture.storage.size()).toBe(0);
+  });
 
   it("backs off a pre-dispatch failure and retries it in the safe window", async () => {
     const fixture = setup();
@@ -443,6 +565,20 @@ describe.skipIf(!hasDb)("orders with Postgres and sandbox payments", () => {
     });
     expect(fixture.payments.refund).toHaveBeenCalledTimes(1);
     expect(fixture.provider.submit).toHaveBeenCalledTimes(2);
+  });
+
+  it("honors admin confirmation that a card was unsent when the provider lookup throws", async () => {
+    const fixture = setup();
+    fixture.provider.submit.mockImplementationOnce(async ({ items }, beforeDispatch) => {
+      await beforeDispatch?.(items[0].recipientIndex);
+      throw new Error("provider response lost");
+    });
+    const ref = await pay(fixture);
+    fixture.provider.lookupSubmission.mockRejectedValue(new Error("provider lookup unavailable"));
+    await expect(fixture.service.adminRecover(ref, 0, "refund", true)).resolves.toMatchObject({
+      recipients: [{ status: "cancelled", refundStatus: "refunded" }, { status: "submitted" }],
+    });
+    expect(fixture.payments.refund).toHaveBeenCalledTimes(1);
   });
 
   it("lets a customer cancel a confirmed unsent recipient without a provider id", async () => {

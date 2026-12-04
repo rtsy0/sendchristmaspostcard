@@ -2,6 +2,8 @@ import Stripe from "stripe";
 import type { Mode } from "@/core/constants";
 import type { Quote } from "@/core/schemas";
 import { SITE_URL } from "@/lib/site";
+import { externalTimeout, remainingTime } from "@/server/http/deadline";
+import { CHECKOUT_RETURN_PATH } from "@/server/orders/checkout-return";
 import { AppError } from "@/server/contracts";
 
 export type CreatedCheckout = { id: string; url: string; expiresAt: Date };
@@ -11,12 +13,15 @@ export type CheckoutState = Pick<Stripe.Checkout.Session, "status"> & Partial<Ch
 
 export type ChargeRefund = { amount: number; full: boolean };
 
+export type RefundableCharge = ChargeRefund & { balance: number };
+
 export interface OrderPayments {
   createCheckout(mode: Mode, input: { ref: string; quote: Quote; buyerEmail: string | null; expiresAt: Date }, key: string): Promise<CreatedCheckout>;
   readCheckout(mode: Mode, id: string): Promise<CheckoutState>;
-  readChargeRefund(mode: Mode, paymentIntentId: string): Promise<ChargeRefund>;
+  readChargeRefund(mode: Mode, paymentIntentId: string): Promise<RefundableCharge>;
+  findRefund(mode: Mode, paymentIntentId: string, key: string): Promise<number | null>;
   expireCheckout(mode: Mode, id: string): Promise<void>;
-  refund(mode: Mode, paymentIntentId: string, key: string, amount?: number, reconcile?: boolean): Promise<void>;
+  refund(mode: Mode, paymentIntentId: string, key: string, amount?: number): Promise<void>;
 }
 
 const stripeClients = new Map<Mode, { key: string; stripe: Stripe }>();
@@ -49,6 +54,11 @@ function paymentError(retryable = true) {
   return new AppError("payment_provider_error", "Stripe Checkout is currently unavailable.", { status: 502, retryable });
 }
 
+function requestOptions(options: Stripe.RequestOptions = {}): Stripe.RequestOptions {
+  if (remainingTime() === undefined) return options;
+  return { ...options, timeout: externalTimeout(15_000), maxNetworkRetries: 0 };
+}
+
 const zoneName = { europe: "Europe delivery", world: "worldwide delivery" };
 
 export const stripePayments: OrderPayments = {
@@ -63,7 +73,7 @@ export const stripePayments: OrderPayments = {
       else groups.set(groupKey, { zone, amount: unitPrice.amount, count: 1 });
     }
     const metadata = { ref: input.ref, mode };
-    const statusUrl = `${SITE_URL}/o/${input.ref}`;
+    const returnUrl = `${SITE_URL}${CHECKOUT_RETURN_PATH}?session_id={CHECKOUT_SESSION_ID}`;
     const params: Stripe.Checkout.SessionCreateParams = {
       mode: "payment",
       currency: input.quote.total.currency.toLowerCase(),
@@ -85,8 +95,8 @@ export const stripePayments: OrderPayments = {
       metadata,
       payment_intent_data: { metadata },
       expires_at: Math.floor(input.expiresAt.getTime() / 1000),
-      success_url: `${statusUrl}?paid=1`,
-      cancel_url: statusUrl,
+      success_url: returnUrl,
+      cancel_url: `${returnUrl}&cancelled=1`,
     };
     try {
       let session: Stripe.Checkout.Session;
@@ -112,7 +122,7 @@ export const stripePayments: OrderPayments = {
   async readCheckout(mode, id) {
     const stripe = stripeFor(mode);
     try {
-      return await stripe.checkout.sessions.retrieve(id);
+      return await stripe.checkout.sessions.retrieve(id, {}, requestOptions());
     } catch {
       throw paymentError();
     }
@@ -120,9 +130,9 @@ export const stripePayments: OrderPayments = {
   async readChargeRefund(mode, id) {
     const stripe = stripeFor(mode);
     try {
-      const { latest_charge: charge } = await stripe.paymentIntents.retrieve(id, { expand: ["latest_charge"] });
+      const { latest_charge: charge } = await stripe.paymentIntents.retrieve(id, { expand: ["latest_charge"] }, requestOptions());
       if (!charge || typeof charge === "string") throw paymentError();
-      return { amount: charge.amount_refunded, full: charge.refunded };
+      return { amount: charge.amount_refunded, full: charge.refunded, balance: charge.amount - charge.amount_refunded };
     } catch {
       throw paymentError();
     }
@@ -130,23 +140,34 @@ export const stripePayments: OrderPayments = {
   async expireCheckout(mode, id) {
     const stripe = stripeFor(mode);
     try {
-      await stripe.checkout.sessions.expire(id, {}, { idempotencyKey: `scp-expire-${id}` });
+      await stripe.checkout.sessions.expire(id, {}, requestOptions({ idempotencyKey: `scp-expire-${id}` }));
     } catch {
       const { status } = await this.readCheckout(mode, id);
       if (status !== "expired") throw new AppError("order_not_cancellable", "The checkout is no longer open.", { status: 409 });
     }
   },
-  async refund(mode, paymentIntentId, key, amount, reconcile = false) {
+  async findRefund(mode, paymentIntentId, key) {
     const stripe = stripeFor(mode);
     try {
-      if (reconcile) {
-        for await (const refund of stripe.refunds.list({ payment_intent: paymentIntentId, limit: 100 })) {
-          if (refund.metadata?.scp_operation === key && refund.status !== "failed" && refund.status !== "canceled") return;
-        }
-      }
+      let startingAfter: string | undefined;
+      do {
+        const page = await stripe.refunds.list({ payment_intent: paymentIntentId, limit: 100, starting_after: startingAfter }, requestOptions());
+        const found = page.data.find((refund) =>
+          refund.metadata?.scp_operation === key && refund.status !== "failed" && refund.status !== "canceled");
+        if (found) return found.amount;
+        startingAfter = page.has_more ? page.data.at(-1)?.id : undefined;
+      } while (startingAfter);
+      return null;
+    } catch {
+      throw paymentError();
+    }
+  },
+  async refund(mode, paymentIntentId, key, amount) {
+    const stripe = stripeFor(mode);
+    try {
       const refund = await stripe.refunds.create({
         payment_intent: paymentIntentId, amount, metadata: { scp_operation: key },
-      }, { idempotencyKey: key });
+      }, requestOptions({ idempotencyKey: key }));
       if (refund.status === "failed" || refund.status === "canceled") throw paymentError(false);
     } catch (error) {
       if (error instanceof AppError) throw error;

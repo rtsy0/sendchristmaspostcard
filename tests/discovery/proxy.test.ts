@@ -110,6 +110,13 @@ describe("discovery proxy", () => {
     }
   });
 
+  it("serves the private Checkout return capability without caching or referring it", () => {
+    const response = proxy(new NextRequest(origin + "/checkout/return?session_id=cs_test_fixture"));
+    expect(response.headers.get("x-middleware-next")).toBe("1");
+    expect(response.headers.get("referrer-policy")).toBe("no-referrer");
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+  });
+
   it("uses no-referrer on a capability-bearing order page", () => {
     const response = proxy(new NextRequest(`${origin}/o/scp_test_${"0".repeat(32)}?paid=1`));
     expect(response.headers.get("referrer-policy")).toBe("no-referrer");

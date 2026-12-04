@@ -1,10 +1,12 @@
 "use server";
 
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { LIMITS } from "@/core/constants";
 import { ModeSchema } from "@/core/schemas";
 import { AppError } from "@/server/contracts";
 import { webContext } from "@/server/http/web-context";
+import { CHECKOUT_RETURN_PATH, checkoutReturnCookie } from "@/server/orders/checkout-return";
 import { prepareOrder } from "@/server/orders/service";
 import { createUpload } from "@/server/uploads/service";
 
@@ -47,6 +49,10 @@ export async function prepareFromForm(_previous: CreateState, form: FormData): P
       recipients,
     }, context);
     ref = prepared.order.ref;
+    (await cookies()).set(checkoutReturnCookie(ref), "1", {
+      httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production",
+      path: CHECKOUT_RETURN_PATH, maxAge: LIMITS.unpaidOrderTtlHours * 3600,
+    });
   } catch (error) {
     if (error instanceof AppError) return { error: error.message, field: error.opts.field };
     return { error: "We couldn't prepare your postcards right now. Please try again." };

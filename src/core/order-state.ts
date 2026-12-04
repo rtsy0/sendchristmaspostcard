@@ -2,6 +2,12 @@
 import type { OrderStatus } from "./constants";
 import { AppError } from "@/server/contracts";
 
+export const TERMINAL_ORDER_STATUSES = ["mailed", "refunded", "cancelled", "failed", "expired"] as const;
+
+export function isTerminalOrderStatus(status: OrderStatus): boolean {
+  return TERMINAL_ORDER_STATUSES.some((terminal) => terminal === status);
+}
+
 export const ORDER_EVENTS = [
   "paid",
   "hold",

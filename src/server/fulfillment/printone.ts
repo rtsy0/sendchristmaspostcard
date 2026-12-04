@@ -27,6 +27,7 @@
  *
  * The blob store is injected (`readBlob`) so this module has no storage dependency.
  */
+import { externalTimeout } from "@/server/http/deadline";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import sharp, { type Metadata } from "sharp";
 import type { Format, Mode, RecipientStatus } from "@/core/constants";
@@ -256,7 +257,7 @@ export function createPrintOneProvider(deps: PrintOneDeps): PrintOneProvider {
     }
     let res: Response;
     try {
-      res = await doFetch(url.toString(), { method, headers, body, signal: AbortSignal.timeout(opts.timeoutMs ?? TIMEOUT_MS) });
+      res = await doFetch(url.toString(), { method, headers, body, signal: AbortSignal.timeout(externalTimeout(opts.timeoutMs ?? TIMEOUT_MS)) });
     } catch {
       return { ok: false, status: 0, body: null };
     }

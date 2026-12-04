@@ -3,6 +3,7 @@
  * checkText THROWS on transport/API failure so the caller can fall back to the blocklist.
  * checkImage never throws: failure → review ("image_moderation_error"), never allow.
  */
+import { externalTimeout } from "@/server/http/deadline";
 import sharp from "sharp";
 import { z } from "zod";
 import type { ModerationVerdict, Moderator } from "@/server/contracts";
@@ -50,7 +51,7 @@ export function createOpenAIModerator(opts: OpenAIModeratorOptions): Moderator {
       method: "POST",
       headers: { authorization: `Bearer ${opts.apiKey}`, "content-type": "application/json" },
       body: JSON.stringify({ model: MODEL, input }),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(externalTimeout(TIMEOUT_MS)),
     });
     if (!res.ok) throw new Error(`OpenAI moderation HTTP ${res.status}`);
     const { results } = responseSchema.parse(await res.json());
