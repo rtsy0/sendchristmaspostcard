@@ -2,6 +2,15 @@ import { BRAND, DEFAULT_SITE_URL } from "@/core/constants";
 
 export const CONTACT_EMAIL = "hello@sendchristmaspostcard.com";
 export const REPOSITORY_URL = "https://github.com/rtsy0/sendchristmaspostcard";
+/**
+ * Independent pages that describe this service, for schema.org `sameAs`. List only profiles that exist and
+ * that we control or that verify us: the MCP Registry entry proves control of the domain's namespace.
+ */
+export const PROFILE_URLS = [
+  REPOSITORY_URL,
+  "https://registry.modelcontextprotocol.io/v0.1/servers/com.sendchristmaspostcard%2Fpostcards/versions/latest",
+  "https://glama.ai/mcp/servers/rtsy0/sendchristmaspostcard",
+] as const;
 export const DESCRIPTION = "Design, print and mail real Christmas postcards worldwide.";
 export const TEST_CARD = "4242 4242 4242 4242";
 

@@ -43,7 +43,7 @@ it("builds organization, website, and service entities for the brand", () => {
   expect(organizationJsonLd()).toMatchObject({
     "@type": "Organization",
     contactPoint: { email: "hello@sendchristmaspostcard.com" },
-    sameAs: ["https://github.com/rtsy0/sendchristmaspostcard"],
+    sameAs: expect.arrayContaining(["https://github.com/rtsy0/sendchristmaspostcard"]),
   });
   expect(websiteJsonLd()).toMatchObject({ "@type": "WebSite", name: "Send Christmas Postcard" });
   expect(serviceJsonLd()).toMatchObject({

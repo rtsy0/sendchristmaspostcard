@@ -4,7 +4,7 @@ import { cutoffFor } from "@/core/cutoffs";
 import type { DesignSummary } from "@/core/schemas";
 import { OWNER } from "@/content/legal";
 import type { FaqEntry } from "./content";
-import { CONTACT_EMAIL, DESCRIPTION, REPOSITORY_URL, SITE_NAME, publicUrl } from "./site";
+import { CONTACT_EMAIL, DESCRIPTION, PROFILE_URLS, SITE_NAME, publicUrl } from "./site";
 
 const context = "https://schema.org";
 const organizationId = publicUrl("/#organization");
@@ -14,7 +14,15 @@ const destinations = Object.keys(COUNTRY_NAMES).filter((code) => !blocked.has(co
 
 type SeoDesign = Pick<DesignSummary, "id" | "name" | "description" | "thumbnailUrl"> & { url?: string };
 
-export function organizationJsonLd(logoUrl = "/favicon.ico") {
+/** Personalised postcards are exempt from the EU withdrawal right; refunds follow the terms (section 5). */
+const returnPolicy = {
+  "@type": "MerchantReturnPolicy",
+  returnPolicyCategory: `${context}/MerchantReturnNotPermitted`,
+  merchantReturnLink: publicUrl("/legal/terms"),
+};
+
+/** Google requires a logo of at least 112×112 px in an image format it indexes, so this is the 512 px PNG icon. */
+export function organizationJsonLd(logoUrl = "/icon.png") {
   return {
     "@context": context,
     "@type": "Organization",
@@ -22,15 +30,19 @@ export function organizationJsonLd(logoUrl = "/favicon.ico") {
     name: SITE_NAME,
     url: publicUrl("/"),
     logo: publicUrl(logoUrl),
-    sameAs: [REPOSITORY_URL],
+    description: DESCRIPTION,
+    sameAs: [...PROFILE_URLS],
     legalName: OWNER.legalName,
     taxID: OWNER.nip,
+    email: CONTACT_EMAIL,
     address: { "@type": "PostalAddress", addressCountry: OWNER.country },
     contactPoint: {
       "@type": "ContactPoint",
       email: CONTACT_EMAIL,
+      url: publicUrl("/contact"),
       contactType: "customer support",
     },
+    hasMerchantReturnPolicy: returnPolicy,
   };
 }
 
