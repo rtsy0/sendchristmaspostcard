@@ -1,6 +1,6 @@
 import type { LocaleCopy } from "./types";
 export default {
-  title: "Weihnachtskarten verschicken, direkt per Post",
+  title: "Weihnachtskarten per Post verschicken",
   lead: "Wählen Sie ein Weihnachtsmotiv oder ein eigenes Foto. Wir drucken Ihre persönliche Postkarte und schicken sie nach Deutschland oder ins Ausland.",
   price: "Preis pro Karte nach Europa, inklusive Druck und Porto",
   cutoff: "Für eine voraussichtliche Zustellung vor Weihnachten in Deutschland bestellen Sie bis zum",

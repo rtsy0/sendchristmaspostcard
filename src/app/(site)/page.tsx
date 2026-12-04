@@ -23,7 +23,7 @@ import styles from "./page.module.css";
 
 const homeMetadata = pageMetadata({
   title: "Send Christmas Postcard: real postcards, printed and posted worldwide",
-  description: `Send real printed Christmas postcards anywhere in the world from ${FROM_PRICE}, postage included. Original designs, greetings in 11 languages, no account. Built for people and AI agents.`,
+  description: `Send a printed Christmas postcard abroad from ${FROM_PRICE}, postage included. Choose an original design or your own photo, then preview both sides.`,
   path: "/",
   absoluteTitle: true,
 });

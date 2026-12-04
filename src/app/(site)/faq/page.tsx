@@ -11,8 +11,8 @@ import { faqJsonLd } from "@/server/seo/jsonld";
 import styles from "../content.module.css";
 
 export const metadata = pageMetadata({
-  title: "Christmas postcard FAQ: prices, order-by dates, refunds",
-  description: `Answers about sending printed Christmas postcards: prices from ${FROM_PRICE} with postage, Christmas order-by dates, refunds, returns, test mode and how long we keep your data.`,
+  title: "Postcard FAQ: prices, deadlines and refunds",
+  description: `Find Christmas postcard order deadlines, prices from ${FROM_PRICE} with postage, and answers about delivery, refunds, returns and how long we keep your data.`,
   path: "/faq",
 });
 

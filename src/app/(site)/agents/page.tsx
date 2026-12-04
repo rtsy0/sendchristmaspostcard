@@ -6,9 +6,9 @@ import { pageMetadata } from "@/lib/site";
 import styles from "../content.module.css";
 
 export const metadata = pageMetadata({
-  title: "Send Christmas postcards with AI agents: MCP, REST API, WebMCP",
+  title: "Send postcards with AI agents",
   description:
-    "Let your AI agent send real printed Christmas postcards. Connect our MCP server, call the REST API with OpenAPI 3.1, or use the website. Explicit test and live modes, no sign-up.",
+    "Connect your AI agent by MCP, REST API or WebMCP to preview and send printed Christmas postcards. Try a test order without signing up.",
   path: "/agents",
 });
 

@@ -11,7 +11,7 @@ import styles from "../content.module.css";
 
 export const metadata = pageMetadata({
   title: "Prices and Christmas order-by dates",
-  description: `Printed Christmas postcards cost ${FROM_PRICE} to Europe and ${priceFor("EUR", "world")} worldwide, postage and VAT included. See prices in 8 currencies and the order-by date for every country.`,
+  description: `Send a Christmas postcard for ${FROM_PRICE} to Europe or ${priceFor("EUR", "world")} elsewhere, postage and VAT included. Check prices in 8 currencies and order deadlines by country.`,
   path: "/pricing",
 });
 
