@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { addressLineError, addressRequirementError, inputError } from "@/core/input-errors";
+import { AppError } from "@/server/contracts";
 import { CheckoutLinkSchema, DesignsResultSchema, OrderViewSchema, PrepareInputSchema, PreparedOrderSchema, QuoteInputSchema, QuoteSchema, UploadInputSchema, UploadResultSchema } from "@/core/schemas";
 
 const OrderRefInput = z.object({ ref: z.string().regex(/^scp_(test|live)_[a-f0-9]{32}$/).describe("Private order reference returned by prepare_postcard.") });
@@ -31,7 +32,7 @@ export const TOOL_SPECS = {
     inputSchema: OrderRefInput, outputSchema: CheckoutLinkSchema, annotations: { ...Writes, idempotentHint: true }, method: "POST", path: "/api/v1/orders/{ref}/checkout",
   },
   pay_with_mpp: {
-    title: "Pay using MPP", description: "Use only when you hold Machine Payments Protocol credentials and the user explicitly approved this exact payment. Requires confirm=true and maxAmount in minor units. Returns the paid order and a receipt. Fails with mpp_unavailable when not enabled; fall back to the checkout link.",
+    title: "Pay using MPP", description: "Use only when you can pay with a Machine Payments Protocol credential and the user explicitly approved paying this order's total. Card payment through a Stripe Shared Payment Token. Requires confirm=true and maxAmount in minor units. The first call fails with payment_required and the challenge in _meta[\"org.paymentauth/payment-required\"]; call again with the credential in _meta[\"org.paymentauth/credential\"] to get the paid order and a receipt. Orders above €100 or the equivalent fail; send the checkout link instead.",
     inputSchema: OrderRefInput.extend({ confirm: z.literal(true), maxAmount: z.number().int().positive() }),
     // Open world: a successful payment mails physical cards to arbitrary addresses.
     outputSchema: z.object({ order: OrderViewSchema, receipt: z.string() }), annotations: { ...Writes, destructiveHint: true, openWorldHint: true }, method: "POST", path: "/api/v1/orders/{ref}/pay",
@@ -58,6 +59,11 @@ export function parseToolInput(name: ToolName, input: unknown): Record<string, u
   if (name === "prepare_postcard") {
     const addressError = addressLineError(input);
     if (addressError) throw addressError;
+  }
+  if (name === "pay_with_mpp" && (!input || typeof input !== "object" || !("confirm" in input) || input.confirm !== true)) {
+    throw new AppError("confirmation_required", "Paying needs the user's explicit approval of this payment.", {
+      status: 400, field: "confirm", hint: "Show the user the order total, and once they approve it call again with confirm: true and maxAmount.",
+    });
   }
   const result = TOOL_SPECS[name].inputSchema.safeParse(input ?? {});
   if (!result.success) throw inputError(result.error.issues[0], "Invalid tool input.", input);

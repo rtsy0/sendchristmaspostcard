@@ -9,12 +9,12 @@ import { SITE_URL } from "@/lib/site";
 import { AppError, type RateLimitBucket, type RequestContext } from "@/server/contracts";
 import { catalogDesigns } from "@/server/http/catalog";
 import { recordTraffic } from "@/server/http/traffic";
-import { cancelOrder, createCheckout, getOrderView, getPreview, prepareOrder, quoteOrder } from "@/server/orders/service";
+import { cancelOrder, createCheckout, getOrderView, getPreview, payWithMppTool, prepareOrder, quoteOrder } from "@/server/orders/service";
 import { withIdempotency } from "@/server/security/idempotency";
 import { ipHash } from "@/server/security/ip";
 import { rateLimit } from "@/server/security/ratelimit";
 import { createUpload } from "@/server/uploads/service";
-import { mppEnabled } from "@/server/payments/mpp";
+import { MPP_PAYMENT_REQUIRED_META_KEY, mppEnabled } from "@/server/payments/mpp";
 import { listedToolNames, parseToolInput, PREVIEW_RESOURCE_URI, TOOL_SPECS, type ToolName } from "./tool-specs";
 
 const resourceMime = "text/html;profile=mcp-app";
@@ -50,6 +50,26 @@ async function previewImages(prepared: PreparedOrder) {
   return images.filter((image) => image !== null);
 }
 
+type ToolCallMeta = Record<string, unknown> | undefined;
+type ToolResult = { structured: Record<string, unknown>; meta?: Record<string, unknown>; status?: number; errorCode?: ErrorCode };
+
+/**
+ * MPP over MCP: a payment-required tool error carrying the challenge in `_meta["org.paymentauth/payment-required"]`,
+ * or the paid order with the receipt in `_meta["org.paymentauth/receipt"]`. The credential arrives in the request `_meta`.
+ */
+async function payWithMpp(input: Record<string, unknown>, context: RequestContext, meta: ToolCallMeta): Promise<ToolResult> {
+  const paid = await payWithMppTool(String(input.ref), meta, context, Number(input.maxAmount));
+  if (paid.kind === "paid") return { structured: { order: paid.order, receipt: paid.receipt }, meta: paid.meta };
+  const { paymentRequired } = paid;
+  const structured = {
+    code: "payment_required" as const,
+    message: paymentRequired.problem?.detail ?? "Payment is required to pay this order.",
+    hint: "Pay the challenge in _meta[\"org.paymentauth/payment-required\"] with a Stripe Shared Payment Token the user approved, then call again with the credential in _meta[\"org.paymentauth/credential\"].",
+    retryable: true,
+  };
+  return { structured, meta: { [MPP_PAYMENT_REQUIRED_META_KEY]: paymentRequired }, status: paymentRequired.httpStatus, errorCode: "payment_required" };
+}
+
 async function execute(name: ToolName, input: Record<string, unknown>, context: RequestContext) {
   const key = typeof input.idempotencyKey === "string" ? input.idempotencyKey : context.idempotencyKey;
   const ctx = { ...context, idempotencyKey: key };
@@ -67,10 +87,7 @@ async function execute(name: ToolName, input: Record<string, unknown>, context: 
     const result = await withIdempotency("upload", key, hash, async () => ({ status: 201, body: await createUpload(payload, ctx) }));
     return result.body;
   }
-  const order = await getOrderView(ref);
-  throw new AppError("mpp_unavailable", "Machine payments are unavailable for this order.", {
-    status: 409, hint: order.checkoutUrl ?? "Request a hosted checkout link for the order.",
-  });
+  throw new AppError("internal_error", `Unhandled tool ${name}.`);
 }
 
 export function registerPostcardTools(server: McpServer, context: RequestContext) {
@@ -81,12 +98,20 @@ export function registerPostcardTools(server: McpServer, context: RequestContext
       // Advertise the full schema, then validate in the handler for the shared problem details.
       inputSchema: { "~standard": { ...inputSchema["~standard"], validate: (input: unknown) => ({ value: input }) } },
       _meta: name === "prepare_postcard" || name === "get_checkout_link" ? ui : undefined,
-    }, async (input) => {
+    }, async (input, extra) => {
       const start = performance.now();
       let status = 200;
       let errorCode: ErrorCode | undefined;
       try {
         await limitTool(name, context, input);
+        if (name === "pay_with_mpp") {
+          const result = await payWithMpp(parseToolInput(name, input), context, extra?.mcpReq?._meta as ToolCallMeta);
+          const content = [{ type: "text" as const, text: JSON.stringify(result.structured) }];
+          if (!result.errorCode) return { structuredContent: result.structured, content, _meta: result.meta };
+          status = result.status ?? 402;
+          errorCode = result.errorCode;
+          return { isError: true, structuredContent: result.structured, content, _meta: result.meta };
+        }
         const structured = await execute(name, parseToolInput(name, input), context);
         const text = { type: "text" as const, text: JSON.stringify(structured) };
         if (name === "get_checkout_link") return { structuredContent: structured, content: [text], _meta: ui };

@@ -2,6 +2,7 @@ import { hasDb } from "@/server/test-support/env";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { AjvJsonSchemaValidator } from "@modelcontextprotocol/sdk/validation/ajv";
+import { randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -9,6 +10,8 @@ import { POST as restPrepare } from "@/app/api/v1/orders/route";
 import { GET as restStatus } from "@/app/api/v1/orders/[ref]/route";
 import { GET as hostedCheckout } from "@/app/(site)/checkout/[token]/route";
 import { DELETE, GET, POST } from "@/app/mcp/route";
+import { Credential, Receipt } from "mppx";
+import { POST as restPay } from "@/app/api/v1/orders/[ref]/pay/route";
 import { PreparedOrderSchema } from "@/core/schemas";
 import { SITE_URL } from "@/lib/site";
 import { db } from "@/server/db/client";
@@ -47,7 +50,18 @@ vi.mock("stripe", async (original) => {
           expires_at: Math.floor(Date.now() / 1000) + 3600,
         }),
         retrieve: async () => ({ status: "open" }),
+        expire: async () => ({ status: "expired" }),
       });
+      // Machine payments: the Shared Payment Token charge, its card country lookup and the Stripe Tax calculation.
+      Object.assign(this.paymentIntents, {
+        create: async (params: { amount: number; currency: string; metadata: Record<string, string> }) => ({
+          id: "pi_mpp_mcp_fixture", status: "succeeded", amount: params.amount, amount_received: params.amount,
+          currency: params.currency, metadata: params.metadata, lastResponse: { headers: {} },
+        }),
+        retrieve: async () => ({ latest_charge: { amount: 325, amount_refunded: 0, refunded: false } }),
+      });
+      Object.assign(this.tax.calculations, { create: async () => ({ id: "taxcalc_mcp_fixture" }) });
+      Object.assign(this, { rawRequest: async () => ({ payment_method_details: { card: { country: "DE" } } }) });
     }
   } };
 });
@@ -58,9 +72,9 @@ const fetchRoute: typeof fetch = async (input, init) => {
   return request.method === "POST" ? POST(request) : request.method === "GET" ? GET(request) : DELETE(request);
 };
 
-async function connected() {
+async function connected(headers?: Record<string, string>) {
   const client = new Client({ name: "postcard-contract-test", version: "1" });
-  await client.connect(new StreamableHTTPClientTransport(endpoint, { fetch: fetchRoute }));
+  await client.connect(new StreamableHTTPClientTransport(endpoint, { fetch: fetchRoute, requestInit: { headers } }));
   return client;
 }
 
@@ -181,6 +195,87 @@ it.skipIf(!hasDb)("prepares an order with two JPEGs, structured previews, and a 
   }
 });
 
+it.skipIf(!hasDb)("pays a test order with an MPP credential over MCP and refuses a second payment over REST", async () => {
+  vi.stubEnv("IP_HASH_SALT", "mcp-sandbox-fixture");
+  vi.stubEnv("STRIPE_TEST_SECRET_KEY", "sk_test_mcp_fixture");
+  vi.stubEnv("PRIVATE_READ_WRITE_TOKEN", "blob-mcp-fixture");
+  vi.stubEnv("OPENAI_API_KEY", "");
+  vi.stubEnv("MPP_ENABLED", "true");
+  vi.stubEnv("STRIPE_TEST_PROFILE_ID", "profile_test_mcp_fixture");
+  // Its own client address, so the per-minute payment rate limit is not shared with other tests.
+  const client = await connected({ "x-forwarded-for": `2001:db8::${randomBytes(2).toString("hex")}` });
+  let ref: string | undefined;
+  try {
+    const result = await client.callTool({ name: "prepare_postcard", arguments: {
+      mode: "test", card: { front: { type: "design", designId: "gilded-greeting" }, message: "Merry Christmas" },
+      recipients: [{ address: { name: "Test recipient", line1: "1 Example Lane", postalCode: "10115", city: "Berlin", country: "DE" } }],
+    } });
+    const prepared = PreparedOrderSchema.parse(result.structuredContent);
+    ref = prepared.order.ref;
+    expect(prepared.payment.mpp).toEqual({ endpoint: `${SITE_URL}/api/v1/orders/${ref}/pay`, amount: 325, currency: "EUR" });
+
+    const unconfirmed = await client.callTool({ name: "pay_with_mpp", arguments: { ref, maxAmount: 325 } });
+    expect(unconfirmed.structuredContent).toMatchObject({ code: "confirmation_required", field: "confirm" });
+    const challenged = await client.callTool({ name: "pay_with_mpp", arguments: { ref, confirm: true, maxAmount: 325 } });
+    expect(challenged.isError).toBe(true);
+    expect(challenged.structuredContent).toMatchObject({ code: "payment_required", retryable: true });
+    const required = challenged._meta?.["org.paymentauth/payment-required"] as { httpStatus: number; challenges: Credential.Credential["challenge"][] };
+    expect(required).toMatchObject({ httpStatus: 402, challenges: [expect.objectContaining({ method: "stripe", intent: "charge" })] });
+    expect(required.challenges[0].request).toMatchObject({ amount: "325", currency: "eur" });
+
+    const credential = Credential.from({ challenge: required.challenges[0], payload: { spt: "spt_test_mcp_fixture" } });
+    const paid = await client.callTool({ name: "pay_with_mpp", arguments: { ref, confirm: true, maxAmount: 325 },
+      _meta: { "org.paymentauth/credential": credential } });
+    expect(paid.isError).toBeFalsy();
+    expect(paid.structuredContent).toMatchObject({ order: { ref, status: "submitted", checkoutUrl: null } });
+    const receipt = (paid.structuredContent as { receipt: string }).receipt;
+    expect(Receipt.deserialize(receipt)).toMatchObject({ method: "stripe", reference: "pi_mpp_mcp_fixture", status: "success" });
+    expect(paid._meta?.["org.paymentauth/receipt"]).toMatchObject({ reference: "pi_mpp_mcp_fixture", challengeId: required.challenges[0].id });
+    const [stored] = await db.select().from(orders).where(eq(orders.ref, ref));
+    expect(stored).toMatchObject({ status: "submitted", paymentMethod: "mpp", stripePaymentIntentId: "pi_mpp_mcp_fixture" });
+
+    const again = await restPay(new Request(`${SITE_URL}/api/v1/orders/${ref}/pay`, {
+      method: "POST", headers: { authorization: Credential.serialize(credential), "x-forwarded-for": `2001:db8::${randomBytes(2).toString("hex")}` },
+    }), { params: Promise.resolve({ ref }) });
+    expect(again.status).toBe(409);
+    expect(await again.json()).toMatchObject({ code: "order_not_payable" });
+  } finally {
+    await client.close();
+    if (ref) await db.delete(orders).where(eq(orders.ref, ref));
+  }
+});
+
+it.skipIf(!hasDb)("answers an unpaid REST payment with a 402 challenge for the stored total", async () => {
+  vi.stubEnv("IP_HASH_SALT", "mcp-sandbox-fixture");
+  vi.stubEnv("STRIPE_TEST_SECRET_KEY", "sk_test_mcp_fixture");
+  vi.stubEnv("PRIVATE_READ_WRITE_TOKEN", "blob-mcp-fixture");
+  vi.stubEnv("OPENAI_API_KEY", "");
+  vi.stubEnv("MPP_ENABLED", "true");
+  vi.stubEnv("STRIPE_TEST_PROFILE_ID", "profile_test_mcp_fixture");
+  const address = `2001:db8::${randomBytes(2).toString("hex")}`;
+  const prepared = PreparedOrderSchema.parse(await (await restPrepare(new Request(`${SITE_URL}/api/v1/orders`, {
+    method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": address }, body: JSON.stringify({
+      mode: "test", card: { front: { type: "design", designId: "gilded-greeting" }, message: "Merry Christmas" },
+      recipients: [{ address: { name: "Test recipient", line1: "1 Example Lane", postalCode: "10115", city: "Berlin", country: "DE" } }],
+    }),
+  }))).json());
+  const { ref } = prepared.order;
+  try {
+    const pay = (body?: string) => restPay(new Request(`${SITE_URL}/api/v1/orders/${ref}/pay`, {
+      method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": address }, body,
+    }), { params: Promise.resolve({ ref }) });
+    const challenge = await pay();
+    expect(challenge.status).toBe(402);
+    expect(challenge.headers.get("www-authenticate")).toMatch(/^Payment /);
+    expect(challenge.headers.get("cache-control")).toBe("no-store");
+    expect(await challenge.json()).toMatchObject({ code: "payment_required", status: 402, retryable: true });
+    const capped = await pay(JSON.stringify({ maxAmount: 300 }));
+    expect(capped.status).toBe(422);
+    expect(await capped.json()).toMatchObject({ code: "amount_exceeds_max", field: "maxAmount" });
+  } finally {
+    await db.delete(orders).where(eq(orders.ref, ref));
+  }
+});
 
 describe.skipIf(!hasDb)("shared REST and MCP errors", () => {
   const card = { front: { type: "design", designId: "gilded-greeting" }, message: "Merry Christmas" };
