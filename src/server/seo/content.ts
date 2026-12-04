@@ -1,3 +1,7 @@
+import { allGuides, guideFor, guideTwinPath } from "@/content/guides";
+import { COMPARE_HUB_PATH, STAMP_PRICES_PATH } from "@/content/guides/compare";
+import { COUNTRY_HUB_PATH } from "@/content/guides/countries";
+import { DEADLINES_HUB_PATH } from "@/content/guides/deadlines";
 import { faq } from "@/content/faq";
 import { legalDocs, OWNER, OWNER_REGISTER, type LegalDoc } from "@/content/legal";
 import {
@@ -148,6 +152,16 @@ ${SITE_NAME} is run by ${OWNER.legalName}, a sole proprietorship ${OWNER_REGISTE
 - [Terms](${publicUrl("/legal/terms")}): cancellations, refunds and the EU withdrawal exemption for personalised cards
 - [Privacy policy](${publicUrl("/legal/privacy")}): what data we keep, for how long, and which processors print and post the cards`;
 
+/** Guide pages for people, as markdown twins: the hubs in llms.txt, every guide in llms-full.txt. */
+function guidesSection(full: boolean) {
+  const hubs = [COUNTRY_HUB_PATH, DEADLINES_HUB_PATH, COMPARE_HUB_PATH, STAMP_PRICES_PATH];
+  const guides = full ? allGuides() : hubs.map((path) => guideFor(path)!);
+  const lines = guides.map((guide) => `- [${guide.title}](${publicUrl(guideTwinPath(guide))}): ${guide.description}`);
+  return `## Guides
+
+Public pages for people choosing how to send a card. Each has an HTML page at the same path without \`.md\`.\n\n${lines.join("\n")}`;
+}
+
 export function llmsText(full = false) {
   const sections = [
     `# ${SITE_NAME}\n\n> ${DESCRIPTION}`,
@@ -158,6 +172,7 @@ export function llmsText(full = false) {
     machinePayments(),
     `## Live orders\n\n${liveOrders}`,
     operator,
+    guidesSection(full),
     discoveryLinks,
   ].filter(Boolean);
   if (full) sections.push(openApiSummary(), `## FAQ\n\n${faqMarkdown()}`);

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Button } from "@/components/Button";
 import { Container } from "@/components/Container";
 import { CutoffTable } from "@/components/CutoffTable";
@@ -39,6 +40,10 @@ export default function PricingPage() {
               <li>{CURRENCY_NOTE}</li>
               <li>In an order with cards to several countries, a card to the US costs {priceFor("EUR", zoneFor("US"))} and a card to the UK {priceFor("EUR", zoneFor("GB"))}.</li>
             </ul>
+            <p>
+              See how this compares: <Link href="/compare">postcard app prices compared</Link>, and what a stamp alone
+              costs in <Link href="/postcard-stamp-prices">postcard stamp prices</Link>.
+            </p>
           </div>
           <PriceTable />
         </section>
@@ -55,6 +60,11 @@ export default function PricingPage() {
               posted the same day.
             </p>
             <p>After the date you can still order. The card may arrive after Christmas, just in time for New Year.</p>
+            <p>
+              Every national post&apos;s own dates are in <Link href="/christmas-mailing-deadlines">Christmas mailing
+              deadlines</Link>, and each country has its own page under{" "}
+              <Link href="/send-christmas-postcard-to">send a Christmas postcard abroad</Link>.
+            </p>
           </div>
           <CutoffTable />
         </section>

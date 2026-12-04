@@ -56,6 +56,15 @@
   color: var(--pine);
 }
 
+.ours > * {
+  background: rgb(163 22 47 / 0.06);
+}
+
+.table .ours td.num {
+  color: var(--cranberry);
+  font-weight: 600;
+}
+
 .sub {
   display: block;
   font-size: 0.82rem;

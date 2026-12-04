@@ -15,6 +15,15 @@ const COLUMNS = [
     ],
   },
   {
+    title: "Guides",
+    links: [
+      { href: "/send-christmas-postcard-to", label: "Send a card abroad" },
+      { href: "/christmas-mailing-deadlines", label: "Christmas mailing deadlines" },
+      { href: "/compare", label: "Compare postcard prices" },
+      { href: "/postcard-stamp-prices", label: "Postcard stamp prices" },
+    ],
+  },
+  {
     title: "For AI agents",
     links: [
       { href: "/agents", label: "MCP, API & WebMCP" },

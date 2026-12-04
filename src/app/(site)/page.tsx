@@ -10,8 +10,10 @@ import { DesignGallery, type GalleryLang } from "@/components/DesignGallery";
 import { FaqList } from "@/components/FaqList";
 import { JsonLd } from "@/components/JsonLd";
 import { Postmark } from "@/components/Postmark";
+import { PriceCompareTable } from "@/components/PriceCompareTable";
 import { Section } from "@/components/Section";
 import { createHref, designThumbnail, FEATURED_DESIGN_ID } from "@/content/designs";
+import { comparedServiceCount, ourOffer } from "@/content/guides/compare";
 import { faq } from "@/content/faq";
 import { languageAlternates } from "@/content/i18n/routes";
 import { agentSurfaces, hero, steps } from "@/content/site";
@@ -136,6 +138,23 @@ export default async function LandingPage() {
             <CountdownChip tone="dark" />
           </div>
           <CutoffTable rows={homepageCutoffRows()} />
+        </div>
+      </Section>
+
+      <Section labelledBy="compare-title">
+        <div className={styles.dates}>
+          <div className={styles.datesCopy}>
+            <h2 id="compare-title" className={styles.h2}>
+              One card, one price, postage included
+            </h2>
+            <p className={styles.sectionLead}>
+              {FROM_PRICE} for a card to anywhere in Europe and {ourOffer("uk").price} to the UK, with printing, postage
+              and VAT. No membership, credits or account. Memberships, volume discounts and several US services can cost
+              less, and we list those too.
+            </p>
+            <Link href="/compare">Compare all {comparedServiceCount()} services we checked</Link>
+          </div>
+          <PriceCompareTable />
         </div>
       </Section>
 
