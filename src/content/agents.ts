@@ -30,6 +30,8 @@ claude mcp add --transport http postcards ${SITE_URL}/mcp
 
 Tools: \`list_designs\`, \`upload_photo\`, \`quote_postcard\`, \`prepare_postcard\`, \`get_checkout_link\`, \`get_order_status\`, \`cancel_order\`, plus \`pay_with_mpp\` when machine payments are enabled. Each has an output schema and structured errors. The server card is at [/.well-known/mcp/server-card.json](/.well-known/mcp/server-card.json).
 
+Listed in the [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/com.sendchristmaspostcard%2Fpostcards/versions/latest) as \`com.sendchristmaspostcard/postcards\` and on [Glama](https://glama.ai/mcp/connectors/com.sendchristmaspostcard/postcards).
+
 ## REST API
 
 JSON under \`${SITE_URL}/api/v1\`, described by [OpenAPI 3.1](/openapi.json). Errors are RFC 9457 problem+json with \`code\`, \`message\`, \`hint\`, \`retryable\` and \`field\`. Send an \`Idempotency-Key\` header with every POST.
