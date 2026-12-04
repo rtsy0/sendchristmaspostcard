@@ -4,8 +4,10 @@ import { readFileSync } from "node:fs";
 import { POST as printWebhook } from "@/app/api/fulfilment/webhook/[provider]/route";
 import { GET as unknownEndpoint } from "@/app/api/[...path]/route";
 import { eq } from "drizzle-orm";
+import { renderToStaticMarkup } from "react-dom/server";
 import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import OrderPage from "@/app/(site)/o/[ref]/page";
 import { GET as getDesigns } from "@/app/api/v1/designs/route";
 import { GET as getPrices } from "@/app/api/v1/prices/route";
 import { GET as getCutoffs } from "@/app/api/v1/cutoffs/route";
@@ -24,6 +26,11 @@ import { getOrderReview } from "@/server/orders/service";
 import { previewUrl } from "@/server/orders/views";
 import { blobStore, newBlobKey } from "@/server/storage/blob";
 import { CutoffsResultSchema, PricesResultSchema } from "@/server/http/catalog";
+
+vi.mock("next/server", async (importOriginal) => ({
+  ...await importOriginal<typeof import("next/server")>(),
+  connection: vi.fn().mockResolvedValue(undefined),
+}));
 
 vi.mock("@vercel/blob", () => {
   const contents = new Map<string, Uint8Array>();
@@ -158,6 +165,13 @@ describe.skipIf(!hasDb)("order review and preview access", () => {
     try {
       await Promise.all([front, back].map((key) => blobStore.putPrivate(key, Buffer.from("preview fixture"), "image/png")));
       expect((await getOrderReview(ref)).backs).toEqual([previewUrl(back)]);
+      const params = Promise.resolve({ ref });
+      const reviewPage = renderToStaticMarkup(await OrderPage({ params, searchParams: Promise.resolve({}) }));
+      expect(reviewPage).toContain("Back preview for recipient 1");
+      const returnPage = renderToStaticMarkup(await OrderPage({ params, searchParams: Promise.resolve({ paid: "1" }) }));
+      expect(returnPage).toContain("Front preview");
+      expect(returnPage).not.toContain("Back preview for recipient 1");
+      expect(returnPage).toContain(`href="/o/${ref}?paid=1"`);
       const backResponse = await readImage(back);
       expect(backResponse.status).toBe(200);
       expect(backResponse.headers.get("cache-control")).toBe("private, no-store");

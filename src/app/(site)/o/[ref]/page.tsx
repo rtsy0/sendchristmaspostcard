@@ -38,7 +38,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/o/
       <Container width="wide">
         <div className={styles.flow}>
           {order.mode === "test" && <p className={styles.notice}><strong>TEST order</strong> · Use <strong>4242 4242 4242 4242</strong> in Stripe Checkout. No postcard will be printed or mailed.</p>}
-          {query.paid === "1" && payable && <p role="status">Waiting for Stripe to confirm the payment. <a href={`/o/${ref}`}>Refresh status</a></p>}
+          {query.paid === "1" && payable && <p role="status">Waiting for Stripe to confirm the payment. <a href={`/o/${ref}?paid=1`}>Refresh status</a></p>}
           {query.checkout && <p className={styles.error} role="alert">Checkout is currently unavailable. Try again if this order is still awaiting payment.</p>}
           {query.cancel && <p className={styles.error} role="alert">{query.cancel === "confirmation" ? "Confirm cancellation before submitting." : "No remaining card could be cancelled."}</p>}
           <section aria-label="Order progress" className={styles.panel}>
