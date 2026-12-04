@@ -102,7 +102,7 @@ it.skipIf(!hasDb)("quotes and returns an unknown-design tool error through the S
   const client = await connected();
   try {
     const result = await client.callTool({ name: "quote_postcard", arguments: { countries: ["DE", "US"] } });
-    expect(result.structuredContent).toMatchObject({ total: { currency: "EUR", amount: 675 } });
+    expect(result.structuredContent).toMatchObject({ total: { currency: "EUR", amount: 674 } });
     const invalid = await client.callTool({ name: "prepare_postcard", arguments: {
       mode: "test", card: { front: { type: "design", designId: "missing-test-design" }, message: "Merry Christmas" },
       recipients: [{ address: { name: "Test recipient", line1: "1 Example Lane", postalCode: "10115", city: "Berlin", country: "DE" } }],

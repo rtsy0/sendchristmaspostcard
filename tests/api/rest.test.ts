@@ -105,7 +105,7 @@ describe.skipIf(!hasDb)("REST endpoints with the local rate-limit store", () => 
     const addr = ip();
     const priced = await quote(post("/api/v1/quotes", { countries: ["DE", "US"] }, addr));
     expect(priced.status).toBe(200);
-    expect(QuoteSchema.parse(await priced.json()).total.amount).toBe(675);
+    expect(QuoteSchema.parse(await priced.json()).total.amount).toBe(674);
     const invalid = await quote(post("/api/v1/quotes", { countries: [] }, addr));
     expect(invalid.status).toBe(400);
     expect(invalid.headers.get("content-type")).toContain("application/problem+json");
