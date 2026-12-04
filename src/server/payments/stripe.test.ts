@@ -112,7 +112,8 @@ describe("Stripe Checkout currency, VAT and email", () => {
   it("keeps automatic tax and says the address only splits out the VAT", async () => {
     const params = await checkoutParams(["FR"]);
     expect(params.automatic_tax).toEqual({ enabled: true });
-    const message = params.custom_text?.submit?.message ?? "";
+    const submit = params.custom_text?.submit;
+    const message = submit ? submit.message : "";
     expect(message).toMatch(/^Prices include VAT\. Your address only splits out the VAT; the total does not change\. /);
     expect(message).toContain("Send Christmas Postcard is a service of");
     expect(message.length).toBeLessThanOrEqual(1200);
