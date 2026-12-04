@@ -8,6 +8,27 @@
       "when": 1796338374447,
       "tag": "0000_aromatic_ulik",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796345785242,
+      "tag": "0001_equal_dark_beast",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796345983470,
+      "tag": "0002_great_swordsman",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796346200616,
+      "tag": "0003_melted_spectrum",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,2 @@
+CREATE INDEX "orders_front_preview_key_idx" ON "orders" USING btree ("front_preview_key");--> statement-breakpoint
+CREATE INDEX "recipients_back_preview_key_idx" ON "recipients" USING btree ("back_preview_key");

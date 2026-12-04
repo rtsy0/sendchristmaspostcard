@@ -16,8 +16,8 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import type { Currency, Mode, OrderStatus, RecipientStatus, Zone } from "@/core/constants";
-import type { Address, Card } from "@/core/schemas";
+import type { Currency, Mode, OrderStatus, PrintProfile, RecipientStatus, Zone } from "@/core/constants";
+import type { Address, Card, Quote } from "@/core/schemas";
 import type { ModerationVerdict, StoredRecipient } from "@/server/contracts";
 
 const tstz = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
@@ -39,9 +39,14 @@ export const orders = pgTable(
     payloadHash: text("payload_hash").notNull(),
     frontPreviewKey: text("front_preview_key"),
     frontPrintKey: text("front_print_key"),
+    quote: jsonb("quote").$type<Quote>(),
+    prepareWarnings: jsonb("prepare_warnings").$type<string[]>().notNull().default([]),
+    photoKey: text("photo_key"),
+    profileFrontKeys: jsonb("profile_front_keys").$type<Partial<Record<PrintProfile, string>>>().notNull().default({}),
     stripeCheckoutSessionId: text("stripe_checkout_session_id"),
     stripeCheckoutUrl: text("stripe_checkout_url"),
     stripeCheckoutExpiresAt: tstz("stripe_checkout_expires_at"),
+    checkoutAttemptedAt: tstz("checkout_attempted_at"),
     stripePaymentIntentId: text("stripe_payment_intent_id"),
     moderation: jsonb("moderation").$type<ModerationVerdict>(),
     idempotencyKey: text("idempotency_key"),
@@ -49,13 +54,18 @@ export const orders = pgTable(
     createdAt: tstz("created_at").notNull().defaultNow(),
     updatedAt: tstz("updated_at").notNull().defaultNow(),
     paidAt: tstz("paid_at"),
+    reviewApprovedAt: tstz("review_approved_at"),
     submittedAt: tstz("submitted_at"),
+    operationId: uuid("operation_id"),
+    operationUntil: tstz("operation_until"),
+    piiPurgedAt: tstz("pii_purged_at"),
     expiresAt: tstz("expires_at").notNull(),
   },
   (t) => [
     uniqueIndex("orders_ref_uq").on(t.ref),
     uniqueIndex("orders_stripe_session_uq").on(t.stripeCheckoutSessionId),
     index("orders_idempotency_key_idx").on(t.idempotencyKey),
+    index("orders_front_preview_key_idx").on(t.frontPreviewKey),
     index("orders_ip_hash_idx").on(t.ipHash, t.createdAt),
     index("orders_status_idx").on(t.status, t.expiresAt),
   ],
@@ -85,6 +95,7 @@ export const recipients = pgTable(
     providerOrderId: text("provider_order_id"),
     backPreviewKey: text("back_preview_key"),
     backPrintKey: text("back_print_key"),
+    submitStartedAt: tstz("submit_started_at"),
     createdAt: tstz("created_at").notNull().defaultNow(),
     updatedAt: tstz("updated_at").notNull().defaultNow(),
   },
@@ -92,6 +103,7 @@ export const recipients = pgTable(
     index("recipients_order_id_idx").on(t.orderId),
     uniqueIndex("recipients_order_index_uq").on(t.orderId, t.index),
     index("recipients_provider_order_id_idx").on(t.providerOrderId),
+    index("recipients_back_preview_key_idx").on(t.backPreviewKey),
   ],
 );
 
