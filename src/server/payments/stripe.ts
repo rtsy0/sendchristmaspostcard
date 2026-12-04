@@ -1,7 +1,8 @@
 import Stripe from "stripe";
-import type { Mode } from "@/core/constants";
+import { BRAND, type Mode } from "@/core/constants";
 import type { Quote } from "@/core/schemas";
-import { SITE_URL } from "@/lib/site";
+import { OWNER } from "@/content/legal";
+import { CONTACT_EMAIL, SITE_URL } from "@/lib/site";
 import { externalTimeout, remainingTime } from "@/server/http/deadline";
 import { CHECKOUT_RETURN_PATH } from "@/server/orders/checkout-return";
 import { AppError } from "@/server/contracts";
@@ -61,6 +62,9 @@ function requestOptions(options: Stripe.RequestOptions = {}): Stripe.RequestOpti
 
 const zoneName = { europe: "Europe delivery", world: "worldwide delivery" };
 
+/** Shown above the pay button so the seller named at checkout matches the imprint. */
+const sellerNotice = `${BRAND} is a service of ${OWNER.legalName} (sole proprietorship, Poland, NIP ${OWNER.nip}). Questions about this order: ${CONTACT_EMAIL}.`;
+
 export const stripePayments: OrderPayments = {
   async createCheckout(mode, input, key) {
     ensureModeAvailable(mode);
@@ -89,6 +93,7 @@ export const stripePayments: OrderPayments = {
       adaptive_pricing: { enabled: false },
       automatic_tax: { enabled: true },
       allow_promotion_codes: false,
+      custom_text: { submit: { message: sellerNotice } },
       billing_address_collection: "auto",
       customer_email: input.buyerEmail ?? undefined,
       client_reference_id: input.ref,
