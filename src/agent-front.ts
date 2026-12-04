@@ -80,6 +80,7 @@
  */
 
 // docs/backlog/agent-front/transmitter-src/next.ts
+import { allGuides, guideTwinPath } from "@/content/guides";
 import { NextResponse } from "next/server";
 
 // docs/backlog/agent-front/transmitter-src/config.ts
@@ -1561,6 +1562,7 @@ export const KNOWN_PAGES = new Set([
   "/api/v1/designs",
   "/api/v1/prices",
   "/api/v1/cutoffs",
+  ...allGuides().flatMap((guide) => [guide.path, guideTwinPath(guide)]),
 ]);
 const pageStatus = (pathname: string): number | null => (KNOWN_PAGES.has(pathname) ? 200 : null);
 var PAGE_DESTINATIONS = /* @__PURE__ */ new Set(["document", "iframe", "frame"]);

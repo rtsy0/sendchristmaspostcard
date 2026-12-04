@@ -26,6 +26,7 @@ const CHECKED_LONG = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "
 const SAMPLE: Record<Market, string> = { europe: "DE", uk: "GB", us: "US", world: "AU" };
 const MARKET_TO: Record<Market, string> = { europe: "to Europe", uk: "to the UK", us: "to the US", world: "to the rest of the world" };
 const CURRENCY_NAME = { EUR: "euros", GBP: "pounds", USD: "US dollars" } as const;
+const ROUTE_SHORT: Record<Market, string> = { europe: "Europe", uk: "the UK", us: "the US", world: "elsewhere" };
 const MARKETS: readonly Market[] = ["europe", "uk", "us", "world"];
 
 export function ourOffer(market: Market): { amount: number; currency: "EUR" | "GBP" | "USD"; price: string } {
@@ -101,7 +102,12 @@ function marketTable(market: Market): string {
 
 function cheaperLine(market: Market): string {
   const cheaper = cheaperThanUs(market);
-  return cheaper.length ? `Cheaper than us on this route: ${and(cheaper)}.` : `On the services we checked, no single postcard ${MARKET_TO[market]} cost less than ours.`;
+  const ours = ourOffer(market);
+  const others = postcards(market).filter((o) => o.currency !== ours.currency).map((o) => o.service);
+  const lead = cheaper.length
+    ? `In this table, cheaper than us: ${and(cheaper)}.`
+    : `None of the prices in ${CURRENCY_NAME[ours.currency]} in this table is below ours.`;
+  return others.length ? `${lead} Prices in other currencies (${and([...new Set(others)])}) aren't compared.` : lead;
 }
 
 const MARKET_HEADINGS: Record<Market, string> = {
@@ -128,6 +134,7 @@ export function compareHubGuide(): Guide {
       `- One postcard to one address, with postage, at the list price on each service's own page, read on ${CHECKED_LONG}.`,
       "- Prices stay in the currency the service charges. We don't convert them, so a row in another currency isn't compared.",
       "- Memberships, credits and volume discounts are listed separately, because they can bring a card below our price.",
+      "- Services whose own pages gave conflicting prices are left out until we can confirm them. Some of them charge less than we do.",
       "- Folded cards are a different product, so they have their own table.",
       "- Our prices come from the same price table our checkout uses.",
     ].join("\n"),
@@ -143,11 +150,11 @@ export function compareHubGuide(): Guide {
     "## Ordering with an AI assistant",
     `Several postcard services publish an MCP server that AI assistants can order through, us included. Others we found: ${and(OTHER_AGENT_SERVICES.map((s) => `${s.service} (${s.note})`))}. With us, the assistant designs and quotes the card, and you see both sides and pay on Stripe before anything is printed. See [Send Christmas Postcard for agents](/agents).`,
     "## Posting a card yourself",
-    `A stamp alone can cost more than our whole card: ${gb.operator} charges ${money(gb.toEurope, gb.currency)} to post a postcard from the UK to Europe, and ${be.operator} ${money(be.toEurope, be.currency)} from Belgium, before you buy the card. Every operator's price is on [postcard stamp prices](${STAMP_PRICES_PATH}).`,
+    `Posting a card yourself isn't free either: ${gb.operator} charges ${money(gb.toEurope, gb.currency)} for the stamp to send a postcard from the UK to Europe, and ${be.operator} ${money(be.toEurope, be.currency)} from Belgium, before you buy the card. Every operator's price is on [postcard stamp prices](${STAMP_PRICES_PATH}).`,
   ].join("\n\n");
 
   const faq: [string, string][] = [
-    ["Which postcard service is cheapest?", `It depends on where the card goes and how many you send. To European addresses our ${eu} is below the single-card prices of ${and(dearerThanUs("europe"))}, but ${and(cheaperThanUs("europe").map((name) => (name.endsWith("membership") ? `a ${name}` : name)))} can come out lower. To UK addresses our ${uk} is below ${and(dearerThanUs("uk"))}. To US addresses, ${and(cheaperThanUs("us"))} list lower prices than our ${us}.`],
+    ["Which postcard service is cheapest?", `It depends on where the card goes and how many you send, and no table covers every service. Among the ones here: to European addresses our ${eu} is below the single-card prices of ${and(dearerThanUs("europe"))}, but ${and(cheaperThanUs("europe").map((name) => (name.endsWith("membership") ? `a ${name}` : name)))} can come out lower. To UK addresses our ${uk} is below ${and(dearerThanUs("uk"))}. To US addresses, ${and(cheaperThanUs("us"))} list lower prices than our ${us}. For cards abroad, ${and(postcards("world").filter((o) => o.currency === "USD").map((o) => `${o.service} charges ${offerPrice(o)}`))} in US dollars, which we don't convert.`],
     ["Is VAT included in these prices?", "Ours include VAT. MyPostcard, slickpostcard and postkartemitfoto.de say theirs do; the other pages we read don't say."],
     ["Why is a Moonpig postcard shown as £3.34?", "Moonpig lists the postcard at £1.99 and adds delivery at checkout: £1.35 Economy or £1.90 First Class to a UK address. We add the Economy price so every row includes postage."],
     ["How up to date are these prices?", `We read every price on the service's own page on ${CHECKED_LONG} and link to it below. Prices change often in December, so check the linked page before you order.`],
@@ -296,7 +303,7 @@ function priceAnswer(rival: Rival): string {
   const member = MARKETS.flatMap((m) => { const o = membership(rival, m); return o && versusOurs(o).startsWith("**") ? [`${offerPrice(o)} a card ${MARKET_TO[m]}`] : []; });
   return [
     ourLower.length ? `For one postcard, yes: ${and(ourLower)}.` : "",
-    same.length ? `The price is the same, ${and(same)}.` : "",
+    same.length ? `It costs the same: ${and(same)}.` : "",
     theirLower.length ? `${rival.name} charges less ${theirLower.length > 1 ? "on these routes" : "here"}: ${and(theirLower)}.` : "",
     member.length ? `${rival.name}'s annual membership works out lower, at ${and(member)}, paid a year up front.` : "",
     `Prices read on ${CHECKED_LONG}.`,
@@ -323,7 +330,7 @@ export function rivalGuide(rival: Rival): Guide {
       ...priceRows,
       ...rival.facts().map(([what, theirs, ours]) => `| ${what} | ${theirs} | ${ours} |`),
     ].join("\n"),
-    `Prices include postage and were read on both sites on ${CHECKED_LONG}. Currencies aren't converted. Every service we checked is on [postcard app prices compared](${COMPARE_HUB_PATH}).`,
+    `Prices include postage and were read on both sites on ${CHECKED_LONG}. Currencies aren't converted. Subscriptions, credits or volume discounts, where a service offers them, can bring the price per card lower. Every service we checked is on [postcard app prices compared](${COMPARE_HUB_PATH}).`,
     `## When ${rival.name} may suit you better`,
     rival.suitsThem().map((line) => `- ${line}`).join("\n"),
     "## When we may suit you better",
@@ -342,7 +349,7 @@ export function rivalGuide(rival: Rival): Guide {
     title: `${rival.name} vs Send Christmas Postcard: prices compared`,
     crumb: rival.name,
     metaTitle: `${rival.name} vs Send Christmas Postcard: Postcard Prices 2026`,
-    description: `${rival.name} or Send Christmas Postcard? One postcard with postage to Europe, the UK and the US, side by side, with sources. Checked ${CHECKED_LONG}.`,
+    description: `${rival.name} or Send Christmas Postcard? One postcard with postage to ${and(routes.map((m) => ROUTE_SHORT[m]))}, side by side, with sources. Checked ${CHECKED_LONG}.`,
     lead: `${rival.name} charges ${and(singles)} for one postcard with postage; on the same routes we charge ${and(oursOnRoutes)}. Here is how the two compare, including where ${rival.name} may suit you better.`,
     body,
     faq,
@@ -424,17 +431,27 @@ export function stampPricesGuide(): Guide {
 export const COMPARE_CHECKED_LONG = CHECKED_LONG;
 const HOME_RIVALS = ["MyPostcard", "Touchnote", "Moonpig"] as const;
 
-export type HomeComparisonRow = { service: string; europe?: string; uk?: string; ours: boolean };
+export type HomeComparisonRow = { service: string; europe?: string; uk?: string; note?: string; ours: boolean };
 
 /** Our single-card price to Europe and the UK next to three well-known services' single-card list prices. */
 export function homeComparison(): HomeComparisonRow[] {
-  const listPrice = (service: string, market: Market) => {
-    const offer = postcards(market).find((o) => o.service === service && !o.qualifier);
-    return offer && offerPrice(offer);
-  };
+  /** A single-card price in the same currency as ours on that route; other currencies are left blank, never converted. */
+  const offerFor = (service: string, market: Market) =>
+    postcards(market).find((o) => o.service === service && !o.qualifier && o.currency === ourOffer(market).currency);
   return [
     { service: "Send Christmas Postcard", europe: ourOffer("europe").price, uk: ourOffer("uk").price, ours: true },
-    ...HOME_RIVALS.map((service) => ({ service, europe: listPrice(service, "europe"), uk: listPrice(service, "uk"), ours: false })),
+    ...HOME_RIVALS.map((service) => {
+      const europe = offerFor(service, "europe");
+      const uk = offerFor(service, "uk");
+      const sums = [europe, uk].flatMap((o) => (o?.sum ? [o.sum] : []));
+      return {
+        service,
+        europe: europe && offerPrice(europe),
+        uk: uk && offerPrice(uk),
+        note: sums.length ? sums.join("; ") : undefined,
+        ours: false,
+      };
+    }),
   ];
 }
 

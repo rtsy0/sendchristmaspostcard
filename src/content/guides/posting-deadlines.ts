@@ -13,7 +13,8 @@ import type { GuideSource } from "./types";
 export type OurDestination = string | "europe" | "world";
 
 export type CarrierRow = { service: string; date: string; before?: boolean };
-export type CarrierAbroadRow = CarrierRow & { to: string; ours?: OurDestination };
+/** `withUS`: the row covers the US too, so our "world" date gets the US exception. */
+export type CarrierAbroadRow = CarrierRow & { to: string; ours?: OurDestination; withUS?: boolean };
 
 export type CarrierDeadlines = {
   /** Country the operator posts from. */
@@ -24,6 +25,8 @@ export type CarrierDeadlines = {
   abroad?: readonly CarrierAbroadRow[];
   /** Plain-language caveats shown under the tables. */
   notes?: readonly string[];
+  /** False when the abroad rows aren't card dates (they stay in the table, labelled, but out of the lead). */
+  abroadInLead?: boolean;
 };
 
 const checked = "2026-12-04";
@@ -44,6 +47,7 @@ export const CARRIER_DEADLINES: readonly CarrierDeadlines[] = [
       { to: "Canada, Mexico, Asia, Australia and the rest of the world", service: "Priority Mail International", date: "2026-12-09", ours: "world" },
     ],
     notes: ["USPS's holiday table gives international dates for Priority Mail International and package services, not for First-Class Mail International letters and cards."],
+    abroadInLead: false,
   },
   {
     code: "GB",
@@ -51,11 +55,11 @@ export const CARRIER_DEADLINES: readonly CarrierDeadlines[] = [
     source: { label: "Royal Mail: last recommended posting dates for Christmas (press release, 27 October 2026)", url: "https://www.internationaldistributionservices.com/en/press-centre/press-releases/royal-mail/royal-mail-announces-last-recommended-posting-dates-for-christmas/", checked },
     domestic: [
       { service: "2nd Class", date: "2026-12-18" },
-      { service: "1st Class", date: "2026-12-21" },
+      { service: "1st Class", date: "2026-12-19" },
       { service: "Special Delivery Guaranteed", date: "2026-12-23" },
     ],
     notes: [
-      "Royal Mail's press release gives Monday 21 December for 1st Class in its text, but its notes table lists 1st Class under Saturday 19 December. Post by the 19th to be safe.",
+      "Royal Mail's press release gives Monday 21 December for 1st Class in its text, but its notes table lists 1st Class under Saturday 19 December. We show the 19th to be safe.",
       "Royal Mail's international Christmas dates weren't in the release; see royalmail.com for them.",
     ],
   },
@@ -71,7 +75,7 @@ export const CARRIER_DEADLINES: readonly CarrierDeadlines[] = [
     abroad: [
       { to: "USA", service: "Cards", date: "2026-12-11", ours: "US" },
       { to: "United Kingdom", service: "Cards", date: "2026-12-11", ours: "GB" },
-      { to: "Germany, France, the Netherlands, Switzerland", service: "Cards", date: "2026-12-11", ours: "DE" },
+      { to: "Germany, France, the Netherlands, Switzerland", service: "Cards", date: "2026-12-11", ours: "europe" },
       { to: "Rest of Europe", service: "Cards", date: "2026-12-09", ours: "europe" },
       { to: "Australia, New Zealand, Asia, India, Middle East", service: "Cards", date: "2026-12-09", ours: "world" },
       { to: "Africa, Central and South America, Caribbean", service: "Cards", date: "2026-12-03", ours: "world" },
@@ -114,7 +118,7 @@ export const CARRIER_DEADLINES: readonly CarrierDeadlines[] = [
     domestic: [{ service: "Briefe und Postkarten (letters and postcards)", date: "2026-12-21" }],
     abroad: [
       { to: "Europe", service: "Briefe und Postkarten", date: "2026-12-09", ours: "europe" },
-      { to: "Outside Europe", service: "Briefe und Postkarten", date: "2026-11-25", ours: "world" },
+      { to: "Outside Europe", service: "Briefe und Postkarten", date: "2026-11-25", ours: "world", withUS: true },
     ],
     notes: ["Deutsche Post asks you to post one or two days earlier to the islands."],
   },
@@ -128,7 +132,7 @@ export const CARRIER_DEADLINES: readonly CarrierDeadlines[] = [
     ],
     abroad: [
       { to: "Europe", service: "International documents and small goods", date: "2026-12-08", ours: "europe" },
-      { to: "Other countries", service: "International documents and small goods", date: "2026-12-01", ours: "world" },
+      { to: "Other countries", service: "International documents and small goods", date: "2026-12-01", ours: "world", withUS: true },
     ],
   },
   {
@@ -138,7 +142,7 @@ export const CARRIER_DEADLINES: readonly CarrierDeadlines[] = [
     domestic: [{ service: "Christmas postcards within Spain", date: "2026-12-14", before: true }],
     abroad: [
       { to: "Europe", service: "Christmas postcards", date: "2026-12-09", before: true, ours: "europe" },
-      { to: "Rest of the world", service: "Christmas postcards", date: "2026-12-01", before: true, ours: "world" },
+      { to: "Rest of the world", service: "Christmas postcards", date: "2026-12-01", before: true, ours: "world", withUS: true },
     ],
   },
   {

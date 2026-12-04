@@ -242,7 +242,7 @@ export function devToolsGuide(): Guide {
     crumb: "Developer tools",
     metaTitle: "Postcards MCP Server Setup: Claude Code, Codex, Cursor, VS Code",
     description: "One URL, no API key. Add the postcards MCP server to Claude Code, Codex, Cursor, VS Code, Devin Desktop, Antigravity or Gemini CLI and send real postcards.",
-    lead: `One URL and no API key: \`${MCP_URL}\` (Streamable HTTP). Here is how to add it to Claude Code, Codex, Cursor (now Grok Build), VS Code, Devin Desktop, Antigravity and Gemini CLI.`,
+    lead: `One URL and no API key: ${MCP_URL} (Streamable HTTP). Here is how to add it to Claude Code, Codex, Cursor (now Grok Build), VS Code, Devin Desktop, Antigravity and Gemini CLI.`,
     body,
     faq: [
       ["Does the server need an API key or OAuth?", "No. It is a public, stateless Streamable HTTP server. Orders are tied to a private order reference returned when you prepare one."],

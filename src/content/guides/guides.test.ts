@@ -79,7 +79,7 @@ describe("deadlines hub", () => {
       expect(guide.lead).toContain(longDate(orderBy).replace(/^\w+ /, ""));
       expect(guide.body).toContain(longDate(orderBy));
     }
-    expect(guide.lead).toMatch(/^To get a printed Christmas postcard there before 25 December, order by \*\*20 December\*\* for the Netherlands/);
+    expect(guide.lead).toMatch(/^To get a printed Christmas postcard there before 25 December, order by 20 December for the Netherlands/);
   });
 
   it("links countries that have their own page", () => {
@@ -124,7 +124,7 @@ describe("comparison guides", () => {
     expect(cheaperThanUs("us")).toEqual(expect.arrayContaining(["Postcard.bot", "Postagram"]));
     expect(cheaperThanUs("europe")).toContain("Touchnote membership");
     expect(hub.body).toContain("Postcard.bot");
-    expect(hub.body).toContain("Cheaper than us on this route");
+    expect(hub.body).toContain("In this table, cheaper than us");
   });
 
   it("compares only like currencies and shows the difference", async () => {
@@ -163,7 +163,7 @@ describe("comparison guides", () => {
 
   it("says where Touchnote's membership is cheaper and where MyPostcard costs the same", () => {
     expect(guideFor("/compare/touchnote")!.faq![0][1]).toMatch(/membership works out lower, at about €3 a card to Europe, paid/);
-    expect(guideFor("/compare/mypostcard")!.faq![0][1]).toMatch(/The price is the same, \$3\.49 to the US/);
+    expect(guideFor("/compare/mypostcard")!.faq![0][1]).toMatch(/It costs the same: \$3\.49 to the US/);
   });
 
   it("prints stamp prices in each operator's currency", async () => {

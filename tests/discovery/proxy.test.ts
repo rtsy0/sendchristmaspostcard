@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { readdirSync } from "node:fs";
 import path from "node:path";
 import { KNOWN_PAGES } from "@/agent-front";
+import { allGuides } from "@/content/guides";
 import { LOCALIZED_ROUTES } from "@/content/i18n/routes";
 import { isUnknownPage, proxy } from "@/proxy";
 import { MARKDOWN_PAGES } from "@/server/seo/content";
@@ -215,6 +216,10 @@ describe("discovery proxy", () => {
     for (const [name, route] of Object.entries(DISCOVERY_PATHS)) {
       if (name === "mcp") continue;
       expect(KNOWN_PAGES.has(route), route).toBe(true);
+    }
+    for (const guide of allGuides()) {
+      expect(KNOWN_PAGES.has(guide.path), guide.path).toBe(true);
+      expect(KNOWN_PAGES.has(`${guide.path}.md`), `${guide.path}.md`).toBe(true);
     }
     for (const privatePath of ["/admin", "/o/scp_live_123", "/checkout/return", "/mcp", "/no-such-page"]) {
       expect(KNOWN_PAGES.has(privatePath), privatePath).toBe(false);

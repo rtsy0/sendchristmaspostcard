@@ -3,7 +3,8 @@
  * Prices, dates and the printing route are computed (facts.ts). Only the country's name, greeting, address format
  * and postal operator are written here.
  */
-import { GREETINGS, type Lang } from "@/core/constants";
+import { GREETINGS, LANGS, type Lang } from "@/core/constants";
+import { zoneFor } from "@/core/countries";
 import { englishLanguageName, joinNames } from "@/lib/display";
 import { DESIGN_COUNT, destinationFacts, GUIDES_UPDATED, MAX_RECIPIENTS } from "./facts";
 import type { Guide } from "./types";
@@ -21,8 +22,8 @@ export type CountryPage = {
   langs?: readonly Lang[];
   /** "Merry Christmas" in the local language, when our designs don't print that language. */
   greeting?: string;
-  /** The national postal operator that delivers the card. */
-  operator: string;
+  /** The national postal operator that delivers the card; left out where we haven't verified who delivers letters. */
+  operator?: string;
   /** How to write an address there, for the form's fields. */
   address: string;
 };
@@ -47,7 +48,7 @@ export const COUNTRY_PAGES: readonly CountryPage[] = [
   { code: "PT", slug: "portugal", name: "Portugal", short: "Portugal", adjective: "Portuguese", langs: ["pt"], operator: "CTT", address: "Write the street and number, then the postcode in the 0000-000 format before the town." },
   { code: "IT", slug: "italy", name: "Italy", short: "Italy", adjective: "Italian", langs: ["it"], operator: "Poste Italiane", address: "The street comes before the number (Via Roma 10), then the 5-digit postcode (CAP), the town and the two-letter province code (00184 Roma RM)." },
   { code: "SE", slug: "sweden", name: "Sweden", short: "Sweden", adjective: "Swedish", langs: ["sv"], operator: "PostNord", address: "The street name comes before the number, and the 5-digit postcode, written as 123 45, goes before the town." },
-  { code: "DK", slug: "denmark", name: "Denmark", short: "Denmark", adjective: "Danish", langs: ["da"], operator: "PostNord", address: "The street name comes before the number, and the 4-digit postcode goes before the town (1050 København K)." },
+  { code: "DK", slug: "denmark", name: "Denmark", short: "Denmark", adjective: "Danish", langs: ["da"], address: "The street name comes before the number, and the 4-digit postcode goes before the town (1050 København K)." },
   { code: "NO", slug: "norway", name: "Norway", short: "Norway", adjective: "Norwegian", greeting: "God jul", operator: "Posten Norge", address: "The street name comes before the number, and the 4-digit postcode goes before the town (0150 Oslo)." },
   { code: "FI", slug: "finland", name: "Finland", short: "Finland", adjective: "Finnish", greeting: "Hyvää joulua", operator: "Posti", address: "The street name comes before the number, and the 5-digit postcode goes before the town (00100 Helsinki)." },
   { code: "IN", slug: "india", name: "India", short: "India", adjective: "Indian", operator: "India Post", address: "Include the house and street, the locality, the city, the state and the 6-digit PIN code. The PIN code matters most for sorting." },
@@ -61,28 +62,39 @@ function plural(days: [number, number]) {
   return `${days[0]} to ${days[1]} working days`;
 }
 
+/** "a US address", "an Austrian address": "an" only before a vowel sound. */
+function article(adjective: string) {
+  return /^(?:[AEIO]|U(?![KS]))/.test(adjective) ? "an" : "a";
+}
+
+const OTHER_LANGUAGES = LANGS.length - 1;
+const NUMBER_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+const otherLanguages = NUMBER_WORDS[OTHER_LANGUAGES] ?? String(OTHER_LANGUAGES);
+
 export function countryGuide(page: CountryPage): Guide {
   const f = destinationFacts(page.code);
+  const deliveredBy = page.operator ?? "the local post";
+  const included = zoneFor(page.code) === "europe" ? "postage and VAT" : "postage";
   const title = `Send a Christmas postcard to ${page.name}`;
   const local = f.provider !== "printone";
   const route = local
     ? `printed in ${f.printedIn} and mailed with ${f.postedWith}`
-    : `printed in ${f.printedIn}, posted with PostNL and delivered by ${page.operator}`;
+    : `printed in ${f.printedIn}, posted with PostNL and delivered by ${deliveredBy}`;
   const currencyLine = f.currency === "EUR"
-    ? `${f.price} per card, including printing, postage and VAT.`
-    : `${f.price} per card when every card in the order goes to ${page.name}, including printing, postage and VAT. In an order that also has cards to other countries, a card to ${page.name} costs ${f.mixedPrice}.`;
+    ? `${f.price} per card, including printing and ${included}.`
+    : `${f.price} per card when every card in the order goes to ${page.name}, including printing and ${included}. In an order that also has cards to other countries, a card to ${page.name} costs ${f.mixedPrice}.`;
   const greetingLine = page.langs
-    ? `Our original designs can carry the greeting in ${joinNames(page.langs.map((lang) => `${englishLanguageName(lang)} (${GREETINGS[lang].short})`)).replace(" & ", " or ")} or in English. You can also upload your own photo.`
+    ? `Our original designs can carry the greeting in ${joinNames([...page.langs.map((lang) => `${englishLanguageName(lang)} (${GREETINGS[lang].short})`), "English"]).replace(" & ", " or ")}. You can also upload your own photo.`
     : page.greeting
-      ? `Our designs print the greeting in English or one of ten European languages; add "${page.greeting}" to your message for a local touch. You can also upload your own photo.`
-      : "Our designs print the greeting in English or one of ten European languages. You can also upload your own photo.";
+      ? `Our designs print the greeting in English or one of ${otherLanguages} European languages; add "${page.greeting}" to your message for a local touch. You can also upload your own photo.`
+      : `Our designs print the greeting in English or one of ${otherLanguages} European languages. You can also upload your own photo.`;
 
   const body = [
     "## At a glance",
     [
       `| | ${page.short} |`,
       "| --- | --- |",
-      `| Price per card | ${f.price}, postage and VAT included |`,
+      `| Price per card | ${f.price}, ${included} included |`,
       `| Order by, for Christmas | ${f.orderByLong}, 23:59 CET |`,
       `| Delivery | ${plural(f.deliveryDays)} after printing |`,
       `| How it travels | ${route[0].toUpperCase()}${route.slice(1)} |`,
@@ -92,12 +104,12 @@ export function countryGuide(page: CountryPage): Guide {
     [
       `- **Pick the front.** Choose one of ${DESIGN_COUNT} original Christmas designs or upload your own photo. ${greetingLine}`,
       `- **Write your message and add the address.** Add up to ${MAX_RECIPIENTS} recipients in one order and change the message per person.`,
-      `- **Preview both sides, then pay.** You see the exact front and back before checkout. Card, Apple Pay, Google Pay, Link and more are accepted. No account needed.`,
+      `- **Preview both sides, then pay.** You see the exact front and back before checkout, then pay on Stripe's checkout page. No account needed.`,
       `- **We print and post it.** Your card is ${route}.`,
     ].join("\n"),
     `## When to order for Christmas ${f.orderByDay.slice(0, 4)}`,
     `Order by **${f.orderByLong}, 23:59 CET** for likely delivery before Christmas. Delivery usually takes ${plural(f.deliveryDays)} after printing. After that date you can still order: the card may arrive after Christmas, in time for New Year. All dates are on the [prices and order-by dates](/pricing) page.`,
-    `## Writing ${/^[AEIOU]/.test(page.adjective) ? "an" : "a"} ${page.adjective} address`,
+    `## Writing ${article(page.adjective)} ${page.adjective} address`,
     page.address,
     "Cards are posted without a return address, so a card with a wrong address can't come back to you.",
   ].join("\n\n");
@@ -105,7 +117,7 @@ export function countryGuide(page: CountryPage): Guide {
   const faq: [string, string][] = [
     [`How much does it cost to send a Christmas postcard to ${page.name}?`, currencyLine],
     [`When do I need to order for the card to arrive in ${page.name} before Christmas?`, `By ${f.orderByLong}, 23:59 CET. Delivery usually takes ${plural(f.deliveryDays)} after printing. Later orders are still printed and posted, but may arrive after Christmas.`],
-    [`Where is the card printed?`, `In ${f.printedIn}. It is ${route}.`],
+    [`Where is the card printed?`, `${route[0].toUpperCase()}${route.slice(1)}.`],
     [`Can I send cards to several addresses in ${page.name} at once?`, `Yes. One order takes up to ${MAX_RECIPIENTS} recipients, in ${page.name} or anywhere else, and each card can have its own message.`],
     ["Can my AI assistant send it for me?", "Yes. Claude, ChatGPT and other agents can quote, design and prepare the card through our MCP server or REST API; you approve the total and pay on Stripe. See [Send Christmas Postcard for agents](/agents)."],
   ];
@@ -117,9 +129,9 @@ export function countryGuide(page: CountryPage): Guide {
     path: countryGuidePath(page.slug),
     title,
     crumb: page.short,
-    metaTitle: `Send a Christmas Postcard to ${page.short} from ${f.price}`,
+    metaTitle: `Send a Christmas Postcard to ${page.name} from ${f.price}`,
     description,
-    lead: `A real printed postcard, posted to any address in ${page.name} for ${f.price} with postage and VAT. Order by ${f.orderByLong} for likely delivery before Christmas.`,
+    lead: `A real printed postcard, posted to any address in ${page.name} for ${f.price} with ${included}. Order by ${f.orderByLong} for likely delivery before Christmas.`,
     body,
     faq,
     related: ["/christmas-mailing-deadlines", "/pricing", "/agents"],
@@ -146,13 +158,13 @@ export function countryHubGuide(): Guide {
     crumb: "Send abroad",
     metaTitle: "Send a Christmas Postcard Abroad: Prices and Dates by Country",
     description: "Prices with postage and Christmas 2026 order-by dates for printed postcards to the US, UK, Europe, Canada, Australia and more. One card or up to 25 per order.",
-    lead: "We print your Christmas postcard and post it to almost any country. Postage and VAT are always included, and each country has its own order-by date for delivery before Christmas.",
+    lead: "We print your Christmas postcard and post it to almost any country. Postage is always included, and each country has its own order-by date for delivery before Christmas.",
     body: [
       "## Prices and order-by dates by country",
       table,
       "Order by 23:59 CET on the date shown. Cards to the US are printed in the US and cards to the UK in the UK, so they go out in the local post; everything else is printed in the Netherlands every working morning and posted the same day. Not listed? We post to almost every country: see [all prices and dates](/pricing).",
       "## Why send a printed card instead of an e-card",
-      "A postcard is something people keep on the fridge or the mantelpiece. You choose an original design or your own photo, write the message, and we print it on thick 350 gsm card and post it. You never need a stamp, a post office or the right foreign postage.",
+      "A postcard is something people keep on the fridge or the mantelpiece. You choose an original design or your own photo, write the message, and we print it on card and post it. You never need a stamp, a post office or the right foreign postage.",
     ].join("\n\n"),
     related: ["/christmas-mailing-deadlines", "/pricing", "/agents"],
     cta: { label: "Start a card", href: "/create" },

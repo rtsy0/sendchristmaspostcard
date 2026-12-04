@@ -66,7 +66,7 @@ export const STAMP_ROWS: readonly StampRow[] = [
   { code: "PL", country: "Poland", operator: "Poczta Polska", currency: "PLN", domestic: "4,90 zł economy, 5,80 zł priority", toEurope: 1000, toUS: 1100, toWorld: 1200, pricedAs: "Priority postcard abroad; Australia and Oceania 13,00 zł. Price list in force since 1 March 2025", sources: [
     { label: "Poczta Polska: cennik usług powszechnych (PDF)", url: "https://www.poczta-polska.pl/wp-content/uploads/2024/05/cennik_uslug_powszechnych_w_obrocie_krajowym_i_zagranicznym_022025.pdf", checked },
   ] },
-  { code: "AU", country: "Australia", operator: "Australia Post", currency: "AUD", domestic: "A$1.85 (Christmas card A$0.65)", toEurope: 350, toUS: 350, toWorld: 350, pricedAs: "Greeting or Christmas card abroad; a postcard to New Zealand is A$3.45. The A$0.65 rate is for cards sealed and marked \"Card Only\" in November and December", sources: [
+  { code: "AU", country: "Australia", operator: "Australia Post", currency: "AUD", domestic: "A$1.85 (Christmas card A$0.65)", toEurope: 350, toUS: 350, toWorld: 350, pricedAs: "Greeting or Christmas card abroad; a postcard to New Zealand is A$3.45 and to the rest of Asia Pacific A$3.75. The A$0.65 rate is for cards sealed and marked \"Card Only\" in November and December", sources: [
     { label: "Australia Post: stamp prices", url: "https://auspost.com.au/personal/sending/stamps/stamp-prices", checked },
   ] },
 ];

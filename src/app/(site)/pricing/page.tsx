@@ -7,6 +7,7 @@ import { PriceTable } from "@/components/PriceTable";
 import { LIMITS } from "@/core/constants";
 import { zoneFor } from "@/core/countries";
 import { createHref, FEATURED_DESIGN_ID } from "@/content/designs";
+import { CARRIER_DEADLINES } from "@/content/guides/posting-deadlines";
 import { CURRENCY_NOTE, DESTINATION_PRICES, priceFor } from "@/lib/display";
 import { pageMetadata } from "@/lib/site";
 import styles from "../content.module.css";
@@ -61,8 +62,8 @@ export default function PricingPage() {
             </p>
             <p>After the date you can still order. The card may arrive after Christmas, just in time for New Year.</p>
             <p>
-              Every national post&apos;s own dates are in <Link href="/christmas-mailing-deadlines">Christmas mailing
-              deadlines</Link>, and each country has its own page under{" "}
+              {CARRIER_DEADLINES.length} national posts&apos; own Christmas dates are in{" "}
+              <Link href="/christmas-mailing-deadlines">Christmas mailing deadlines</Link>, and each country has its own page under{" "}
               <Link href="/send-christmas-postcard-to">send a Christmas postcard abroad</Link>.
             </p>
           </div>

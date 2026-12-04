@@ -52,14 +52,14 @@ function inSentence(code: string) {
   return `${THE.has(code) ? "the " : ""}${countryName(code, { short: true })}`;
 }
 
-/** "**20 December** for the Netherlands; **16 December** for Belgium, …, Ireland and the UK; …", one entry per date. */
+/** "20 December for the Netherlands; 16 December for Belgium, …, Ireland and the UK; …", one entry per date. Plain text: leads aren't rendered as markdown. */
 function headlineDates(rows: DeadlineRow[]) {
   const byDate = new Map<string, string[]>();
   for (const row of rows) {
     const names = row.codes.length ? row.codes.map(inSentence) : [row.destination.replace(/ \(.*\)$/, "").replace(/^Rest/, "the rest")];
     byDate.set(row.orderBy, [...(byDate.get(row.orderBy) ?? []), ...names]);
   }
-  return [...byDate].map(([day, names]) => `**${shortDay(day)}** for ${joinNames(names).replace(" & ", " and ")}`).join("; ");
+  return [...byDate].map(([day, names]) => `${shortDay(day)} for ${joinNames(names).replace(" & ", " and ")}`).join("; ");
 }
 
 export function deadlinesHubGuide(): Guide {
@@ -81,23 +81,23 @@ export function deadlinesHubGuide(): Guide {
     body: [
       `## Last day to order, by destination`,
       table,
-      `We print every card ourselves and hand it to the post the same or the next working day, so you don't need stamps, a post office or the right foreign postage. Dates are for likely delivery before Christmas. After a date passes you can still order: the card will probably arrive after Christmas, in time for New Year.`,
+      `Every card is printed for you and handed to the post the same or the next working day, so you don't need stamps, a post office or the right foreign postage. Dates are for likely delivery before Christmas. After a date passes you can still order: the card will probably arrive after Christmas, in time for New Year.`,
       `The earliest deadline is **${longDate(first.orderBy)}** for the rest of the world, because those cards travel furthest. The latest is **${longDate(rows[0].orderBy)}** for the Netherlands, where the cards are printed.`,
       `## How we work out these dates`,
       [
         `- **US cards** are printed in the US by Lob and mailed with USPS First-Class Mail, which takes 5 to 7 business days. USPS's last recommended First-Class date for delivery before Christmas ${CHRISTMAS_YEAR} is 17 December, so we stop taking Christmas orders a few days earlier.`,
         `- **UK cards** are printed in the UK by Stannp and posted with Royal Mail the next working day. Royal Mail's last recommended 2nd Class date is 18 December, so we close two days before it.`,
-        `- **Everything else** is printed in the Netherlands by print.one every working morning at 06:00 and posted with PostNL the same day. The dates follow the Christmas posting advice for PostNL international mail, with at least a working day of buffer.`,
+        `- **Everything else** is printed in the Netherlands by print.one every working morning at 06:00 and posted with PostNL the same day. The dates count back from Christmas using PostNL's usual delivery times, with at least a working day of buffer.`,
       ].join("\n"),
       "Delivery times are estimates, not guarantees. If a card you ordered before its date hasn't arrived by 31 December, we resend it or refund it.",
       "## National post: last posting dates for cards",
       "If you're posting a card yourself inside one of these countries, these are the postal operators' own Christmas dates, with sources on each page.",
       [
-        "| Country | Postal operator | Last posting date for cards |",
+        "| Country | Postal operator | Earliest last posting date for cards |",
         "| --- | --- | --- |",
         ...CARRIER_DEADLINES.map((carrier) => {
           const page = COUNTRY_PAGES.find((p) => p.code === carrier.code)!;
-          const row = carrier.domestic[0];
+          const row = [...carrier.domestic].sort((a, b) => a.date.localeCompare(b.date))[0];
           return `| [${page.short}](${deadlineGuidePath(page.slug)}) | ${carrier.operator} | ${carrierDay(row)} (${row.service}) |`;
         }),
       ].join("\n"),
@@ -108,11 +108,7 @@ export function deadlinesHubGuide(): Guide {
       ["Can I still send a card after the deadline?", "Yes. We print and post every order, but a card ordered after its date will probably arrive after Christmas, in time for New Year."],
       ["Why are the dates different for each country?", "Each card is printed close to where it's going: US cards in the US, UK cards in the UK, everything else in the Netherlands. Each deadline counts back from Christmas: the carrier's transit time plus at least a working day of buffer."],
     ],
-    sources: [
-      { label: "USPS: holiday shipping dates", url: "https://www.usps.com/holiday/holiday-shipping-dates.htm", checked: "2026-12-04" },
-      { label: "Royal Mail: Christmas last posting dates", url: "https://www.royalmail.com/christmas/last-posting-dates", checked: "2026-12-04" },
-      { label: "Lob: mailing classes and postage", url: "https://help.lob.com/print-and-mail/building-a-mail-strategy/mailing-classes-and-postage", checked: "2026-12-04" },
-    ],
+    sources: ["US", "GB"].map((code) => CARRIER_DEADLINES.find((carrier) => carrier.code === code)!.source),
     related: ["/send-christmas-postcard-to", "/pricing", "/agents"],
     cta: { label: "Start a card", href: "/create" },
     updated: GUIDES_UPDATED,
@@ -126,7 +122,7 @@ export function deadlinesHubGuide(): Guide {
 export const deadlineGuidePath = (slug: string) => `${DEADLINES_HUB_PATH}/${slug}`;
 
 /** Our order-by date for a destination, as text: one date, a European range, or the rest of the world. */
-function ourDate(dest: OurDestination): string {
+function ourDate(dest: OurDestination, withUS = false): string {
   const rows = deadlineRows();
   if (dest === "europe") {
     const european = rows.filter((r) => r.codes.length ? r.codes.every((c) => zoneFor(c) === "europe") : r.destination.startsWith("Rest of Europe"));
@@ -135,7 +131,7 @@ function ourDate(dest: OurDestination): string {
   }
   if (dest === "world") {
     const world = rows.find((r) => r.destination.startsWith("Rest of the world"))!;
-    return `${shortDay(world.orderBy)} (${shortDay(destinationFacts("US").orderByDay)} to the US)`;
+    return withUS ? `${shortDay(world.orderBy)} (${shortDay(destinationFacts("US").orderByDay)} to the US)` : shortDay(world.orderBy);
   }
   return shortDay(destinationFacts(dest).orderByDay);
 }
@@ -155,13 +151,13 @@ export function countryDeadlineGuide(carrier: CarrierDeadlines): Guide {
   const abroad = carrier.abroad?.length ? [
     `| Sending to | ${carrier.operator}, posted by you | Printed card from us, order by |`,
     "| --- | --- | --- |",
-    ...carrier.abroad.map((row) => `| ${row.to} | ${carrierDay(row)} (${row.service}) | ${row.ours ? ourDate(row.ours) : "—"} |`),
+    ...carrier.abroad.map((row) => `| ${row.to} | ${carrierDay(row)} (${row.service}) | ${row.ours ? ourDate(row.ours, row.withUS) : "—"} |`),
   ].join("\n") : "";
   const year = CHRISTMAS_YEAR;
-  const lower = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
-  const domesticLead = carrier.domestic.slice(0, 2).map((row) => `${carrierDay(row)} for ${lower(row.service)}`).join(" and ");
-  const abroadLead = carrier.abroad?.length
-    ? ` For cards abroad: ${carrier.abroad.slice(0, 2).map((row) => `${lower(row.to)}, ${carrierDay(row).replace(/^Before/, "before")}`).join("; ")}.`
+  const leadDay = (row: CarrierRow) => carrierDay(row).replace(/^Before/, "before");
+  const domesticLead = carrier.domestic.slice(0, 2).map((row) => `${row.service}, ${leadDay(row)}`).join("; ");
+  const abroadLead = carrier.abroad?.length && carrier.abroadInLead !== false
+    ? ` Abroad: ${carrier.abroad.slice(0, 2).map((row) => `${row.to}, ${leadDay(row)}`).join("; ")}.`
     : "";
   const body = [
     `## ${carrier.operator}: last posting dates inside ${page.name}`,
@@ -170,7 +166,7 @@ export function countryDeadlineGuide(carrier: CarrierDeadlines): Guide {
     abroad,
     abroad ? `Our dates are for a printed postcard ordered online: we print it close to where it's going and post it there, so you don't need a stamp or a trip to the post office. Times are 23:59 CET.` : "",
     `## Sending a card to ${page.name} from abroad`,
-    `Order a printed postcard by **${f.orderByLong}, 23:59 CET** and we post it for you: it's ${f.provider === "printone" ? `printed in ${f.printedIn} and delivered by ${page.operator}` : `printed in ${f.printedIn} and mailed with ${f.postedWith}`}, usually ${f.deliveryDays[0]} to ${f.deliveryDays[1]} working days after printing. ${f.price} per card, postage included. [More about sending a card to ${page.name}](${countryGuidePath(page.slug)}).`,
+    `Order a printed postcard by **${f.orderByLong}, 23:59 CET** and we post it for you: it's ${f.provider === "printone" ? `printed in ${f.printedIn} and delivered by ${page.operator ?? "the local post"}` : `printed in ${f.printedIn} and mailed with ${f.postedWith}`}, usually ${f.deliveryDays[0]} to ${f.deliveryDays[1]} working days after printing. ${f.price} per card, postage included. [More about sending a card to ${page.name}](${countryGuidePath(page.slug)}).`,
     ...(carrier.notes?.length ? ["## Good to know", carrier.notes.map((note) => `- ${note}`).join("\n")] : []),
   ].filter(Boolean).join("\n\n");
 

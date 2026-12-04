@@ -9,7 +9,10 @@ export function PriceCompareTable() {
       <table className={styles.table}>
         <caption className={styles.caption}>
           One postcard, postage included
-          <span className={styles.sub}>List prices on each service&apos;s own site, {COMPARE_CHECKED_LONG}</span>
+          <span className={styles.sub}>
+            With the lowest delivery option, from each service&apos;s own site on {COMPARE_CHECKED_LONG}. Other currencies
+            aren&apos;t converted.
+          </span>
         </caption>
         <thead>
           <tr>
@@ -21,7 +24,10 @@ export function PriceCompareTable() {
         <tbody>
           {rows.map((row) => (
             <tr key={row.service} className={row.ours ? styles.ours : undefined}>
-              <th scope="row">{row.service}</th>
+              <th scope="row">
+                {row.service}
+                {row.note && <span className={styles.sub}>{row.note}</span>}
+              </th>
               <td className={styles.num}>{row.europe ?? "–"}</td>
               <td className={styles.num}>{row.uk ?? "–"}</td>
             </tr>

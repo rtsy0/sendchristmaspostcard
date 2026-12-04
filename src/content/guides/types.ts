@@ -15,7 +15,7 @@ export type Guide = {
   title: string;
   /** Short name for breadcrumbs ("Germany"); defaults to the title. */
   crumb?: string;
-  /** The <title>; defaults to the h1. The layout appends " | Send Christmas Postcard". */
+  /** The full <title>, used as is. Without it the h1 is used and the layout appends " | Send Christmas Postcard". */
   metaTitle?: string;
   /** Meta description and markdown front matter (aim for 150–160 characters). */
   description: string;

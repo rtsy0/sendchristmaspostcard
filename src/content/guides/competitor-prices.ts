@@ -48,13 +48,13 @@ export const COMPETITOR_OFFERS: readonly CompetitorOffer[] = [
   { service: "MyPostcard", market: "europe", product: "postcard", amount: 349, currency: "EUR", terms: "Standard postcard, 105 × 148 mm, VAT included", source: myPostcardHelp },
   { service: "slickpostcard", market: "europe", product: "postcard", amount: 349, currency: "EUR", terms: "A6 postcard, VAT included. With a free account: 5% off from 2 cards, 10% from 5, 15% from 10", source: slick },
   { service: "Touchnote", market: "europe", product: "postcard", amount: 399, currency: "EUR", terms: "Single postcard, 148 × 111 mm", source: touchnoteEU },
-  { service: "Touchnote membership", market: "europe", product: "postcard", amount: 300, currency: "EUR", qualifier: "about", terms: "€71.93 a year, paid up front, for 24 credits; credits expire after a year", sum: "€71.93 ÷ 24 credits", source: touchnoteMembership },
+  { service: "Touchnote membership", market: "europe", product: "postcard", amount: 300, currency: "EUR", qualifier: "about", terms: "From €71.93 a year, paid up front, for 24 credits; credits expire after a year", sum: "€71.93 ÷ 24 credits", source: touchnoteMembership },
   { service: "postkartemitfoto.de", market: "europe", product: "postcard", amount: 450, currency: "EUR", terms: "A6 postcard, VAT included, EU addresses only", source: { label: "postkartemitfoto.de: home page", url: "https://postkartemitfoto.de/", checked } },
 
   // To an address in the UK, from the UK stores.
   { service: "Moonpig", market: "uk", product: "postcard", amount: 334, currency: "GBP", terms: "Photo postcard, 145 × 103 mm, Economy delivery (5–7 days); £3.89 with First Class", sum: "£1.99 card + £1.35 Economy delivery", source: moonpigPostcard },
   { service: "Touchnote", market: "uk", product: "postcard", amount: 399, currency: "GBP", terms: "Single postcard, 148 × 111 mm", source: touchnoteUK },
-  { service: "Touchnote membership", market: "uk", product: "postcard", amount: 300, currency: "GBP", qualifier: "about", terms: "£71.93 a year, paid up front, for 24 credits", sum: "£71.93 ÷ 24 credits", source: touchnoteMembership },
+  { service: "Touchnote membership", market: "uk", product: "postcard", amount: 300, currency: "GBP", qualifier: "about", terms: "From £71.93 a year, paid up front, for 24 credits", sum: "£71.93 ÷ 24 credits", source: touchnoteMembership },
   { service: "Moonpig", market: "uk", product: "folded card", amount: 534, currency: "GBP", terms: "Standard folded photo card, Economy delivery", sum: "£3.99 card + £1.35 Economy delivery", source: moonpigCard },
   { service: "Thortful", market: "uk", product: "folded card", amount: 524, currency: "GBP", terms: "A5 folded card, Royal Mail economy", sum: "£3.99 card + £1.25 delivery", source: { label: "Thortful: delivery", url: "https://www.thortful.com/info/help/delivery", checked } },
 
@@ -67,15 +67,17 @@ export const COMPETITOR_OFFERS: readonly CompetitorOffer[] = [
   { service: "IRLsend", market: "us", product: "postcard", amount: 399, currency: "USD", terms: "Holiday price to 31 December; $2.99 a card when you send to a list", source: { label: "IRLsend: home page", url: "https://irlsend.com/", checked } },
   { service: "Postcard: Make & Mail Cards (app)", market: "us", product: "postcard", amount: 399, currency: "USD", terms: "App Store listing, free shipping", source: { label: "App Store: Postcard: Make & Mail Cards", url: "https://apps.apple.com/us/app/postcard-make-mail-cards/id1111379132", checked } },
   { service: "Touchnote", market: "us", product: "postcard", amount: 499, currency: "USD", terms: "Single postcard, 6 × 4 in", source: touchnoteUS },
-  { service: "Touchnote membership", market: "us", product: "postcard", amount: 375, currency: "USD", qualifier: "about", terms: "$89.91 a year, paid up front, for 24 credits", sum: "$89.91 ÷ 24 credits", source: touchnoteMembership },
+  { service: "Touchnote membership", market: "us", product: "postcard", amount: 375, currency: "USD", qualifier: "about", terms: "From $89.91 a year, paid up front, for 24 credits", sum: "$89.91 ÷ 24 credits", source: touchnoteMembership },
   { service: "Paper Plane Post", market: "us", product: "postcard", amount: 500, currency: "USD", terms: "4 × 6 in", source: { label: "Paper Plane Post: llms.txt", url: "https://paperplanepost.com/llms.txt", checked } },
 
   // To the rest of the world.
   { service: "MyPostcard", market: "world", product: "postcard", amount: 349, currency: "EUR", terms: "Same price to every country, VAT included", source: myPostcardWorld },
   { service: "slickpostcard", market: "world", product: "postcard", amount: 349, currency: "EUR", terms: "A6 postcard, VAT included; account discounts as above", source: slick },
   { service: "Touchnote", market: "world", product: "postcard", amount: 399, currency: "EUR", terms: "EU store, free worldwide delivery", source: touchnoteEU },
+  { service: "Postcard.bot", market: "europe", product: "postcard", amount: 299, currency: "USD", terms: "International price", source: { label: "Postcard.bot: pricing", url: "https://postcard.bot/pricing", checked } },
   { service: "Moonpig", market: "europe", product: "postcard", amount: 428, currency: "GBP", terms: "From the UK store, by airmail", sum: "£1.99 card + £2.29 airmail", source: moonpigDelivery },
   { service: "Moonpig", market: "world", product: "postcard", amount: 428, currency: "GBP", terms: "From the UK store, by airmail", sum: "£1.99 card + £2.29 airmail", source: moonpigDelivery },
+  { service: "Postcard.bot", market: "world", product: "postcard", amount: 299, currency: "USD", terms: "International price", source: { label: "Postcard.bot: pricing", url: "https://postcard.bot/pricing", checked } },
   { service: "Postagram", market: "world", product: "postcard", amount: 300, currency: "USD", terms: "From the US, ordered in the app", source: { label: "Sincerely (Postagram, Ink Cards): FAQ", url: "https://www.sincerely.com/faqs", checked } },
 ];
 
