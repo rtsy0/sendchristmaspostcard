@@ -21,6 +21,20 @@ Choose a design with `GET /api/v1/designs` or `list_designs`, or upload a photo 
 
 Ask for missing address fields. Confirm the recipient, design or photo, message and mode with the user before preparing. Review the back preview for each recipient before handing over the hosted checkout link. Keep references and signed previews private.
 
+## Order-by dates
+
+Order by 23:59 Europe/Warsaw on the listed date for likely delivery before Christmas. Each destination is printed by one supplier, so order-by dates differ by destination: the United States in the US (Lob, USPS First-Class), the United Kingdom in the UK (Stannp), everything else in the Netherlands (print.one, PostNL).
+
+| Destination | Order by | Delivery estimate (working days) | Printed in |
+| --- | --- | --- | --- |
+| Netherlands | 2026-12-20 | 1–2 | the Netherlands |
+| Belgium, Luxembourg, Germany & Ireland | 2026-12-16 | 2–4 | the Netherlands |
+| United Kingdom | 2026-12-16 | 3–5 | the UK |
+| Switzerland & Austria | 2026-12-15 | 2–4 | the Netherlands |
+| Rest of Europe (Every other EU and EEA country, plus the rest of geographic Europe) | 2026-12-15 | 3–6 | the Netherlands |
+| United States | 2026-12-11 | 5–7 | the US |
+| Rest of the world (Canada, Australia, New Zealand and every other destination not listed above) | 2026-12-08 | 5–14 | the Netherlands |
+
 ## Test orders
 
 Use `mode: "test"` for a sandbox order. Pay with Stripe's test card 4242 4242 4242 4242, any future expiry date and any three-digit CVC. Test orders are never printed or mailed. Use `mode: "live"` only when live ordering is available and the customer wants a real, paid order.

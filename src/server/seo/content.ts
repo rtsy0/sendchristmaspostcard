@@ -10,7 +10,7 @@ import {
 } from "@/core/constants";
 import { COUNTRY_NAMES } from "@/core/countries";
 import { formatMoney } from "@/core/money";
-import { cutoffRows, formatPrice } from "@/lib/display";
+import { CUTOFF_EXPLANATION, cutoffMarkdownTable, formatPrice } from "@/lib/display";
 import {
   CONTACT_EMAIL,
   DESCRIPTION,
@@ -40,11 +40,6 @@ function priceAndCutoffTables() {
   const priceRows = CURRENCIES.map((currency) =>
     `| ${currency} | ${formatPrice(PRICES[currency].europe, currency)} | ${formatPrice(PRICES[currency].world, currency)} |`,
   );
-  const cutoffRowsMd = cutoffRows().map(({ label, countries, key, printedIn, orderBy, deliveryDays }) => {
-    const destination = key.endsWith("-rest") ? `${label} (${countries[0]})` : label;
-    return `| ${destination} | ${orderBy} | ${deliveryDays.join("–")} | ${printedIn} |`;
-  });
-
   return [
     "## When to use this service",
     WHEN_TO_USE,
@@ -52,12 +47,8 @@ function priceAndCutoffTables() {
     "Prices are per postcard and include printing, postage and VAT. The checkout currency is fixed when you prepare an order.",
     ["| Currency | Europe | Rest of world |", "| --- | ---: | ---: |", ...priceRows].join("\n"),
     `## Christmas ${CHRISTMAS_YEAR} order-by dates`,
-    "Order by 23:59 Europe/Warsaw on the listed date for likely delivery before Christmas. Each destination is printed by one supplier: the United States in the US (Lob, USPS First-Class), the United Kingdom in the UK (Stannp), everything else in the Netherlands (print.one, PostNL). Delivery estimates are working days after printing. The order's quote gives its current estimate.",
-    [
-      "| Destination | Order by | Delivery estimate (working days) | Printed in |",
-      "| --- | --- | --- | --- |",
-      ...cutoffRowsMd,
-    ].join("\n"),
+    `Order by 23:59 Europe/Warsaw on the listed date for likely delivery before Christmas. ${CUTOFF_EXPLANATION} Delivery estimates are working days after printing. The order's quote gives its current estimate.`,
+    cutoffMarkdownTable(),
     `Service is unavailable for ${countryNames(BLOCKED_COUNTRIES)}.`,
   ].join("\n\n");
 }
@@ -245,6 +236,12 @@ ${flow}
 ## Confirm details
 
 Ask for missing address fields. Confirm the recipient, design or photo, message and mode with the user before preparing. Review the back preview for each recipient before handing over the hosted checkout link. Keep references and signed previews private.
+
+## Order-by dates
+
+Order by 23:59 Europe/Warsaw on the listed date for likely delivery before Christmas. ${CUTOFF_EXPLANATION}
+
+${cutoffMarkdownTable()}
 
 ## Test orders
 
