@@ -1,8 +1,8 @@
 /**
  * Which fulfilment providers are configured, from env only (secrets never live in code).
  *
- * - print.one: `PRINTONE_TEST_API_KEY` / `PRINTONE_LIVE_API_KEY`. Always counts as configured for
- *   routing, because it is the fallback for every country (Task 5 decides mock vs real).
+ * - print.one: `PRINTONE_LIVE_API_KEY` for live printing. It is the fallback route for every
+ *   country and uses the mock for test submissions.
  * - Lob: `LOB_TEST_API_KEY` (test_…) / `LOB_LIVE_API_KEY` (live_…). Lob test keys never print.
  * - Stannp: one `STANNP_API_KEY` for both modes; test mode sends `test=true` (never dispatched, not charged).
  *   `STANNP_FIRST_CLASS=true` adds the optional FIRST_CLASS postage upgrade.

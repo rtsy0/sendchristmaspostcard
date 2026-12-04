@@ -103,9 +103,9 @@ export function createOrderService({
   payments = stripePayments,
   storage = blobStore,
   moderation = moderator,
-  provider = (mode, name, readBlob) => name === "mock" && mode === "test"
+  provider = (mode, name, readBlob, legacyTestOrder) => name === "mock" && mode === "test"
     ? pinnedMock
-    : getFulfilmentProvider(mode, { provider: name === "mock" ? "printone" : name, readBlob, existingOrder: true }),
+    : getFulfilmentProvider(mode, { provider: name === "mock" ? "printone" : name, readBlob, existingOrder: true, legacyTestOrder }),
   now = () => new Date(),
 }: OrderServiceDeps = {}) {
   async function mustReadBlob(key: string) {

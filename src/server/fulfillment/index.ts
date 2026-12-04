@@ -18,6 +18,7 @@ export { createPrintOneProvider, createPrintoneWebhookHandler, printoneWebhookHa
 export interface FulfilmentDeps {
   provider?: ProviderName;
   existingOrder?: boolean;
+  legacyTestOrder?: boolean;
   readBlob?: (key: string) => Promise<Buffer>;
   env?: Record<string, string | undefined>;
   fetch?: typeof fetch;
@@ -26,9 +27,11 @@ export interface FulfilmentDeps {
 let mockSingleton: MockProvider | null = null;
 
 export function getFulfilmentProvider(mode: Mode, {
-  provider = "printone", existingOrder = false, env = process.env, readBlob, fetch: fetchImpl,
+  provider = "printone", existingOrder = false, legacyTestOrder = false, env = process.env, readBlob, fetch: fetchImpl,
 }: FulfilmentDeps = {}): TrackedFulfilmentProvider {
-  const printoneKey = env[mode === "live" ? "PRINTONE_LIVE_API_KEY" : "PRINTONE_TEST_API_KEY"];
+  // A test slot does not attest a key's mode. Keep the retired key for reconciliation only.
+  const printoneKey = mode === "live" ? env.PRINTONE_LIVE_API_KEY
+    : legacyTestOrder ? env.PRINTONE_TEST_API_KEY : undefined;
   const configured = provider === "printone" ? Boolean(printoneKey) : providerConfigured(provider, mode, env);
   if (mode === "live" && ((!existingOrder && env.LIVE_MODE_ENABLED !== "true") || !configured)) {
     throw new AppError("live_mode_unavailable", "Live printing is not enabled for this route.", {

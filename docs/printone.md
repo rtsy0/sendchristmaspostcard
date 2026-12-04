@@ -76,7 +76,7 @@ print.one does not report delivery, so `mailed` has to be inferred by time.
 
 | Env var | Meaning |
 |---|---|
-| `PRINTONE_TEST_API_KEY` | Test key. Test-mode orders go to print.one but are never printed. Without it, test mode uses the in-memory mock. |
+| `PRINTONE_TEST_API_KEY` | Optional legacy key for tracking or cancelling previously dispatched test orders. New test submissions use the mock provider. |
 | `PRINTONE_LIVE_API_KEY` | Live key. Used only when `LIVE_MODE_ENABLED=true`. |
 | `PRINTONE_WEBHOOK_SECRET` | Webhook signing secret, from portal → Integrate → Webhooks. |
 | `PRINTONE_TEMPLATE_A6`, `PRINTONE_TEMPLATE_SQ15` | Optional fixed template ids. |

@@ -11,12 +11,12 @@ import {
 } from "./printone";
 import { fakeFetch, json, png, type RecordedCall } from "./test-helpers";
 
-const REF = "scp_test_abcdef0123456789abcdef0123456789";
+const REF = "scp_live_abcdef0123456789abcdef0123456789";
 
 function order(overrides: Partial<FulfilmentOrder> = {}): FulfilmentOrder {
   return {
     ref: REF,
-    mode: "test",
+    mode: "live",
     format: "a6",
     orientation: "landscape",
     printProfile: "printone_a6",
@@ -93,7 +93,7 @@ describe("print.one provider: submit", () => {
     const { fetch, calls } = fakeFetch(happyRoutes());
     const provider = createPrintOneProvider({
       apiKey: "test_key_123",
-      mode: "test",
+      mode: "live",
       readBlob: await a6Blobs(),
       fetch,
       templateIds: { a6: "tmpl_a6" },
@@ -114,7 +114,7 @@ describe("print.one provider: submit", () => {
     const lookup = calls[0];
     expect(lookup.method).toBe("GET");
     expect(lookup.url.pathname).toBe("/v2/orders");
-    expect(lookup.url.searchParams.get("filter.billingId")).toBe(`$eq:${billingIdFor("test", REF)}`);
+    expect(lookup.url.searchParams.get("filter.billingId")).toBe(`$eq:${billingIdFor("live", REF)}`);
 
     // Shared front uploaded once, plus one back per recipient, at print.one's exact A6 pixel size.
     const uploads = calls.filter((c) => c.method === "POST" && c.url.pathname === "/v2/customfiles");
@@ -133,7 +133,7 @@ describe("print.one provider: submit", () => {
     expect(body0).toMatchObject({
       templateId: "tmpl_a6",
       finish: "GLOSSY",
-      billingId: billingIdFor("test", REF),
+      billingId: billingIdFor("live", REF),
       recipient: {
         name: "Anna Kowalska",
         address: "Kerkstraat 1",
@@ -150,8 +150,8 @@ describe("print.one provider: submit", () => {
     expect(mv1.front).toBe(mv0.front);
     expect(mv1.back).toMatch(/-1-back-/);
     expect((creates[1].body as Record<string, unknown>).recipient).toMatchObject({ city: "Springfield IL", country: "US" });
-    expect(creates[0].headers.get("idempotency-key")).toBe(`${billingIdFor("test", REF)}-0-a0`);
-    expect(creates[1].headers.get("idempotency-key")).toBe(`${billingIdFor("test", REF)}-1-a0`);
+    expect(creates[0].headers.get("idempotency-key")).toBe(`${billingIdFor("live", REF)}-0-a0`);
+    expect(creates[1].headers.get("idempotency-key")).toBe(`${billingIdFor("live", REF)}-1-a0`);
     expect(JSON.stringify(creates.map((c) => c.body))).not.toContain(REF);
   });
 
@@ -162,9 +162,9 @@ describe("print.one provider: submit", () => {
         "POST /v2/templates": () => json(201, { id: "tmpl_new", name: "x", format: "POSTCARD_A6", pages: [] }),
       }),
     );
-    const provider = createPrintOneProvider({ apiKey: "k", mode: "test", readBlob: await a6Blobs(), fetch });
+    const provider = createPrintOneProvider({ apiKey: "k", mode: "live", readBlob: await a6Blobs(), fetch });
     await provider.submit(order());
-    await provider.submit(order({ ref: "scp_test_other" }));
+    await provider.submit(order({ ref: "scp_live_other" }));
 
     const created = calls.filter((c) => c.method === "POST" && c.url.pathname === "/v2/templates");
     expect(created).toHaveLength(1);
@@ -183,7 +183,7 @@ describe("print.one provider: submit", () => {
         "GET /v2/templates": () => json(200, { data: [{ id: "tmpl_existing", name: "scp-fullbleed-a6-v1", format: "POSTCARD_A6" }] }),
       }),
     );
-    const provider = createPrintOneProvider({ apiKey: "k", mode: "test", readBlob: await a6Blobs(), fetch });
+    const provider = createPrintOneProvider({ apiKey: "k", mode: "live", readBlob: await a6Blobs(), fetch });
     await provider.submit(order());
     expect(calls.some((c) => c.method === "POST" && c.url.pathname === "/v2/templates")).toBe(false);
     const orders = calls.filter((c) => c.method === "POST" && c.url.pathname === "/v2/orders");
@@ -196,7 +196,7 @@ describe("print.one provider: submit", () => {
         "POST /v2/orders": () => json(400, { statusCode: 400, message: ["recipient.postalCode is not a valid postal code"] }),
       }),
     );
-    const provider = createPrintOneProvider({ apiKey: "k", mode: "test", readBlob: await a6Blobs(), fetch, templateIds: { a6: "t" } });
+    const provider = createPrintOneProvider({ apiKey: "k", mode: "live", readBlob: await a6Blobs(), fetch, templateIds: { a6: "t" } });
     const err = await provider.submit(order()).catch((e) => e);
     expect(err).toBeInstanceOf(AppError);
     expect(err.code).toBe("address_invalid");
@@ -207,22 +207,22 @@ describe("print.one provider: submit", () => {
     const { fetch } = fakeFetch(
       happyRoutes({ "POST /v2/orders": () => json(422, { status: 422, code: "10004", message: "Invalid recipient", uri: "/v2/orders" }) }),
     );
-    const provider = createPrintOneProvider({ apiKey: "k", mode: "test", readBlob: await a6Blobs(), fetch, templateIds: { a6: "t" } });
+    const provider = createPrintOneProvider({ apiKey: "k", mode: "live", readBlob: await a6Blobs(), fetch, templateIds: { a6: "t" } });
     await expect(provider.submit(order())).rejects.toMatchObject({ code: "address_invalid" });
   });
 
   it("maps other 4xx and 5xx errors to fulfilment_error (5xx retryable)", async () => {
     const bad = fakeFetch(happyRoutes({ "POST /v2/orders": () => json(400, { statusCode: 400, message: ["templateId must be a string"] }) }));
-    const p1 = createPrintOneProvider({ apiKey: "k", mode: "test", readBlob: await a6Blobs(), fetch: bad.fetch, templateIds: { a6: "t" } });
+    const p1 = createPrintOneProvider({ apiKey: "k", mode: "live", readBlob: await a6Blobs(), fetch: bad.fetch, templateIds: { a6: "t" } });
     await expect(p1.submit(order())).rejects.toMatchObject({ code: "fulfilment_error", opts: { retryable: false } });
 
     const down = fakeFetch(happyRoutes({ "POST /v2/orders": () => json(503, { message: "down" }) }));
-    const p2 = createPrintOneProvider({ apiKey: "k", mode: "test", readBlob: await a6Blobs(), fetch: down.fetch, templateIds: { a6: "t" } });
+    const p2 = createPrintOneProvider({ apiKey: "k", mode: "live", readBlob: await a6Blobs(), fetch: down.fetch, templateIds: { a6: "t" } });
     await expect(p2.submit(order())).rejects.toMatchObject({ code: "fulfilment_error", opts: { retryable: true } });
   });
 
   it("re-submitting an already-created ref returns the existing ids without uploads or a POST", async () => {
-    const billingId = billingIdFor("test", REF);
+    const billingId = billingIdFor("live", REF);
     const { fetch, calls } = fakeFetch({
       "GET /v2/orders": () =>
         json(200, {
@@ -232,7 +232,7 @@ describe("print.one provider: submit", () => {
           ],
         }),
     });
-    const provider = createPrintOneProvider({ apiKey: "k", mode: "test", readBlob: await a6Blobs(), fetch, templateIds: { a6: "t" } });
+    const provider = createPrintOneProvider({ apiKey: "k", mode: "live", readBlob: await a6Blobs(), fetch, templateIds: { a6: "t" } });
     const result = await provider.submit(order());
     expect(result).toEqual([
       { recipientIndex: 0, providerOrderId: "ord_a", status: "submitted", raw: "order_scheduled" },
@@ -242,14 +242,14 @@ describe("print.one provider: submit", () => {
   });
 
   it("only creates the missing recipients of a partially submitted order", async () => {
-    const billingId = billingIdFor("test", REF);
+    const billingId = billingIdFor("live", REF);
     const { fetch, calls } = fakeFetch(
       happyRoutes({
         "GET /v2/orders": () =>
           json(200, { data: [printOneOrder("ord_a", "order_created", { billingId, mergeVariables: { front: "f", back: "scp-x-0-back-cccccccccccc.png" } })] }),
       }),
     );
-    const provider = createPrintOneProvider({ apiKey: "k", mode: "test", readBlob: await a6Blobs(), fetch, templateIds: { a6: "t" } });
+    const provider = createPrintOneProvider({ apiKey: "k", mode: "live", readBlob: await a6Blobs(), fetch, templateIds: { a6: "t" } });
     const result = await provider.submit(order());
     expect(result.map((r) => r.providerOrderId)).toEqual(["ord_a", "ord_1"]);
     const creates = calls.filter((c) => c.method === "POST" && c.url.pathname === "/v2/orders");
@@ -258,7 +258,7 @@ describe("print.one provider: submit", () => {
   });
 
   it("re-creates a recipient whose earlier print.one order failed, with a fresh idempotency key", async () => {
-    const billingId = billingIdFor("test", REF);
+    const billingId = billingIdFor("live", REF);
     const { fetch, calls } = fakeFetch(
       happyRoutes({
         "GET /v2/orders": () =>
@@ -270,7 +270,7 @@ describe("print.one provider: submit", () => {
           }),
       }),
     );
-    const provider = createPrintOneProvider({ apiKey: "k", mode: "test", readBlob: await a6Blobs(), fetch, templateIds: { a6: "t" } });
+    const provider = createPrintOneProvider({ apiKey: "k", mode: "live", readBlob: await a6Blobs(), fetch, templateIds: { a6: "t" } });
     const result = await provider.submit(order());
     expect(result.map((r) => r.providerOrderId)).toEqual(["ord_1", "ord_ok"]);
     const creates = calls.filter((c) => c.method === "POST" && c.url.pathname === "/v2/orders");
@@ -278,14 +278,14 @@ describe("print.one provider: submit", () => {
   });
 
   it("never resubmits a cancelled recipient", async () => {
-    const billingId = billingIdFor("test", REF);
+    const billingId = billingIdFor("live", REF);
     const { fetch, calls } = fakeFetch(
       happyRoutes({
         "GET /v2/orders": () =>
           json(200, { data: [printOneOrder("ord_c", "order_cancelled", { billingId, mergeVariables: { back: "scp-x-0-back-c.png" } })] }),
       }),
     );
-    const provider = createPrintOneProvider({ apiKey: "k", mode: "test", readBlob: await a6Blobs(), fetch, templateIds: { a6: "t" } });
+    const provider = createPrintOneProvider({ apiKey: "k", mode: "live", readBlob: await a6Blobs(), fetch, templateIds: { a6: "t" } });
     const result = await provider.submit(order({ items: order().items.slice(0, 1) }));
     expect(result).toEqual([{ recipientIndex: 0, providerOrderId: "ord_c", status: "cancelled", raw: "order_cancelled" }]);
     expect(calls.filter((c) => c.method === "POST")).toHaveLength(0);
@@ -293,8 +293,15 @@ describe("print.one provider: submit", () => {
 
   it("refuses an order whose mode differs from the provider's key mode", async () => {
     const { fetch, calls } = fakeFetch(happyRoutes());
-    const provider = createPrintOneProvider({ apiKey: "k", mode: "test", readBlob: await a6Blobs(), fetch, templateIds: { a6: "t" } });
-    await expect(provider.submit(order({ mode: "live" }))).rejects.toMatchObject({ code: "fulfilment_error" });
+    const provider = createPrintOneProvider({ apiKey: "k", mode: "live", readBlob: await a6Blobs(), fetch, templateIds: { a6: "t" } });
+    await expect(provider.submit(order({ mode: "test" }))).rejects.toMatchObject({ code: "fulfilment_error" });
+    expect(calls).toHaveLength(0);
+  });
+
+  it("refuses a test order even when the adapter was directly given a test-labelled key", async () => {
+    const { fetch, calls } = fakeFetch(happyRoutes());
+    const provider = createPrintOneProvider({ apiKey: "live_fixture", mode: "test", readBlob: await a6Blobs(), fetch, templateIds: { a6: "t" } });
+    await expect(provider.submit(order({ mode: "test" }))).rejects.toMatchObject({ code: "fulfilment_error" });
     expect(calls).toHaveLength(0);
   });
 
@@ -304,7 +311,7 @@ describe("print.one provider: submit", () => {
       "print/front.png": await png(1311, 1819),
       "print/back-0.png": await png(1819, 1311),
     });
-    const provider = createPrintOneProvider({ apiKey: "k", mode: "test", readBlob, fetch, templateIds: { a6: "t" } });
+    const provider = createPrintOneProvider({ apiKey: "k", mode: "live", readBlob, fetch, templateIds: { a6: "t" } });
     await provider.submit(order({ orientation: "portrait", items: order().items.slice(0, 1) }));
     const front = calls.find((c) => c.url.pathname === "/v2/customfiles" && ((c.body as FormData).get("file") as File).name.includes("-front-"))!;
     const meta = await sharp(Buffer.from(await ((front.body as FormData).get("file") as File).arrayBuffer())).metadata();
@@ -314,7 +321,7 @@ describe("print.one provider: submit", () => {
   it("rejects a portrait back (it would cover print.one's address zone)", async () => {
     const { fetch } = fakeFetch(happyRoutes());
     const readBlob = await blobs({ "print/front.png": await png(1311, 1819), "print/back-0.png": await png(1311, 1819) });
-    const provider = createPrintOneProvider({ apiKey: "k", mode: "test", readBlob, fetch, templateIds: { a6: "t" } });
+    const provider = createPrintOneProvider({ apiKey: "k", mode: "live", readBlob, fetch, templateIds: { a6: "t" } });
     await expect(provider.submit(order({ orientation: "portrait", items: order().items.slice(0, 1) }))).rejects.toMatchObject({
       code: "fulfilment_error",
     });
@@ -323,7 +330,7 @@ describe("print.one provider: submit", () => {
   it("scales a 150 mm square render to print.one's 1819×1819 SQ15 canvas", async () => {
     const { fetch, calls } = fakeFetch(happyRoutes());
     const readBlob = await blobs({ "print/front.png": await png(1843, 1843), "print/back-0.png": await png(1843, 1843) });
-    const provider = createPrintOneProvider({ apiKey: "k", mode: "test", readBlob, fetch, templateIds: { square: "tmpl_sq" } });
+    const provider = createPrintOneProvider({ apiKey: "k", mode: "live", readBlob, fetch, templateIds: { square: "tmpl_sq" } });
     await provider.submit(order({ format: "square", items: order().items.slice(0, 1) }));
     for (const u of calls.filter((c) => c.url.pathname === "/v2/customfiles")) {
       const meta = await sharp(Buffer.from(await ((u.body as FormData).get("file") as File).arrayBuffer())).metadata();

@@ -355,8 +355,8 @@ export function createPrintOneProvider(deps: PrintOneDeps): PrintOneProvider {
     },
 
     async submit(order: FulfilmentOrder, beforeDispatch): Promise<ProviderItemStatus[]> {
-      if (order.mode !== deps.mode) {
-        throw new AppError("fulfilment_error", `Refusing a ${order.mode} order on a ${deps.mode} print.one key.`, { retryable: false });
+      if (order.mode !== "live" || deps.mode !== "live") {
+        throw new AppError("fulfilment_error", "The print.one adapter only submits live orders with the live configuration.", { retryable: false });
       }
       const billingId = billingIdFor(order.mode, order.ref);
       const refHash = billingId.slice(`scp-${order.mode}-`.length);

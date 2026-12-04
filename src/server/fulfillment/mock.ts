@@ -1,5 +1,5 @@
 /**
- * Mock fulfilment provider for test mode until print.one test keys exist. Nothing is printed.
+ * Mock fulfilment provider for test mode. Nothing is printed.
  *
  * Behaves like print.one where it matters to callers:
  * - deterministic ids `mock_{ref}_{recipientIndex}`, idempotent on (ref, recipientIndex)

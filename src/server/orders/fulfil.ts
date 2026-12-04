@@ -16,7 +16,9 @@ const FIRST_RETRY_MS = 15 * 60 * 1000;
 const MAX_RETRY_MS = 4 * 60 * 60 * 1000;
 
 type RefundStatus = NonNullable<RecipientRow["refundRequestedStatus"]>;
-export type ProviderForOrder = (mode: Mode, provider: ProviderName | "mock", readBlob: (key: string) => Promise<Buffer>) => OrderFulfilmentProvider;
+export type ProviderForOrder = (
+  mode: Mode, provider: ProviderName | "mock", readBlob: (key: string) => Promise<Buffer>, legacyTestOrder?: boolean,
+) => OrderFulfilmentProvider;
 
 class DispatchBlocked extends Error {}
 
@@ -68,9 +70,12 @@ export function createFulfilmentWorker({ storage, payments, moderation, provider
   now: () => Date;
 }) {
   function adapterFor(order: OrderRecord, item: RecipientRow) {
-    const name = item.provider ?? "printone";
-    const adapter = provider(order.mode, name, readBlob);
-    if (item.provider && name !== adapter.name) {
+    const route = item.provider ?? "printone";
+    const testPrintOne = order.mode === "test" && route === "printone";
+    const legacyTestOrder = testPrintOne && Boolean(item.providerOrderId || possibleDispatch(item));
+    const name = testPrintOne && !legacyTestOrder ? "mock" : route;
+    const adapter = provider(order.mode, name, readBlob, legacyTestOrder);
+    if ((item.provider || legacyTestOrder) && name !== adapter.name) {
       throw new AppError("fulfilment_error", "The provider for this submitted postcard is unavailable.", { status: 503, retryable: true });
     }
     return adapter;
@@ -229,7 +234,7 @@ export function createFulfilmentWorker({ storage, payments, moderation, provider
         const route = item.provider && item.provider !== "mock" ? item.provider : "printone";
         const printProfile = item.printProfile ?? printProfileFor(route, order.card.format);
         const { country } = item.address;
-        const address = adapter.name === "printone" && !item.address.postalCode && !addressRequirements(country).postalCode
+        const address = route === "printone" && !item.address.postalCode && !addressRequirements(country).postalCode
           ? { ...item.address, postalCode: "00000" } : item.address;
         await renew();
         if (adapter.validateAddress && !(await adapter.validateAddress(address)).valid) {

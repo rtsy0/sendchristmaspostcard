@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import type { FulfilmentOrder } from "@/server/contracts";
 import { getFulfilmentProvider } from "./index";
+import { fakeFetch, json, png } from "./test-helpers";
 
 const readBlob = async () => Buffer.alloc(0);
 
@@ -8,12 +10,27 @@ describe("getFulfilmentProvider", () => {
     expect(getFulfilmentProvider("test", { env: {} }).name).toBe("mock");
   });
 
-  it("test mode with PRINTONE_TEST_API_KEY uses print.one", () => {
-    expect(getFulfilmentProvider("test", { env: { PRINTONE_TEST_API_KEY: "t" }, readBlob }).name).toBe("printone");
+  it("simulates submission even when a live print.one credential is copied into the test slot", async () => {
+    const { fetch, calls } = fakeFetch({
+      "GET /v2/orders": () => json(200, { data: [] }),
+      "POST /v2/customfiles": ({ body }) => json(201, { fileName: ((body as FormData).get("file") as File).name }),
+      "POST /v2/orders": () => json(201, { id: "unexpected_job", status: "order_created" }),
+    });
+    const ref = "scp_test_mistyped_key";
+    const order: FulfilmentOrder = {
+      ref, mode: "test", format: "a6", orientation: "landscape", printProfile: "printone_a6",
+      items: [{ recipientIndex: 0, address: { name: "Recipient", line1: "1 Example Road", city: "Berlin", postalCode: "10115", country: "DE" }, frontKey: "front", backKey: "back" }],
+    };
+    const image = await png(1819, 1311);
+    const env = { LIVE_MODE_ENABLED: "true", PRINTONE_LIVE_API_KEY: "live_fixture", PRINTONE_TEST_API_KEY: "live_fixture", PRINTONE_TEMPLATE_A6: "template" };
+    const adapter = getFulfilmentProvider("test", { env, readBlob: async () => image, fetch });
+    const submitted = await adapter.submit(order);
+    expect(calls.map(({ method, url }) => `${method} ${url.pathname}`)).toEqual([]);
+    expect(submitted).toMatchObject([{ providerOrderId: `mock_${ref}_0`, status: "submitted" }]);
   });
 
-  it("test mode with a key but no blob reader fails loudly instead of silently mocking", () => {
-    expect(() => getFulfilmentProvider("test", { env: { PRINTONE_TEST_API_KEY: "t" } })).toThrowError(
+  it("requires a blob reader for configured live printing", () => {
+    expect(() => getFulfilmentProvider("live", { env: { LIVE_MODE_ENABLED: "true", PRINTONE_LIVE_API_KEY: "live_fixture" } })).toThrowError(
       expect.objectContaining({ code: "fulfilment_error" }),
     );
   });
