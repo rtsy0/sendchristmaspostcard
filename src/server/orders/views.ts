@@ -1,0 +1,33 @@
+import { money } from "@/core/money";
+import type { OrderView } from "@/core/schemas";
+import { SITE_URL } from "@/lib/site";
+import type { StoredOrder } from "@/server/contracts";
+
+export const PREVIEW_KEY_RE = /^(test|live)\/preview\/([a-f0-9]{32})\.png$/;
+
+export function previewUrl(key: string): string {
+  const id = PREVIEW_KEY_RE.exec(key)?.[2];
+  if (!id) throw new Error("Invalid private preview key");
+  return `${SITE_URL}/api/v1/previews/${id}.png`;
+}
+
+export function orderView(order: StoredOrder, now: Date): OrderView {
+  const payable = order.status === "awaiting_payment" && order.expiresAt > now;
+  return {
+    ref: order.ref,
+    mode: order.mode,
+    status: order.status,
+    createdAt: order.createdAt.toISOString(),
+    total: money(order.totalAmount, order.currency),
+    cards: order.recipients.length,
+    recipients: order.recipients.map(({ index, country, status }) => ({ index, country, status })),
+    statusUrl: `${SITE_URL}/o/${order.ref}`,
+    checkoutUrl: payable && order.stripeCheckoutExpiresAt && order.stripeCheckoutExpiresAt > now ? order.stripeCheckoutUrl : null,
+    frontPreviewUrl: order.frontPreviewKey && order.expiresAt > now ? previewUrl(order.frontPreviewKey) : null,
+    nextActions: payable
+      ? order.stripeCheckoutUrl && order.stripeCheckoutExpiresAt && order.stripeCheckoutExpiresAt > now
+        ? ["Show the previews to the user", "Send the user checkoutUrl to pay", "Poll get_order_status"]
+        : ["Get a fresh checkout link", "Poll get_order_status"]
+      : ["paid", "held_for_review", "submitted", "printed"].includes(order.status) ? ["Poll get_order_status"] : [],
+  };
+}

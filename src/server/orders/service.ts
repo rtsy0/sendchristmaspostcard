@@ -1,0 +1,458 @@
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { LIMITS, printProfileFor, type Mode, type ProviderName } from "@/core/constants";
+import { addressRequirements, assertShippable } from "@/core/countries";
+import { canonicalPayloadHash } from "@/core/hash";
+import { money } from "@/core/money";
+import { canTransition, transition } from "@/core/order-state";
+import { quote } from "@/core/pricing";
+import { PrepareInputSchema, QuoteInputSchema, type PrepareInput, type PreparedOrder, type Quote } from "@/core/schemas";
+import { sanitizeText } from "@/core/text";
+import { AppError, type BlobStore, type Moderator, type RenderSpec, type RequestContext, type ResolvedFront } from "@/server/contracts";
+import type { NewRecipientRow } from "@/server/db/schema";
+import { createMockProvider, getFulfilmentProvider } from "@/server/fulfillment";
+import { parseProviderWebhook } from "@/server/fulfillment/provider-webhooks";
+import { routeFor } from "@/server/fulfillment/router";
+import { moderator } from "@/server/moderation";
+import { ensureModeAvailable, stripePayments, verifyStripeEvent, type OrderPayments } from "@/server/payments/stripe";
+import { renderer } from "@/server/render";
+import { withIdempotency, IDEMPOTENCY_TTL_MS } from "@/server/security/idempotency";
+import { ipHash } from "@/server/security/ip";
+import { blobStore, newBlobKey } from "@/server/storage/blob";
+import { getUpload } from "@/server/uploads/service";
+import { acceptsTrackingStatus, advanceOrderStatus, createFulfilmentWorker, type ProviderForOrder } from "./fulfil";
+import { findDraftRef, findPreview, findProviderRecipient, insertOrder, missingOrder, readOrder, withOrderOperation, type OrderOperation, type OrderRecord } from "./repo";
+import { runOrderSweep } from "./sweep";
+import { orderView, previewUrl } from "./views";
+
+const HOUR_MS = 60 * 60 * 1000;
+const CHECKOUT_TTL_MS = 23 * HOUR_MS;
+// Stripe requires at least 30 minutes at the time it receives the request.
+const MIN_CHECKOUT_LIFETIME_MS = 31 * 60 * 1000;
+
+export async function quoteOrder(input: unknown): Promise<Quote> {
+  const parsed = QuoteInputSchema.safeParse(input);
+  if (!parsed.success) throw invalidInput(parsed.error.issues[0]?.path.join("."));
+  const { mode, format } = parsed.data;
+  return quote(parsed.data, new Date(), {
+    routeFor: mode && format ? (country) => routeFor(country, format, mode) : undefined,
+  });
+}
+
+function invalidInput(field?: string) {
+  return new AppError("validation_failed", "Invalid order input.", { status: 400, field });
+}
+
+function unpayable() {
+  return new AppError("order_not_payable", "This order is no longer payable.", { status: 409 });
+}
+
+function notCancellable() {
+  return new AppError("order_not_cancellable", "At least one postcard can no longer be cancelled.", { status: 409 });
+}
+
+function statusQuote(order: OrderRecord, now: Date): Quote {
+  if (order.quote) return order.quote;
+  const initial = quote({ countries: order.recipients.map(({ country }) => country), currency: order.currency }, now);
+  return {
+    ...initial,
+    total: money(order.totalAmount, order.currency),
+    lines: initial.lines.map((line, index) => ({ ...line, unitPrice: money(order.recipients[index].unitAmount, order.currency) })),
+  };
+}
+
+function sanitizeInput(input: PrepareInput, warnings: Set<string>): PrepareInput {
+  function clean(value: string) {
+    const result = sanitizeText(value);
+    for (const warning of result.warnings) warnings.add(warning);
+    return result.text;
+  }
+  const { card } = input;
+  if (input.locale) {
+    try { Intl.getCanonicalLocales(input.locale); }
+    catch { throw invalidInput("locale"); }
+  }
+  const sanitized = PrepareInputSchema.safeParse({
+    ...input,
+    card: { ...card, message: clean(card.message), from: card.from === undefined ? undefined : clean(card.from) },
+    recipients: input.recipients.map(({ address, message }) => ({
+      address: {
+        ...address,
+        name: clean(address.name), line1: clean(address.line1), city: clean(address.city), postalCode: clean(address.postalCode),
+        line2: address.line2 === undefined ? undefined : clean(address.line2),
+        state: address.state === undefined ? undefined : clean(address.state),
+      },
+      message: message === undefined ? undefined : clean(message),
+    })),
+  });
+  if (!sanitized.success) throw invalidInput(sanitized.error.issues[0]?.path.join("."));
+  return sanitized.data;
+}
+
+export type OrderServiceDeps = {
+  payments?: OrderPayments;
+  storage?: BlobStore;
+  moderation?: Moderator;
+  provider?: ProviderForOrder;
+  now?: () => Date;
+};
+
+const pinnedMock = createMockProvider();
+
+export function createOrderService({
+  payments = stripePayments,
+  storage = blobStore,
+  moderation = moderator,
+  provider = (mode, name, readBlob) => name === "mock" && mode === "test"
+    ? pinnedMock
+    : getFulfilmentProvider(mode, { provider: name === "mock" ? "printone" : name, readBlob }),
+  now = () => new Date(),
+}: OrderServiceDeps = {}) {
+  async function mustReadBlob(key: string) {
+    const asset = await storage.getPrivate(key);
+    if (!asset) throw new AppError("fulfilment_error", "The private artwork is unavailable.", { status: 503, retryable: true });
+    return asset.data;
+  }
+
+  const fulfilment = createFulfilmentWorker({ storage, payments, moderation, provider, readBlob: mustReadBlob, now });
+
+  async function getOrderView(ref: string) {
+    const order = await readOrder(ref);
+    if (!order) throw missingOrder();
+    return orderView(order, now());
+  }
+
+  async function getOrderReview(ref: string) {
+    const order = await readOrder(ref);
+    if (!order) throw missingOrder();
+    const at = now();
+    return {
+      order: orderView(order, at),
+      quote: statusQuote(order, at),
+      backs: order.expiresAt > at
+        ? order.recipients.map(({ backPreviewKey }) => backPreviewKey ? previewUrl(backPreviewKey) : null)
+        : [],
+    };
+  }
+
+  async function getPreview(id: string) {
+    const preview = await findPreview(id, now());
+    if (!preview?.key) return null;
+    const asset = await storage.getPrivate(preview.key);
+    return asset && { ...asset, expiresAt: preview.expiresAt };
+  }
+
+  async function createCheckout(ref: string, ctx: RequestContext) {
+    return withOrderOperation(ref, async ({ order, update, renew, event }) => {
+      const at = now();
+      if (order.status !== "awaiting_payment" || order.expiresAt <= at) throw unpayable();
+      ensureModeAvailable(order.mode);
+      if (order.stripeCheckoutSessionId) {
+        await renew();
+        const existing = await payments.readCheckout(order.mode, order.stripeCheckoutSessionId);
+        if (existing.status === "complete") throw unpayable();
+        if (existing.status === "open") {
+          if (order.stripeCheckoutUrl && order.stripeCheckoutExpiresAt && order.stripeCheckoutExpiresAt > at) {
+            return { checkoutUrl: order.stripeCheckoutUrl, expiresAt: order.stripeCheckoutExpiresAt.toISOString() };
+          }
+          await payments.expireCheckout(order.mode, order.stripeCheckoutSessionId);
+        }
+        if (existing.status !== "open" && existing.status !== "expired") throw unpayable();
+      }
+
+      const earliestExpiry = at.getTime() + MIN_CHECKOUT_LIFETIME_MS;
+      if (order.expiresAt.getTime() <= earliestExpiry) throw unpayable();
+      let attempt = order.checkoutAttemptedAt;
+      const existingAttempt = order.stripeCheckoutSessionId && attempt && order.stripeCheckoutExpiresAt && order.stripeCheckoutExpiresAt > attempt;
+      if (!attempt || existingAttempt || attempt.getTime() + CHECKOUT_TTL_MS <= earliestExpiry) {
+        attempt = new Date(Math.max(at.getTime(), (attempt?.getTime() ?? 0) + 1));
+        await update({ checkoutAttemptedAt: attempt, stripeCheckoutSessionId: null, stripeCheckoutUrl: null, stripeCheckoutExpiresAt: null });
+      }
+      const key = createHash("sha256").update(`${order.ref}:${attempt.toISOString()}`).digest("hex");
+      const expiresAt = new Date(Math.min(attempt.getTime() + CHECKOUT_TTL_MS, order.expiresAt.getTime()));
+      await renew();
+      const session = await payments.createCheckout(order.mode, {
+        ref: order.ref, quote: statusQuote(order, at), buyerEmail: order.buyerEmail, expiresAt,
+      }, `scp-checkout-${key}`);
+      await update({ stripeCheckoutSessionId: session.id, stripeCheckoutUrl: session.url, stripeCheckoutExpiresAt: session.expiresAt });
+      await event("checkout_created", { surface: ctx.surface });
+      return { checkoutUrl: session.url, expiresAt: session.expiresAt.toISOString() };
+    });
+  }
+
+  async function prepareOrder(raw: unknown, ctx: RequestContext): Promise<PreparedOrder> {
+    const parsed = PrepareInputSchema.safeParse(raw);
+    if (!parsed.success) throw invalidInput(parsed.error.issues[0]?.path.join("."));
+    const warnings = new Set<string>();
+    const input = sanitizeInput(parsed.data, warnings);
+    const { card, mode } = input;
+    ensureModeAvailable(mode);
+    const payloadHash = canonicalPayloadHash(input);
+    const run = await withIdempotency(`prepare:${mode}`, ctx.idempotencyKey, payloadHash, async () => {
+      const createdAt = now();
+      const pending = ctx.idempotencyKey && await findDraftRef(mode, ctx.idempotencyKey, new Date(createdAt.getTime() - IDEMPOTENCY_TTL_MS));
+      if (pending && pending.payloadHash !== payloadHash) {
+        throw new AppError("idempotency_conflict", "This Idempotency-Key was already used with a different order.", { status: 409 });
+      }
+      const ref = pending ? pending.ref : `scp_${mode}_${randomBytes(16).toString("hex")}`;
+      if (!pending) {
+        const routed = input.recipients.map(({ address, message }, index) => {
+          const { country } = address;
+          assertShippable(country);
+          const requirements = addressRequirements(country);
+          if (requirements.postalCode && !address.postalCode) throw invalidInput(`recipients.${index}.address.postalCode`);
+          if (requirements.state && !address.state) throw invalidInput(`recipients.${index}.address.state`);
+          const name = routeFor(country, card.format, mode);
+          const printProfile = printProfileFor(name, card.format);
+          const effectiveMessage = message ?? card.message;
+          const measure = renderer.measureMessage({ ...card, message: effectiveMessage, printProfile });
+          if (!measure.fits) throw new AppError("message_too_long", "This message does not fit on the card.", {
+            status: 422, field: message === undefined ? "card.message" : `recipients.${index}.message`,
+          });
+          if (measure.unsupportedChars.length) warnings.add("Some characters cannot be printed in the selected font.");
+          return { index, address, name, printProfile, message: effectiveMessage };
+        });
+        const preparedQuote = quote({ countries: routed.map(({ address }) => address.country), currency: input.currency }, createdAt, {
+          locale: input.locale,
+          routeFor: (country) => routeFor(country, card.format, mode),
+        });
+        const verdict = await moderation.checkText([card.message, card.from ?? "", ...routed.flatMap(({ address, message }) => [address.name, message])]);
+        if (verdict.decision === "reject") throw new AppError("content_rejected", "The postcard content could not be accepted.", { status: 422 });
+
+        let front: ResolvedFront;
+        let photoKey: string | null = null;
+        if (card.front.type === "photo") {
+          const upload = await getUpload(card.front.uploadId);
+          if (!upload || upload.mode !== mode || upload.expiresAt <= createdAt) {
+            throw new AppError("unknown_upload", "The photo upload is missing or expired.", { status: 404 });
+          }
+          const image = await mustReadBlob(upload.blobKey);
+          front = { ...card.front, image };
+        } else front = card.front;
+
+        const storedKeys: string[] = [];
+        async function put(kind: string, data: Buffer, ext = "png", contentType = "image/png") {
+          const { key } = await storage.putPrivate(newBlobKey(mode, kind, ext), data, contentType);
+          storedKeys.push(key);
+          return key;
+        }
+        try {
+          if (front.type === "photo") photoKey = await put("order-photo", front.image, "jpg", "image/jpeg");
+          const spec: RenderSpec = { ...card, front, purpose: "preview", watermark: mode === "test" ? "TEST" : undefined };
+          const frontPreviewKey = await put("preview", await renderer.renderFront(spec));
+          const id = randomUUID();
+          const items: NewRecipientRow[] = [];
+          for (const recipient of routed) {
+            const { index, address, message, name, printProfile } = recipient;
+            const adapter = provider(mode, name, mustReadBlob);
+            const line = preparedQuote.lines[index];
+            items.push({
+              orderId: id, index, address, message, country: address.country, zone: line.zone, unitAmount: line.unitPrice.amount,
+              status: "pending", provider: adapter.name, printProfile,
+              backPreviewKey: await put("preview", await renderer.renderBack({ ...spec, message, recipient: address })),
+            });
+          }
+          await insertOrder({
+            id, ref, mode, status: "awaiting_payment", currency: input.currency, totalAmount: preparedQuote.total.amount,
+            card, buyerEmail: input.buyerEmail, payloadHash, frontPreviewKey, quote: preparedQuote, prepareWarnings: [...warnings],
+            moderation: verdict, photoKey, idempotencyKey: ctx.idempotencyKey, ipHash: ipHash(ctx.ip),
+            createdAt, updatedAt: createdAt, expiresAt: new Date(createdAt.getTime() + LIMITS.unpaidOrderTtlHours * HOUR_MS),
+          }, items);
+        } catch (error) {
+          // A lost DB response can follow a committed batch. Leave its referenced artwork intact.
+          const committed = await readOrder(ref).catch(() => undefined);
+          if (committed === null) await storage.deletePrivate(storedKeys).catch(() => undefined);
+          throw error;
+        }
+      }
+      const payment = await createCheckout(ref, ctx);
+      const order = await readOrder(ref);
+      if (!order?.frontPreviewKey) throw missingOrder();
+      const body: PreparedOrder = {
+        order: orderView(order, now()),
+        quote: statusQuote(order, now()),
+        previews: {
+          front: previewUrl(order.frontPreviewKey),
+          backs: order.recipients.map(({ backPreviewKey }) => previewUrl(backPreviewKey!)),
+        },
+        payment: { ...payment, mpp: null },
+        payloadHash,
+        warnings: order.prepareWarnings,
+      };
+      return { status: 201, body };
+    });
+    return run.body;
+  }
+
+  async function paid(op: OrderOperation, paymentIntentId: string) {
+    const { order } = op;
+    if (canTransition(order.status, "paid")) {
+      await op.update({ status: transition(order.status, "paid"), stripePaymentIntentId: paymentIntentId, paidAt: now() });
+      await op.event("paid");
+    }
+    if (order.stripePaymentIntentId === paymentIntentId) await fulfilment.submitPaid(op);
+  }
+
+  async function markPaid(ref: string, paymentIntentId: string) {
+    if (!paymentIntentId) throw invalidInput("paymentIntentId");
+    await withOrderOperation(ref, async (op) => {
+      ensureModeAvailable(op.order.mode);
+      if (op.order.status === "awaiting_payment" && op.order.expiresAt <= now()) throw unpayable();
+      await paid(op, paymentIntentId);
+    });
+  }
+
+  async function submitOrder(ref: string) {
+    await withOrderOperation(ref, async (op) => {
+      ensureModeAvailable(op.order.mode);
+      await fulfilment.submitPaid(op);
+    });
+  }
+
+  async function refundWhole(op: OrderOperation, paymentIntentId = op.order.stripePaymentIntentId) {
+    if (!paymentIntentId) throw new AppError("payment_provider_error", "Payment reference is missing.", { status: 502 });
+    await op.renew();
+    await payments.refund(op.order.mode, paymentIntentId, `scp-full-refund-${op.order.id}-${paymentIntentId}`);
+  }
+
+  async function cancelOrder(ref: string, ctx: RequestContext) {
+    return withOrderOperation(ref, async (op) => {
+      const { order } = op;
+      if (order.status === "cancelled" || order.status === "refunded") return orderView(order, now());
+      ensureModeAvailable(order.mode);
+      if (order.status === "awaiting_payment") {
+        if (order.stripeCheckoutSessionId) {
+          await op.renew();
+          await payments.expireCheckout(order.mode, order.stripeCheckoutSessionId);
+        }
+        for (const { index } of order.recipients) await op.updateRecipient(index, { status: "cancelled" });
+        await op.update({ status: transition(order.status, "cancel"), stripeCheckoutUrl: null });
+      } else if ((order.status === "paid" || order.status === "held_for_review") && order.recipients.every((item) => !item.submitStartedAt)) {
+        await refundWhole(op);
+        for (const { index } of order.recipients) await op.updateRecipient(index, { status: "cancelled" });
+        await op.update({ status: "refunded" });
+      } else if (order.status === "submitted" || order.status === "paid") {
+        let allStopped = true;
+        for (const item of order.recipients) {
+          if (item.status === "cancelled" || item.status === "rejected") continue;
+          if ((!item.providerOrderId && item.submitStartedAt) || item.status === "printed" || item.status === "mailed") {
+            allStopped = false;
+            continue;
+          }
+          if (item.providerOrderId) {
+            await op.renew();
+            const adapter = fulfilment.adapterFor(order, item);
+            if (!(await adapter.cancel(item.providerOrderId)).cancelled) {
+              allStopped = false;
+              continue;
+            }
+          }
+          await fulfilment.refundRecipient(op, item);
+          await op.updateRecipient(item.index, { status: "cancelled" });
+        }
+        if (!allStopped) throw notCancellable();
+        await op.update({ status: "refunded" });
+      } else throw notCancellable();
+      await op.event(order.status, { surface: ctx.surface });
+      return orderView(order, now());
+    });
+  }
+
+  async function adminDecide(ref: string, decision: "approve" | "reject") {
+    return withOrderOperation(ref, async (op) => {
+      const { order } = op;
+      if (order.status !== "held_for_review") {
+        throw new AppError("validation_failed", "This order is not awaiting review.", { status: 409 });
+      }
+      ensureModeAvailable(order.mode);
+      if (decision === "approve") {
+        await op.update({ status: transition(order.status, "approve"), reviewApprovedAt: now() });
+        await op.event("review_approved");
+        await fulfilment.submitPaid(op);
+      } else {
+        await refundWhole(op);
+        for (const { index } of order.recipients) await op.updateRecipient(index, { status: "rejected" });
+        await op.update({ status: transition(order.status, "reject") });
+        await op.event("review_rejected");
+      }
+      return orderView(order, now());
+    });
+  }
+
+  async function handleStripeEvent(mode: Mode, rawBody: string, signature: string) {
+    const event = verifyStripeEvent(mode, rawBody, signature);
+    if (event.livemode !== (mode === "live")) return;
+    if (event.type === "charge.refunded") {
+      const charge = event.data.object;
+      const ref = charge.metadata?.ref;
+      const intent = typeof charge.payment_intent === "string" ? charge.payment_intent : charge.payment_intent?.id;
+      if (!ref || !intent || !charge.refunded || !await readOrder(ref)) return;
+      await withOrderOperation(ref, async ({ order, update }) => {
+        if (order.mode === mode && order.stripePaymentIntentId === intent && order.status !== "refunded") {
+          await update({ status: "refunded" });
+        }
+      });
+      return;
+    }
+    if (event.type !== "checkout.session.completed" && event.type !== "checkout.session.async_payment_succeeded"
+        && event.type !== "checkout.session.async_payment_failed") return;
+    const session = event.data.object;
+    const ref = session.metadata?.ref;
+    if (!ref || session.metadata?.mode !== mode || session.client_reference_id !== ref || !await readOrder(ref)) return;
+    await withOrderOperation(ref, async (op) => {
+      const { order } = op;
+      if (order.mode !== mode || order.stripeCheckoutSessionId !== session.id) return;
+      if (event.type === "checkout.session.async_payment_failed") {
+        if (order.status === "awaiting_payment") await op.update({
+          stripeCheckoutSessionId: null, stripeCheckoutUrl: null, stripeCheckoutExpiresAt: null, checkoutAttemptedAt: null,
+        });
+        return;
+      }
+      const intent = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id;
+      if (session.payment_status !== "paid" || !intent) return;
+      if (session.currency !== order.currency.toLowerCase() || session.amount_total !== order.totalAmount) {
+        if (order.status === "refunded") return;
+        await refundWhole(op, intent);
+        await op.update({ stripePaymentIntentId: intent, status: "refunded" });
+        await op.event("payment_amount_mismatch");
+        return;
+      }
+      if (order.status === "cancelled" || order.status === "expired") {
+        await refundWhole(op, intent);
+        await op.update({ stripePaymentIntentId: intent, status: "refunded" });
+        return;
+      }
+      await paid(op, intent);
+    });
+  }
+
+  async function handleFulfilmentEvent(name: ProviderName, body: string, headers: Headers) {
+    const updates = await parseProviderWebhook(name, body, headers, now());
+    for (const { providerOrderId, status, mode } of updates) {
+      const target = await findProviderRecipient(name, providerOrderId, mode);
+      if (!target) continue;
+      await withOrderOperation(target.ref, async (op) => {
+        const { order } = op;
+        if (order.status === "refunded") return;
+        const item = order.recipients.find(({ index }) => index === target.index);
+        if (!item || item.provider !== name || item.providerOrderId !== providerOrderId || !acceptsTrackingStatus(item.status, status)) return;
+        if (status === "cancelled" || status === "rejected") await fulfilment.refundRecipient(op, item);
+        await op.updateRecipient(item.index, { status });
+        await advanceOrderStatus(op);
+      });
+    }
+  }
+
+  function sweep(at = now()) {
+    return runOrderSweep(at, { storage, payments, worker: fulfilment });
+  }
+
+  return {
+    prepareOrder, getOrderView, getOrderReview, getPreview, createCheckout, markPaid, submitOrder, cancelOrder, adminDecide,
+    handleStripeEvent, handleFulfilmentEvent, sweep,
+  };
+}
+
+export const {
+  prepareOrder, getOrderView, getOrderReview, getPreview, createCheckout, markPaid, submitOrder, cancelOrder, adminDecide,
+  handleStripeEvent, handleFulfilmentEvent, sweep,
+} = createOrderService();

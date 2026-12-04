@@ -13,6 +13,7 @@ const STATUSES: ReadonlyMap<string, RecipientStatus> = new Map([
   ["printing", "submitted"],
   ["printed", "printed"],
   ["dispatched", "mailed"],
+  ["local_delivery", "mailed"],
   ["delivered", "mailed"],
   ["cancelled", "cancelled"],
   ["failed", "failed"],
@@ -25,7 +26,7 @@ const STATUSES: ReadonlyMap<string, RecipientStatus> = new Map([
 type Mailpiece = { id?: number | string; status?: string; dispatched?: string | null };
 type StannpResponse = { success?: boolean; data?: Mailpiece | number; error?: string | { code?: string; message?: string }; message?: string };
 
-function stannpStatus(mailpiece: Mailpiece): { status: RecipientStatus; raw?: string } {
+export function stannpStatus(mailpiece: Mailpiece): { status: RecipientStatus; raw?: string } {
   const raw = typeof mailpiece.status === "string" ? mailpiece.status.toLowerCase() : "";
   const state = STATUSES.get(raw);
   if (state === "failed" || state === "cancelled" || state === "rejected") return { status: state, raw };

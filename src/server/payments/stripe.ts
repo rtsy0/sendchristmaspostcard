@@ -1,0 +1,140 @@
+import Stripe from "stripe";
+import type { Mode } from "@/core/constants";
+import type { Quote } from "@/core/schemas";
+import { SITE_URL } from "@/lib/site";
+import { AppError } from "@/server/contracts";
+
+export type CreatedCheckout = { id: string; url: string; expiresAt: Date };
+export type CheckoutState = { status: Stripe.Checkout.Session.Status | null };
+
+export interface OrderPayments {
+  createCheckout(mode: Mode, input: { ref: string; quote: Quote; buyerEmail: string | null; expiresAt: Date }, key: string): Promise<CreatedCheckout>;
+  readCheckout(mode: Mode, id: string): Promise<CheckoutState>;
+  expireCheckout(mode: Mode, id: string): Promise<void>;
+  refund(mode: Mode, paymentIntentId: string, key: string, amount?: number): Promise<void>;
+}
+
+const stripeClients = new Map<Mode, { key: string; stripe: Stripe }>();
+
+export function ensureModeAvailable(mode: Mode): void {
+  if (mode === "test") return;
+  if (process.env.LIVE_MODE_ENABLED !== "true" || !stripeKey("live") || !process.env.PRINTONE_LIVE_API_KEY) {
+    throw new AppError("live_mode_unavailable", "Live orders are currently unavailable.", {
+      status: 503, hint: 'Use mode "test" for now.',
+    });
+  }
+}
+
+function stripeKey(mode: Mode) {
+  const key = process.env[mode === "live" ? "STRIPE_LIVE_SECRET_KEY" : "STRIPE_TEST_SECRET_KEY"];
+  return key && (key.startsWith(`sk_${mode}_`) || key.startsWith(`rk_${mode}_`)) ? key : undefined;
+}
+
+export function stripeFor(mode: Mode): Stripe {
+  ensureModeAvailable(mode);
+  const key = stripeKey(mode);
+  if (!key) throw paymentError(false);
+  const cached = stripeClients.get(mode);
+  if (cached?.key === key) return cached.stripe;
+  const stripe = new Stripe(key, { timeout: 15_000, maxNetworkRetries: 1 });
+  stripeClients.set(mode, { key, stripe });
+  return stripe;
+}
+
+function paymentError(retryable = true) {
+  return new AppError("payment_provider_error", "Stripe Checkout is currently unavailable.", { status: 502, retryable });
+}
+
+const zoneName = { europe: "Europe delivery", world: "worldwide delivery" };
+
+export const stripePayments: OrderPayments = {
+  async createCheckout(mode, input, key) {
+    const stripe = stripeFor(mode);
+    const groups = new Map<string, { zone: keyof typeof zoneName; amount: number; count: number }>();
+    for (const { zone, unitPrice } of input.quote.lines) {
+      const groupKey = `${zone}:${unitPrice.amount}`;
+      const group = groups.get(groupKey);
+      if (group) group.count++;
+      else groups.set(groupKey, { zone, amount: unitPrice.amount, count: 1 });
+    }
+    const metadata = { ref: input.ref, mode };
+    const statusUrl = `${SITE_URL}/o/${input.ref}`;
+    const params: Stripe.Checkout.SessionCreateParams = {
+      mode: "payment",
+      currency: input.quote.total.currency.toLowerCase(),
+      line_items: [...groups.values()].map(({ zone, amount, count }) => ({
+        quantity: count,
+        price_data: {
+          currency: input.quote.total.currency.toLowerCase(),
+          unit_amount: amount,
+          tax_behavior: "inclusive",
+          product_data: { name: `Christmas postcard: ${zoneName[zone]}` },
+        },
+      })),
+      adaptive_pricing: { enabled: false },
+      automatic_tax: { enabled: true },
+      allow_promotion_codes: false,
+      billing_address_collection: "auto",
+      customer_email: input.buyerEmail ?? undefined,
+      client_reference_id: input.ref,
+      metadata,
+      payment_intent_data: { metadata },
+      expires_at: Math.floor(input.expiresAt.getTime() / 1000),
+      success_url: `${statusUrl}?paid=1`,
+      cancel_url: statusUrl,
+    };
+    try {
+      let session: Stripe.Checkout.Session;
+      try {
+        session = await stripe.checkout.sessions.create(params, { idempotencyKey: key });
+      } catch (error) {
+        if (!(error instanceof Stripe.errors.StripeInvalidRequestError) || !error.param?.startsWith("automatic_tax")) throw error;
+        console.warn("Stripe automatic tax is unavailable for the configured account.");
+        session = await stripe.checkout.sessions.create({ ...params, automatic_tax: { enabled: false } }, { idempotencyKey: `${key}-without-tax` });
+      }
+      if (session.status !== "open" || !session.url) throw paymentError();
+      return { id: session.id, url: session.url, expiresAt: new Date(session.expires_at * 1000) };
+    } catch (error) {
+      if (error instanceof AppError) throw error;
+      throw paymentError(!(error instanceof Stripe.errors.StripeInvalidRequestError));
+    }
+  },
+  async readCheckout(mode, id) {
+    const stripe = stripeFor(mode);
+    try {
+      return { status: (await stripe.checkout.sessions.retrieve(id)).status };
+    } catch {
+      throw paymentError();
+    }
+  },
+  async expireCheckout(mode, id) {
+    const stripe = stripeFor(mode);
+    try {
+      await stripe.checkout.sessions.expire(id, {}, { idempotencyKey: `scp-expire-${id}` });
+    } catch {
+      const { status } = await this.readCheckout(mode, id);
+      if (status !== "expired") throw new AppError("order_not_cancellable", "The checkout is no longer open.", { status: 409 });
+    }
+  },
+  async refund(mode, paymentIntentId, key, amount) {
+    const stripe = stripeFor(mode);
+    try {
+      const refund = await stripe.refunds.create({ payment_intent: paymentIntentId, amount }, { idempotencyKey: key });
+      if (refund.status === "failed" || refund.status === "canceled") throw paymentError(false);
+    } catch (error) {
+      if (error instanceof AppError) throw error;
+      throw paymentError(!(error instanceof Stripe.errors.StripeInvalidRequestError));
+    }
+  },
+};
+
+export function verifyStripeEvent(mode: Mode, body: string, signature: string): Stripe.Event {
+  const secret = process.env[mode === "live" ? "STRIPE_LIVE_WEBHOOK_SECRET" : "STRIPE_TEST_WEBHOOK_SECRET"];
+  if (!secret) throw paymentError(false);
+  try {
+    return stripeFor(mode).webhooks.constructEvent(body, signature, secret);
+  } catch (error) {
+    if (error instanceof AppError) throw error;
+    throw new AppError("validation_failed", "Invalid Stripe webhook signature.", { status: 401 });
+  }
+}
