@@ -4,6 +4,7 @@ import { COUNTRY_PAGES, countryGuide, countryHubGuide } from "./countries";
 import { chatgptGuide, claudeGuide, devToolsGuide, howtoHubGuide } from "./howto";
 import { countryDeadlineGuide, deadlinesHubGuide } from "./deadlines";
 import { CARRIER_DEADLINES } from "./posting-deadlines";
+import { storyGuide } from "./story";
 import type { Guide, GuideKind } from "./types";
 
 export type { Guide, GuideKind, GuideSource } from "./types";
@@ -17,6 +18,7 @@ function registry(): Map<string, Guide> {
       countryHubGuide(), ...COUNTRY_PAGES.map(countryGuide),
       compareHubGuide(), ...RIVALS.map(rivalGuide), stampPricesGuide(),
       howtoHubGuide(), claudeGuide(), chatgptGuide(), devToolsGuide(),
+      storyGuide(),
     ];
     cache = new Map(guides.map((guide) => [guide.path, guide]));
     if (cache.size !== guides.length) throw new Error("Two guides share a path");

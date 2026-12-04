@@ -22,6 +22,7 @@ const COLUMNS = [
       { href: "/christmas-mailing-deadlines", label: "Christmas mailing deadlines" },
       { href: "/compare", label: "Compare postcard prices" },
       { href: "/postcard-stamp-prices", label: "Postcard stamp prices" },
+      { href: "/built-by-ai-agents", label: "Built by AI agents" },
     ],
   },
   {

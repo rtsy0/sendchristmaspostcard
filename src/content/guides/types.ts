@@ -5,7 +5,7 @@
  */
 export type GuideSource = { label: string; url: string; checked: string };
 
-export type GuideKind = "country" | "deadlines" | "compare" | "howto";
+export type GuideKind = "country" | "deadlines" | "compare" | "howto" | "story";
 
 export type Guide = {
   kind: GuideKind;

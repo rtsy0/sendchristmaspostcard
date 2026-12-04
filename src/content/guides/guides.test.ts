@@ -217,3 +217,21 @@ describe("how-to guides", () => {
     for (const guide of allGuides()) expect(guide.body, guide.path).not.toMatch(/"test"|test mode|free test/i);
   });
 });
+
+describe("build story", () => {
+  it("links every commit it cites to the public repository", async () => {
+    const { STORY_PATH } = await import("./story");
+    const guide = guideFor(STORY_PATH)!;
+    const shas = [...guide.body.matchAll(/\[`([0-9a-f]{7})`\]\(([^)]+)\)/g)];
+    expect(shas.length).toBeGreaterThanOrEqual(15);
+    for (const [, sha, url] of shas) expect(url).toBe(`https://github.com/rtsy0/sendchristmaspostcard/commit/${sha}`);
+  });
+
+  it("says commit times are not deploy times and trailers are credit", async () => {
+    const { STORY_PATH } = await import("./story");
+    const body = guideFor(STORY_PATH)!.body;
+    expect(body).toContain("not when it was deployed");
+    expect(body).toContain("Trailers record credit");
+    expect(body).not.toMatch(/the first (agent|business|service)|the only/i);
+  });
+});
