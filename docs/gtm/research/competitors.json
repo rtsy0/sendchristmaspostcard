@@ -1,0 +1,2247 @@
+[
+  {
+    "name": "Touchnote",
+    "url": "https://touchnote.com",
+    "category": "consumer",
+    "prices": [
+      {
+        "route": "domestic",
+        "product": "postcard",
+        "amount": 3.99,
+        "currency": "GBP",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": "14.8 x 11.1 cm",
+        "conditions": "UK storefront, single postcard, no credits. Free worldwide delivery.",
+        "quote": "Postcard 14.8 x 11.1 cm £3.99",
+        "source": "https://touchnote.com/uk/personalised-cards/p/5f78bb98-8359-49f5-8799-b9de4520ebc1/",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true
+      },
+      {
+        "route": "europe",
+        "product": "postcard",
+        "amount": 3.99,
+        "currency": "EUR",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": "14.8 x 11.1 cm",
+        "conditions": "EU storefront, single postcard, no credits. Free worldwide delivery.",
+        "quote": "Postcard 14.8 x 11.1 cm €3.99",
+        "source": "https://touchnote.com/eu/personalised-cards/p/5f78bb98-8359-49f5-8799-b9de4520ebc1/",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true
+      },
+      {
+        "route": "world",
+        "product": "postcard",
+        "amount": 3.99,
+        "currency": "EUR",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": "14.8 x 11.1 cm",
+        "conditions": "EU storefront price with free worldwide delivery (same product page as the europe row).",
+        "quote": "Free worldwide delivery",
+        "source": "https://touchnote.com/eu/personalised-cards/p/5f78bb98-8359-49f5-8799-b9de4520ebc1/",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true
+      },
+      {
+        "route": "us",
+        "product": "postcard",
+        "amount": 4.99,
+        "currency": "USD",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": "6 x 4 in",
+        "conditions": "US storefront, single postcard. Free delivery.",
+        "quote": "Postcard 6 x 4 inches $4.99",
+        "source": "https://touchnote.com/us/personalized-cards/p/5f78bb98-8359-49f5-8799-b9de4520ebc1/",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true
+      },
+      {
+        "route": "domestic",
+        "product": "greeting card",
+        "amount": 5.98,
+        "currency": "GBP",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": "17.6 x 13.6 cm",
+        "conditions": "UK storefront, folded greeting card, single.",
+        "quote": "Greeting Card 17.6 x 13.6 cm £5.98",
+        "source": "https://touchnote.com/uk/personalised-cards/p/5f78bb98-8359-49f5-8799-b9de4520ebc1/",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true
+      },
+      {
+        "route": "europe",
+        "product": "greeting card",
+        "amount": 5.98,
+        "currency": "EUR",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": "17.6 x 13.6 cm",
+        "conditions": "EU storefront, folded greeting card, single.",
+        "quote": "Greeting Card 17.6 x 13.6 cm €5.98",
+        "source": "https://touchnote.com/eu/personalised-cards/p/5f78bb98-8359-49f5-8799-b9de4520ebc1/",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true
+      },
+      {
+        "route": "us",
+        "product": "greeting card",
+        "amount": 6.9,
+        "currency": "USD",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": "7 x 5 in",
+        "conditions": "US storefront, folded greeting card, single.",
+        "quote": "Greeting Card 7 x 5 inches $6.90",
+        "source": "https://touchnote.com/us/personalized-cards/p/5f78bb98-8359-49f5-8799-b9de4520ebc1/",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true
+      },
+      {
+        "route": "europe",
+        "product": "postcard",
+        "amount": 3.0,
+        "currency": "EUR",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": null,
+        "conditions": "INFERENCE: 71.93 / 24 = 2.997 per postcard. Requires the annual membership paid up front ('available from'); credits expire after 1 year; local sales tax may apply.",
+        "quote": "It's available from 71.93 GBP / 89.91 USD / 71.93 EUR, paid annually.",
+        "source": "https://touchnote-support.freshdesk.com/support/solutions/articles/103000353205-how-much-is-a-touchnote-membership-",
+        "checked": "2026-12-04",
+        "status": "inference",
+        "publishable": true,
+        "components": {
+          "planPrice": 71.93,
+          "credits": 24
+        }
+      },
+      {
+        "route": "domestic",
+        "product": "postcard",
+        "amount": 3.0,
+        "currency": "GBP",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": null,
+        "conditions": "INFERENCE: 71.93 / 24 = 2.997 per postcard on the annual membership.",
+        "quote": "It's available from 71.93 GBP / 89.91 USD / 71.93 EUR, paid annually.",
+        "source": "https://touchnote-support.freshdesk.com/support/solutions/articles/103000353205-how-much-is-a-touchnote-membership-",
+        "checked": "2026-12-04",
+        "status": "inference",
+        "publishable": true,
+        "components": {
+          "planPrice": 71.93,
+          "credits": 24
+        }
+      },
+      {
+        "route": "us",
+        "product": "postcard",
+        "amount": 3.75,
+        "currency": "USD",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": null,
+        "conditions": "INFERENCE: 89.91 / 24 = 3.746 per postcard on the annual membership.",
+        "quote": "It's available from 71.93 GBP / 89.91 USD / 71.93 EUR, paid annually.",
+        "source": "https://touchnote-support.freshdesk.com/support/solutions/articles/103000353205-how-much-is-a-touchnote-membership-",
+        "checked": "2026-12-04",
+        "status": "inference",
+        "publishable": true,
+        "components": {
+          "planPrice": 89.91,
+          "credits": 24
+        }
+      }
+    ],
+    "shipsTo": "Any country with a functioning postal system; printing partners in the UK, USA, Europe and Australia",
+    "appOnly": false,
+    "accountRequired": null,
+    "ownPhoto": true,
+    "maxRecipientsPerOrder": null,
+    "christmasDeadline": {
+      "value": null,
+      "source": "https://touchnote.com/eu/personalised-cards/christmas/",
+      "checked": "2026-12-04",
+      "status": "not-found",
+      "note": "Page says only: 'We print and dispatch the same day when you order before 2pm.' No dated 2026 order-by date found."
+    },
+    "agentAccess": {
+      "value": "none",
+      "source": "https://touchnote-support.freshdesk.com/support/solutions/articles/103000353447-touchnote-for-business",
+      "checked": "2026-12-04",
+      "status": "not-found",
+      "note": "TouchNote for Business describes bulk credits; no API or MCP mentioned. No MCP Registry entry found; /llms.txt returned 404."
+    },
+    "trustpilot": {
+      "score": 4.5,
+      "reviews": "about 4,500 (result titles show 4,497-4,515; one summary says 5K)",
+      "url": "https://uk.trustpilot.com/review/www.touchnote.com",
+      "checked": "2026-12-04",
+      "status": "reported",
+      "note": " Taken from a web-search summary of Trustpilot; Trustpilot refused direct automated access (HTTP 403). Do not publish without opening the page in a browser."
+    },
+    "notes": "Monthly membership: 2 credits from 7.14 GBP/EUR or 8.79 USD. 1 credit = 1 postcard. Christmas category pages show 'from £3.99 / €3.99 / $4.99'. A website and iOS/Android apps exist. Whether a single card can be bought without an account was not verified.",
+    "factSources": {
+      "shipsTo": "https://touchnote-support.freshdesk.com/support/solutions/articles/103000353038-which-countries-can-i-send-cards-to-",
+      "appOnly": "https://touchnote.com/uk/personalised-cards/p/5f78bb98-8359-49f5-8799-b9de4520ebc1/",
+      "ownPhoto": "https://touchnote.com/uk/postcards/",
+      "credits": "https://touchnote-support.freshdesk.com/support/solutions/articles/103000353204-what-are-membership-credits-"
+    },
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "MyPostcard",
+    "url": "https://www.mypostcard.com",
+    "category": "consumer",
+    "prices": [
+      {
+        "route": "domestic",
+        "product": "postcard",
+        "amount": 3.49,
+        "currency": "EUR",
+        "vatIncluded": true,
+        "postageIncluded": true,
+        "cardSize": "105 x 148 mm",
+        "conditions": "Standard postcard, shipping included.",
+        "quote": "Standard Postcard: €3.49 (shipping included)",
+        "source": "https://support.mypostcard.com/en/support/solutions/articles/75000054648-how-much-do-your-products-cost-including-shipping-",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true
+      },
+      {
+        "route": "europe",
+        "product": "postcard",
+        "amount": 3.49,
+        "currency": "EUR",
+        "vatIncluded": true,
+        "postageIncluded": true,
+        "cardSize": "105 x 148 mm",
+        "conditions": "Standard postcard; price page (DE/NL) states the same price worldwide.",
+        "quote": "Der Versand einer Postkarte kostet dich weltweit nur 3,49 €.",
+        "source": "https://www.mypostcard.com/preise-versand-postkarten-grusskarten-fotobox",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true
+      },
+      {
+        "route": "world",
+        "product": "postcard",
+        "amount": 3.49,
+        "currency": "EUR",
+        "vatIncluded": true,
+        "postageIncluded": true,
+        "cardSize": "105 x 148 mm",
+        "conditions": "Standard postcard, worldwide.",
+        "quote": "Verzending van een ansichtkaart wereldwijd kost je slechts 3,49 €.",
+        "source": "https://www.mypostcard.com/nl/prijzen",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true
+      },
+      {
+        "route": "us",
+        "product": "postcard",
+        "amount": 3.49,
+        "currency": "USD",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": "105 x 148 mm",
+        "conditions": "USD storefront, postcard, worldwide incl. US. VAT/sales tax not stated on this page.",
+        "quote": "Now you can send your postcards worldwide for just $3.49.",
+        "source": "https://www.mypostcard.com/en/prices",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true
+      },
+      {
+        "route": "europe",
+        "product": "greeting card",
+        "amount": 4.29,
+        "currency": "EUR",
+        "vatIncluded": true,
+        "postageIncluded": true,
+        "cardSize": "105 x 148 mm closed",
+        "conditions": "Folded card with envelope, shipping included.",
+        "quote": "Folded Card with Envelope: €4.29 (shipping included)",
+        "source": "https://support.mypostcard.com/en/support/solutions/articles/75000054648-how-much-do-your-products-cost-including-shipping-",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true
+      }
+    ],
+    "shipsTo": "Worldwide; prints in New York and Berlin",
+    "appOnly": false,
+    "accountRequired": null,
+    "ownPhoto": true,
+    "maxRecipientsPerOrder": null,
+    "christmasDeadline": {
+      "value": null,
+      "source": "https://www.mypostcard.com/en/send-christmas-cards-online",
+      "checked": "2026-12-04",
+      "status": "not-found",
+      "note": "No dated Christmas 2026 order-by date found on the pages read."
+    },
+    "agentAccess": {
+      "value": "api",
+      "source": "https://www.mypostcard.com/en/print-api",
+      "checked": "2026-12-04",
+      "status": "verified",
+      "note": "Business Print API ('Request API Access'). No MCP server found."
+    },
+    "trustpilot": {
+      "score": 4.0,
+      "reviews": "about 7,500 (result titles show 7,508-7,512)",
+      "url": "https://uk.trustpilot.com/review/mypostcard.com",
+      "checked": "2026-12-04",
+      "status": "reported",
+      "note": " Taken from a web-search summary of Trustpilot; Trustpilot refused direct automated access (HTTP 403). Do not publish without opening the page in a browser."
+    },
+    "notes": "Premium postcard EUR 3.99; XL 6.49; XXL 8.49; postcard with envelope 4.49. Multiple recipients supported in the app, no published maximum. Delivery estimates: USA 3-5, UK 2-5, Germany 1-2, rest of Europe 3-5 business days, rest of world up to 14. GBP price not captured. A competitor's timing test (paperplanepost.com/benchmark.md) reports an account step; not verified.",
+    "factSources": {
+      "shipsTo": "https://support.mypostcard.com/en/support/solutions/articles/75000054632-how-long-will-mypostcard-take-to-arrive-",
+      "appOnly": "https://support.mypostcard.com/en/support/solutions/articles/75000054707-what-is-mypostcard-",
+      "ownPhoto": "https://support.mypostcard.com/en/support/solutions/articles/75000054707-what-is-mypostcard-",
+      "cardSize": "https://support.mypostcard.com/en/support/solutions/articles/75000054660-what-are-the-dimensions-of-the-products-"
+    },
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "PieterPost",
+    "url": "https://pieterpost.com",
+    "category": "consumer",
+    "prices": [
+      {
+        "route": "domestic",
+        "product": "postcard",
+        "amount": 4.0,
+        "currency": "EUR",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": null,
+        "conditions": "Postcard within the Netherlands. VAT treatment not stated.",
+        "quote": "**Postcards:** EUR 4.00 within the Netherlands and EUR 4.50 to other countries.",
+        "source": "https://pieterpost.com/api/docs.md",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true
+      },
+      {
+        "route": "europe",
+        "product": "postcard",
+        "amount": 4.5,
+        "currency": "EUR",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": null,
+        "conditions": "Postcard to any country other than NL.",
+        "quote": "**Postcards:** EUR 4.00 within the Netherlands and EUR 4.50 to other countries.",
+        "source": "https://pieterpost.com/api/docs.md",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true
+      },
+      {
+        "route": "world",
+        "product": "postcard",
+        "amount": 4.5,
+        "currency": "EUR",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": null,
+        "conditions": "Postcard to any country other than NL.",
+        "quote": "**Postcards:** EUR 4.00 within the Netherlands and EUR 4.50 to other countries.",
+        "source": "https://pieterpost.com/api/docs.md",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true
+      },
+      {
+        "route": "us",
+        "product": "postcard",
+        "amount": 4.5,
+        "currency": "EUR",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": null,
+        "conditions": "Postcard to any country other than NL (the USD rule on that page is written for letters).",
+        "quote": "**Postcards:** EUR 4.00 within the Netherlands and EUR 4.50 to other countries.",
+        "source": "https://pieterpost.com/api/docs.md",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true
+      },
+      {
+        "route": "domestic",
+        "product": "Christmas card",
+        "amount": 4.5,
+        "currency": "EUR",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": null,
+        "conditions": "Christmas-card flow (AI Christmas version included). The English page treats the United Kingdom as the domestic country; NL and DE pages show the same figure for their country.",
+        "quote": "€4.50per card, including the AI Christmas version, printing and postage",
+        "source": "https://pieterpost.com/en/christmas-cards/",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true
+      },
+      {
+        "route": "world",
+        "product": "Christmas card",
+        "amount": 5.0,
+        "currency": "EUR",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": null,
+        "conditions": "Christmas-card flow, sending abroad.",
+        "quote": "Sending abroad costs €5.00 per card and takes longer.",
+        "source": "https://pieterpost.com/en/christmas-cards/",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true
+      }
+    ],
+    "shipsTo": "Virtually all countries",
+    "appOnly": false,
+    "accountRequired": false,
+    "ownPhoto": true,
+    "maxRecipientsPerOrder": 25,
+    "christmasDeadline": {
+      "value": {
+        "United Kingdom": "2026-12-17",
+        "Ireland": "2026-12-17",
+        "Netherlands": "2026-12-21",
+        "Germany": "2026-12-17",
+        "United States": "2026-12-09",
+        "Australia": "2026-12-09"
+      },
+      "source": "https://pieterpost.com/en/christmas-cards/",
+      "checked": "2026-12-04",
+      "status": "verified",
+      "note": "Page gives weekday and day without a year; weekdays match 2026. Labelled as advice based on usual delivery times."
+    },
+    "agentAccess": {
+      "value": "mcp",
+      "source": "https://pieterpost.com/api/docs/mcp.md",
+      "checked": "2026-12-04",
+      "status": "verified",
+      "note": "Public MCP without authentication (https://pieterpost.com/mcp/public/), OAuth MCP, REST API and WebMCP. Its llms.txt and MCP tool definitions also describe paying prepared orders by Machine Payments Protocol, although the same doc says the public MCP itself has no agentic payment tool."
+    },
+    "trustpilot": {
+      "score": null,
+      "reviews": null,
+      "url": "https://de.trustpilot.com/review/pieterpost.com",
+      "checked": "2026-12-04",
+      "status": "not-verified",
+      "note": "Search summary shows 3.5-3.6 from a single review on regional pages: too thin to publish. PieterPost's own site shows '4.7 / 5 Based on 308 reviews' (its own widget, not Trustpilot)."
+    },
+    "notes": "25 recipients is the documented per-request limit of the API/MCP; the website Christmas flow says 'One card or a hundred: one order'. Card size not found. CONFLICT: https://pieterpost.com/llms.txt says 'Letters and postcards start at EUR 3.00' while the postcard page says 'Postcards start at €4 each'. Re-check before publishing. Custom fronts via API must be square (1:1).",
+    "factSources": {
+      "shipsTo": "https://pieterpost.com/llms.txt",
+      "accountRequired": "https://pieterpost.com/en/postcard/",
+      "ownPhoto": "https://pieterpost.com/en/postcard/",
+      "maxRecipientsPerOrder": "https://pieterpost.com/api/docs.md",
+      "agentPayments": "https://pieterpost.com/llms.txt"
+    },
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Postable",
+    "url": "https://www.postable.com",
+    "category": "consumer",
+    "prices": [
+      {
+        "route": "us",
+        "product": "greeting card",
+        "amount": 6.11,
+        "currency": "USD",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": null,
+        "conditions": "Folded card, 1-19 cards: $5.29 plus $0.82 stamp (sum is ours).",
+        "quote": "1 - 19 cards = $5.29 each plus stamp",
+        "source": "https://www.postable.com/faq",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true,
+        "components": {
+          "card": 5.29,
+          "stamp": 0.82
+        }
+      },
+      {
+        "route": "world",
+        "product": "greeting card",
+        "amount": 7.04,
+        "currency": "USD",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": null,
+        "conditions": "Folded card to a non-US address, mailed from the US: $5.29 plus $1.75 stamp (sum is ours).",
+        "quote": "Regular First Class postage is 82 cents. Domestic Postcard postage is 65 cents. International postage is $1.75.",
+        "source": "https://www.postable.com/faq",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true,
+        "components": {
+          "card": 5.29,
+          "stamp": 1.75
+        }
+      },
+      {
+        "route": "us",
+        "product": "postcard",
+        "amount": 3.64,
+        "currency": "USD",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": null,
+        "conditions": "Single postcard with promo code CYBER25 ($2.99) plus $0.65 stamp. Temporary price; regular single-postcard price not captured.",
+        "quote": "25% off all cards with code CYBER25",
+        "source": "https://www.postable.com/cards/holidays/christmas",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": false,
+        "components": {
+          "cardWithPromo": 2.99,
+          "stamp": 0.65
+        }
+      }
+    ],
+    "shipsTo": "Worldwide, all mailed from the US",
+    "appOnly": false,
+    "accountRequired": false,
+    "ownPhoto": true,
+    "maxRecipientsPerOrder": null,
+    "christmasDeadline": {
+      "value": null,
+      "source": "https://www.postable.com/cards/holidays/christmas",
+      "checked": "2026-12-04",
+      "status": "not-found",
+      "note": "No dated Christmas 2026 order-by date found on the pages read."
+    },
+    "agentAccess": {
+      "value": "none",
+      "source": "https://www.postable.com/llms.txt",
+      "checked": "2026-12-04",
+      "status": "not-found",
+      "note": "llms.txt exists but mentions no API or MCP server; no MCP Registry entry found."
+    },
+    "trustpilot": {
+      "score": null,
+      "reviews": null,
+      "url": "https://ie.trustpilot.com/review/postable.com",
+      "checked": "2026-12-04",
+      "status": "not-verified",
+      "note": "No Trustpilot figure obtained."
+    },
+    "notes": "20 or more cards $4.59 each plus stamp. Card sizes not captured. Delivery: about a week in the US, 1-2 weeks abroad.",
+    "factSources": {
+      "shipsTo": "https://www.postable.com/faq",
+      "accountRequired": "https://www.postable.com/faq",
+      "ownPhoto": "https://www.postable.com/faq",
+      "stampPrices": "https://www.postable.com/faq"
+    },
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Ink Cards (Sincerely)",
+    "url": "https://www.sincerely.com/ink",
+    "category": "consumer",
+    "prices": [
+      {
+        "route": "us",
+        "product": "card",
+        "amount": 2.0,
+        "currency": "USD",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": "5 x 7 in",
+        "conditions": "Classic 5x7 card, app order, postage included.",
+        "quote": "Each Classic Card (5x7-inch glossy) costs $2 USD or can be redeemed for 10 credits. Classic cards sent to destinations outside the United States cost an additional $1 USD.",
+        "source": "https://www.sincerely.com/faqs",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true
+      },
+      {
+        "route": "world",
+        "product": "card",
+        "amount": 3.0,
+        "currency": "USD",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": "5 x 7 in",
+        "conditions": "Classic card to any non-US destination: $2 + $1.",
+        "quote": "Each Classic Card (5x7-inch glossy) costs $2 USD or can be redeemed for 10 credits. Classic cards sent to destinations outside the United States cost an additional $1 USD.",
+        "source": "https://www.sincerely.com/faqs",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true
+      }
+    ],
+    "shipsTo": "Anywhere in the world",
+    "appOnly": true,
+    "accountRequired": null,
+    "ownPhoto": true,
+    "maxRecipientsPerOrder": null,
+    "christmasDeadline": {
+      "value": null,
+      "source": "https://www.sincerely.com/faqs",
+      "checked": "2026-12-04",
+      "status": "not-found",
+      "note": "No dated Christmas 2026 order-by date found on the pages read."
+    },
+    "agentAccess": {
+      "value": "none",
+      "source": "https://www.sincerely.com/ink",
+      "checked": "2026-12-04",
+      "status": "not-found",
+      "note": "No public API or MCP server found on the pages read or in the official MCP Registry search. This is not proof that none exists."
+    },
+    "trustpilot": {
+      "score": null,
+      "reviews": null,
+      "url": null,
+      "checked": "2026-12-04",
+      "status": "not-verified",
+      "note": "No Trustpilot figure obtained."
+    },
+    "notes": "inkcards.com redirects to sincerely.com/ink. Premium flat card $4 (+$1 abroad). Postage included: App Store text 'they cost just $2 each (with free postage)'. In-app checkout price not seen.",
+    "factSources": {
+      "shipsTo": "https://www.sincerely.com/faqs",
+      "appOnly": "https://www.sincerely.com/ink",
+      "ownPhoto": "https://apps.apple.com/us/app/ink-cards-send-custom-cards/id477296657"
+    },
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Postagram (Sincerely)",
+    "url": "https://www.sincerely.com/postagram",
+    "category": "consumer",
+    "prices": [
+      {
+        "route": "us",
+        "product": "postcard",
+        "amount": 2.0,
+        "currency": "USD",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": "4 x 6 in",
+        "conditions": "App order, postage included.",
+        "quote": "Postagrams cost $2 or 10 credits sent inside the US. International delivery is an additional $1.",
+        "source": "https://www.sincerely.com/faqs",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true
+      },
+      {
+        "route": "world",
+        "product": "postcard",
+        "amount": 3.0,
+        "currency": "USD",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": "4 x 6 in",
+        "conditions": "Non-US destination: $2 + $1.",
+        "quote": "Postagrams cost $2 or 10 credits sent inside the US. International delivery is an additional $1.",
+        "source": "https://www.sincerely.com/faqs",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true
+      }
+    ],
+    "shipsTo": "Anywhere in the world",
+    "appOnly": true,
+    "accountRequired": null,
+    "ownPhoto": true,
+    "maxRecipientsPerOrder": null,
+    "christmasDeadline": {
+      "value": null,
+      "source": "https://www.sincerely.com/faqs",
+      "checked": "2026-12-04",
+      "status": "not-found",
+      "note": "No dated Christmas 2026 order-by date found on the pages read."
+    },
+    "agentAccess": {
+      "value": "none",
+      "source": "https://www.sincerely.com/postagram",
+      "checked": "2026-12-04",
+      "status": "not-found",
+      "note": "No public API or MCP server found on the pages read or in the official MCP Registry search. This is not proof that none exists."
+    },
+    "trustpilot": {
+      "score": null,
+      "reviews": null,
+      "url": null,
+      "checked": "2026-12-04",
+      "status": "not-verified",
+      "note": "No Trustpilot figure obtained."
+    },
+    "notes": "Postage included per App Store description: 'Delivered anywhere in the U.S. for $2 – or $3 for foreign addresses. (Price includes postage.)'. In-app checkout price not seen.",
+    "factSources": {
+      "shipsTo": "https://www.sincerely.com/faqs",
+      "appOnly": "https://www.sincerely.com/postagram",
+      "cardSize": "https://apps.apple.com/us/app/postagram-photo-postcards/id429264904"
+    },
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Thortful",
+    "url": "https://www.thortful.com",
+    "category": "consumer",
+    "prices": [
+      {
+        "route": "domestic",
+        "product": "greeting card",
+        "amount": 5.24,
+        "currency": "GBP",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": "A5",
+        "conditions": "A5 folded card £3.99 plus Royal Mail economy £1.25 (UK). First class £1.90 gives £5.89. Sum is ours.",
+        "quote": "Did you know… we now offer Royal Mail Economy Service for £1.25 - available for orders of 1-3 A5 Cards.",
+        "source": "https://www.thortful.com/info/help/delivery",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true,
+        "components": {
+          "card": 3.99,
+          "postage": 1.25
+        }
+      },
+      {
+        "route": "europe",
+        "product": "greeting card",
+        "amount": 7.39,
+        "currency": "GBP",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": "A5",
+        "conditions": "A5 card £3.99 plus £3.40 international postage, sent direct to recipient. Sum is ours.",
+        "quote": "then postage for each card will be charged at £3.40.",
+        "source": "https://www.thortful.com/info/help/delivery",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true,
+        "components": {
+          "card": 3.99,
+          "postage": 3.4
+        }
+      },
+      {
+        "route": "world",
+        "product": "greeting card",
+        "amount": 7.99,
+        "currency": "GBP",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": "A5",
+        "conditions": "A5 card £3.99 plus £4.00 rest-of-world postage. Sum is ours.",
+        "quote": "then postage for each card will be charged at £4.",
+        "source": "https://www.thortful.com/info/help/delivery",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true,
+        "components": {
+          "card": 3.99,
+          "postage": 4.0
+        }
+      }
+    ],
+    "shipsTo": "UK, rest of Europe, rest of world",
+    "appOnly": false,
+    "accountRequired": null,
+    "ownPhoto": true,
+    "maxRecipientsPerOrder": null,
+    "christmasDeadline": {
+      "value": null,
+      "source": "https://www.thortful.com/info/help/delivery",
+      "checked": "2026-12-04",
+      "status": "not-found",
+      "note": "No dated Christmas 2026 order-by date found on the pages read."
+    },
+    "agentAccess": {
+      "value": "none",
+      "source": "https://www.thortful.com",
+      "checked": "2026-12-04",
+      "status": "not-found",
+      "note": "No public API or MCP server found on the pages read or in the official MCP Registry search. This is not proof that none exists."
+    },
+    "trustpilot": {
+      "score": 4.5,
+      "reviews": "about 66,600-66,700",
+      "url": "https://uk.trustpilot.com/review/www.thortful.com",
+      "checked": "2026-12-04",
+      "status": "reported",
+      "note": " Taken from a web-search summary of Trustpilot; Trustpilot refused direct automated access (HTTP 403). Do not publish without opening the page in a browser."
+    },
+    "notes": "Card price read on one product page ('Standard Card A5£3.99', https://www.thortful.com/card/funny-christmas-card-snowman-picking-nose-68b6d1090417e02c7dc83159); the Christmas category says 'prices start from just £2.50'. No single flat postcard found.",
+    "factSources": {
+      "shipsTo": "https://www.thortful.com/info/help/delivery",
+      "cardPrice": "https://www.thortful.com/card/funny-christmas-card-snowman-picking-nose-68b6d1090417e02c7dc83159",
+      "ownPhoto": "https://www.thortful.com/cards/christmas"
+    },
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Moonpig",
+    "url": "https://www.moonpig.com/uk/",
+    "category": "consumer",
+    "prices": [
+      {
+        "route": "domestic",
+        "product": "postcard",
+        "amount": 3.34,
+        "currency": "GBP",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": "145 x 103 mm",
+        "conditions": "Postcard £1.99 plus Moonpig Economy £1.35 (5-7 days). First Class £1.90 gives £3.89. Sum is ours.",
+        "quote": "Postcard - £1.99 - 145 x 103 mm",
+        "source": "https://www.moonpig.com/uk/personalised-cards/p/landscape-personalised-photo-upload-greetings-postcard/pu042c-p/",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true,
+        "components": {
+          "card": 1.99,
+          "postage": 1.35
+        }
+      },
+      {
+        "route": "europe",
+        "product": "postcard",
+        "amount": 4.28,
+        "currency": "GBP",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": "145 x 103 mm",
+        "conditions": "Postcard £1.99 plus Airmail £2.29, from the UK store. Sum is ours.",
+        "quote": "Airmail - £2.29",
+        "source": "https://www.moonpig.com/uk/delivery-information/",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true,
+        "components": {
+          "card": 1.99,
+          "postage": 2.29
+        }
+      },
+      {
+        "route": "world",
+        "product": "postcard",
+        "amount": 4.28,
+        "currency": "GBP",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": "145 x 103 mm",
+        "conditions": "Same Airmail price for Europe and worldwide. Sum is ours.",
+        "quote": "For international deliveries, order by 4pm for same-day dispatch, delivered in 3-5 days for Europe, and 6-7 days for worldwide.",
+        "source": "https://www.moonpig.com/uk/delivery-information/",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true,
+        "components": {
+          "card": 1.99,
+          "postage": 2.29
+        }
+      },
+      {
+        "route": "domestic",
+        "product": "greeting card",
+        "amount": 5.34,
+        "currency": "GBP",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": "132 x 185 mm",
+        "conditions": "Standard folded card £3.99 plus Economy £1.35. Sum is ours.",
+        "quote": "Standard Card - £3.99 - For the little messages - Dimensions: 132 x 185 mm",
+        "source": "https://www.moonpig.com/uk/personalised-cards/p/classic-portrait-personalised-photo-upload-card/pu041k/",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true,
+        "components": {
+          "card": 3.99,
+          "postage": 1.35
+        }
+      },
+      {
+        "route": "europe",
+        "product": "greeting card",
+        "amount": 6.28,
+        "currency": "GBP",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": "132 x 185 mm",
+        "conditions": "Standard folded card £3.99 plus Airmail £2.29. Sum is ours.",
+        "quote": "Moonpig Economy - £1.35",
+        "source": "https://www.moonpig.com/uk/delivery-information/",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true,
+        "components": {
+          "card": 3.99,
+          "postage": 2.29
+        }
+      }
+    ],
+    "shipsTo": "UK store posts domestically and by airmail abroad; separate IE, US and AU stores",
+    "appOnly": false,
+    "accountRequired": null,
+    "ownPhoto": true,
+    "maxRecipientsPerOrder": null,
+    "christmasDeadline": {
+      "value": null,
+      "source": "https://help.moonpig.com/en/articles/456470-christmas-cut-off-times",
+      "checked": "2026-12-04",
+      "status": "not-verified",
+      "note": "The page lists cut-offs (e.g. UK economy 16 Dec, Europe airmail 17 Dec, rest of world 15 Dec) but states no year and a search snippet labels it 2025. Do not publish."
+    },
+    "agentAccess": {
+      "value": "none",
+      "source": "https://www.moonpig.com/llms.txt",
+      "checked": "2026-12-04",
+      "status": "not-found",
+      "note": "llms.txt exists but mentions no ordering API or MCP; no MCP Registry entry found."
+    },
+    "trustpilot": {
+      "score": 4.0,
+      "reviews": "about 569,000-571,000",
+      "url": "https://uk.trustpilot.com/review/moonpig.com",
+      "checked": "2026-12-04",
+      "status": "reported",
+      "note": "Snapshots dated June 2026; some regional pages show 4.2. Taken from a web-search summary of Trustpilot; Trustpilot refused direct automated access (HTTP 403). Do not publish without opening the page in a browser."
+    },
+    "notes": "Postcard page also advertises 'Save 30% when you buy 2 or more standard cards with code 30OFF2'; whether it applies to postcards was not tested.",
+    "factSources": {
+      "postage": "https://www.moonpig.com/uk/delivery-information/",
+      "ownPhoto": "https://www.moonpig.com/uk/personalised-cards/p/classic-portrait-personalised-photo-upload-card/pu041k/"
+    },
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Funky Pigeon",
+    "url": "https://www.funkypigeon.com",
+    "category": "consumer",
+    "prices": [
+      {
+        "route": "domestic",
+        "product": "greeting card",
+        "amount": 5.79,
+        "currency": "GBP",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": "A5",
+        "conditions": "SECONDARY SOURCE (a competing UK shop, prices it says it checked 2026-10-21): A5 card £3.99 plus £1.80 first class.",
+        "quote": "Total for one card posted | £3.99 | £5.89 | £5.79",
+        "source": "https://www.tchworks.co.uk/compare/moonpig-vs-funky-pigeon/",
+        "checked": "2026-12-04",
+        "status": "reported",
+        "publishable": false,
+        "components": {
+          "card": 3.99,
+          "postage": 1.8
+        }
+      }
+    ],
+    "shipsTo": null,
+    "appOnly": null,
+    "accountRequired": null,
+    "ownPhoto": null,
+    "maxRecipientsPerOrder": null,
+    "christmasDeadline": {
+      "value": null,
+      "source": null,
+      "checked": "2026-12-04",
+      "status": "not-verified",
+      "note": "Not verified."
+    },
+    "agentAccess": {
+      "value": null,
+      "source": null,
+      "checked": "2026-12-04",
+      "status": "not-verified",
+      "note": "Not verified: the site rate-limited automated requests (HTTP 429)."
+    },
+    "trustpilot": {
+      "score": null,
+      "reviews": null,
+      "url": null,
+      "checked": "2026-12-04",
+      "status": "not-verified",
+      "note": "No Trustpilot figure obtained."
+    },
+    "notes": "Its own pages could not be read. A search summary of its help centre says postcards are delivered to UK addresses only (reported, unconfirmed).",
+    "factSources": {},
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Felt",
+    "url": "https://www.feltapp.com",
+    "category": "consumer",
+    "prices": [
+      {
+        "route": "us",
+        "product": "card",
+        "amount": 4.5,
+        "currency": "USD",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": "4 x 4.5 in",
+        "conditions": "Single panel card, retail. 'Including postage' per its App Store text.",
+        "quote": "Felt cards start at just $4.50 (including postage) or send 3 cards for $6 a month.",
+        "source": "https://apps.apple.com/us/app/felt-greeting-cards-gifts/id921902664",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true
+      },
+      {
+        "route": "world",
+        "product": "card",
+        "amount": 6.0,
+        "currency": "USD",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": "4 x 4.5 in",
+        "conditions": "$4.50 plus $1.50 international postage per the website. CONFLICT: App Store text says $1 more per recipient. Sum is ours.",
+        "quote": "Add international postage for an additional $1.50.",
+        "source": "https://www.feltapp.com/pricing",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": false,
+        "components": {
+          "card": 4.5,
+          "international": 1.5
+        }
+      }
+    ],
+    "shipsTo": "Worldwide",
+    "appOnly": true,
+    "accountRequired": null,
+    "ownPhoto": true,
+    "maxRecipientsPerOrder": null,
+    "christmasDeadline": {
+      "value": null,
+      "source": "https://www.feltapp.com/pricing",
+      "checked": "2026-12-04",
+      "status": "not-found",
+      "note": "No dated Christmas 2026 order-by date found on the pages read."
+    },
+    "agentAccess": {
+      "value": "none",
+      "source": "https://www.feltapp.com/pricing",
+      "checked": "2026-12-04",
+      "status": "not-found",
+      "note": "No public API or MCP server found on the pages read or in the official MCP Registry search. This is not proof that none exists."
+    },
+    "trustpilot": {
+      "score": null,
+      "reviews": null,
+      "url": null,
+      "checked": "2026-12-04",
+      "status": "not-verified",
+      "note": "No Trustpilot figure obtained."
+    },
+    "notes": "Subscriptions: Felt Plus from $5/mo with 3 cards; Pro from $15/mo with extra cards at $2.70. Multiple recipients supported, no published maximum. Product is a handwritten-style folding card, not a standard postcard.",
+    "factSources": {
+      "shipsTo": "https://www.feltapp.com/pricing",
+      "appOnly": "https://www.feltapp.com",
+      "cardSize": "https://apps.apple.com/us/app/felt-greeting-cards-gifts/id921902664"
+    },
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "PostSnap",
+    "url": "https://www.postsnap.com",
+    "category": "consumer",
+    "prices": [
+      {
+        "route": "domestic",
+        "product": "Christmas postcard",
+        "amount": 3.75,
+        "currency": "GBP",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": "148 x 105 mm",
+        "conditions": "Christmas postcard page, UK postage included.",
+        "quote": "£3.75. Free UK postage",
+        "source": "https://www.postsnap.com/christmas-postcards",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": false
+      },
+      {
+        "route": "domestic",
+        "product": "postcard",
+        "amount": 4.0,
+        "currency": "GBP",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": "148 x 105 mm",
+        "conditions": "General postcard page, UK postage included. Differs from the Christmas page; re-check at checkout.",
+        "quote": "£4.00. Free UK postage",
+        "source": "https://www.postsnap.com/postcards",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": false
+      }
+    ],
+    "shipsTo": "Anywhere in the world (price for non-UK addresses not shown)",
+    "appOnly": false,
+    "accountRequired": false,
+    "ownPhoto": true,
+    "maxRecipientsPerOrder": null,
+    "christmasDeadline": {
+      "value": null,
+      "source": "https://www.postsnap.com/christmas-postcards",
+      "checked": "2026-12-04",
+      "status": "not-found",
+      "note": "No dated Christmas 2026 order-by date found on the pages read."
+    },
+    "agentAccess": {
+      "value": "none",
+      "source": "https://www.postsnap.com/llms.txt",
+      "checked": "2026-12-04",
+      "status": "not-found",
+      "note": "No public API or MCP server found on the pages read or in the official MCP Registry search. This is not proof that none exists."
+    },
+    "trustpilot": {
+      "score": null,
+      "reviews": null,
+      "url": null,
+      "checked": "2026-12-04",
+      "status": "not-verified",
+      "note": "No Trustpilot figure obtained."
+    },
+    "notes": "Prints in UK, USA and Australia. The pages also carry US-only text ($2.75 / $3.49) without a clear postage statement, so it is left out. Delivery: UK 2-7, USA 5-12, elsewhere up to 28 business days.",
+    "factSources": {
+      "shipsTo": "https://www.postsnap.com/postcards",
+      "accountRequired": "https://www.postsnap.com/postcards",
+      "ownPhoto": "https://www.postsnap.com/postcards",
+      "cardSize": "https://www.postsnap.com/postcards"
+    },
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Postando",
+    "url": "https://www.postando.de",
+    "category": "consumer",
+    "prices": [
+      {
+        "route": "world",
+        "product": "postcard",
+        "amount": 2.49,
+        "currency": "EUR",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": "14.8 x 10.5 cm",
+        "conditions": "App landing page, worldwide. CONFLICTS with the FAQ's 2.99.",
+        "quote": "wir versenden Deine individuelle Postkarte weltweit für nur 2,49€!",
+        "source": "https://www.postando.de/postkarten-app/",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": false
+      },
+      {
+        "route": "domestic",
+        "product": "postcard",
+        "amount": 2.99,
+        "currency": "EUR",
+        "vatIncluded": true,
+        "postageIncluded": true,
+        "cardSize": "14.8 x 10.5 cm",
+        "conditions": "FAQ price incl. print, stamp and VAT; FAQ says abroad is included in the normal price.",
+        "quote": "Der Preis für Deine eigene Postkarte beträgt €2,99 und beinhaltet den Druck, Versand (inkl. Briefmarke) sowie die gesetzliche Mehrwertsteuer.",
+        "source": "https://www.postando.de/faq/",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": false
+      },
+      {
+        "route": "europe",
+        "product": "postcard",
+        "amount": 2.99,
+        "currency": "EUR",
+        "vatIncluded": true,
+        "postageIncluded": true,
+        "cardSize": "14.8 x 10.5 cm",
+        "conditions": "FAQ price; abroad included.",
+        "quote": "Ja, der Versand der Postkarte ins Ausland ist möglich und in dem normalen Preis enthalten.",
+        "source": "https://www.postando.de/faq/",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": false
+      }
+    ],
+    "shipsTo": "Worldwide",
+    "appOnly": true,
+    "accountRequired": false,
+    "ownPhoto": true,
+    "maxRecipientsPerOrder": null,
+    "christmasDeadline": {
+      "value": null,
+      "source": "https://www.postando.de/postkarten-app/",
+      "checked": "2026-12-04",
+      "status": "not-found",
+      "note": "No dated Christmas 2026 order-by date found on the pages read."
+    },
+    "agentAccess": {
+      "value": "api",
+      "source": "https://www.postando.de",
+      "checked": "2026-12-04",
+      "status": "verified",
+      "note": "Only the business direct-mail portal mentions an API ('API-Schnittstelle'). No MCP found."
+    },
+    "trustpilot": {
+      "score": null,
+      "reviews": null,
+      "url": null,
+      "checked": "2026-12-04",
+      "status": "not-verified",
+      "note": "No Trustpilot figure obtained."
+    },
+    "notes": "Two different prices on its own site: check the app before publishing either. Both are below our EUR price. iOS and Android apps.",
+    "factSources": {
+      "shipsTo": "https://www.postando.de/faq/",
+      "appOnly": "https://www.postando.de/faq/",
+      "accountRequired": "https://www.postando.de/postkarten-app/",
+      "cardSize": "https://www.postando.de/faq/"
+    },
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "slickpostcard",
+    "url": "https://slickpostcard.com",
+    "category": "consumer",
+    "prices": [
+      {
+        "route": "domestic",
+        "product": "postcard",
+        "amount": 3.49,
+        "currency": "EUR",
+        "vatIncluded": true,
+        "postageIncluded": true,
+        "cardSize": "14.8 x 10.5 cm",
+        "conditions": "Flat price, A6. Free optional account gives 5% off from 2 cards, 10% from 5, 15% from 10.",
+        "quote": "Eine echte Postkarte kostet bei slickpostcard einheitlich 3,49 € – inklusive hochwertigem Druck und weltweitem Versand.",
+        "source": "https://slickpostcard.com/",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true
+      },
+      {
+        "route": "europe",
+        "product": "postcard",
+        "amount": 3.49,
+        "currency": "EUR",
+        "vatIncluded": true,
+        "postageIncluded": true,
+        "cardSize": "14.8 x 10.5 cm",
+        "conditions": "Flat price, A6. Free optional account gives 5% off from 2 cards, 10% from 5, 15% from 10.",
+        "quote": "Eine echte Postkarte kostet bei slickpostcard einheitlich 3,49 € – inklusive hochwertigem Druck und weltweitem Versand.",
+        "source": "https://slickpostcard.com/",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true
+      },
+      {
+        "route": "world",
+        "product": "postcard",
+        "amount": 3.49,
+        "currency": "EUR",
+        "vatIncluded": true,
+        "postageIncluded": true,
+        "cardSize": "14.8 x 10.5 cm",
+        "conditions": "Flat price, A6. Free optional account gives 5% off from 2 cards, 10% from 5, 15% from 10.",
+        "quote": "Eine echte Postkarte kostet bei slickpostcard einheitlich 3,49 € – inklusive hochwertigem Druck und weltweitem Versand.",
+        "source": "https://slickpostcard.com/",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true
+      },
+      {
+        "route": "us",
+        "product": "postcard",
+        "amount": 3.49,
+        "currency": "EUR",
+        "vatIncluded": true,
+        "postageIncluded": true,
+        "cardSize": "14.8 x 10.5 cm",
+        "conditions": "Flat price, A6. Free optional account gives 5% off from 2 cards, 10% from 5, 15% from 10.",
+        "quote": "Eine echte Postkarte kostet bei slickpostcard einheitlich 3,49 € – inklusive hochwertigem Druck und weltweitem Versand.",
+        "source": "https://slickpostcard.com/",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true
+      }
+    ],
+    "shipsTo": "Worldwide",
+    "appOnly": false,
+    "accountRequired": false,
+    "ownPhoto": true,
+    "maxRecipientsPerOrder": null,
+    "christmasDeadline": {
+      "value": null,
+      "source": "https://slickpostcard.com/",
+      "checked": "2026-12-04",
+      "status": "not-found",
+      "note": "No dated Christmas 2026 order-by date found on the pages read."
+    },
+    "agentAccess": {
+      "value": "none",
+      "source": "https://slickpostcard.com/",
+      "checked": "2026-12-04",
+      "status": "not-found",
+      "note": "No public API or MCP server found on the pages read or in the official MCP Registry search. This is not proof that none exists."
+    },
+    "trustpilot": {
+      "score": null,
+      "reviews": null,
+      "url": null,
+      "checked": "2026-12-04",
+      "status": "not-verified",
+      "note": "No Trustpilot figure obtained."
+    },
+    "notes": "German-language browser service. VAT inclusion from its terms: 'Alle Preise verstehen sich als Gesamtpreise inklusive der gesetzlichen Umsatzsteuer.' (https://slickpostcard.com/agb). Delivery: Europe 3-6, worldwide 7-14 working days.",
+    "factSources": {
+      "vat": "https://slickpostcard.com/agb",
+      "discounts": "https://slickpostcard.com/agb",
+      "shipsTo": "https://slickpostcard.com/",
+      "accountRequired": "https://slickpostcard.com/"
+    },
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "postkartemitfoto.de",
+    "url": "https://postkartemitfoto.de",
+    "category": "consumer",
+    "prices": [
+      {
+        "route": "domestic",
+        "product": "postcard",
+        "amount": 4.5,
+        "currency": "EUR",
+        "vatIncluded": true,
+        "postageIncluded": true,
+        "cardSize": "14.8 x 10.5 cm",
+        "conditions": "A6, Germany.",
+        "quote": "Eine Karte kostet 4,50 €, inklusive Druck, Versand in jedes EU-Land und MwSt.",
+        "source": "https://postkartemitfoto.de/",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true
+      },
+      {
+        "route": "europe",
+        "product": "postcard",
+        "amount": 4.5,
+        "currency": "EUR",
+        "vatIncluded": true,
+        "postageIncluded": true,
+        "cardSize": "14.8 x 10.5 cm",
+        "conditions": "A6, EU countries only.",
+        "quote": "Eine Karte kostet 4,50 €, inklusive Druck, Versand in jedes EU-Land und MwSt.",
+        "source": "https://postkartemitfoto.de/",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true
+      }
+    ],
+    "shipsTo": "EU member states only",
+    "appOnly": false,
+    "accountRequired": false,
+    "ownPhoto": true,
+    "maxRecipientsPerOrder": null,
+    "christmasDeadline": {
+      "value": {
+        "Germany": "2026-12-15",
+        "Other EU countries": "2026-12-08"
+      },
+      "source": "https://postkartemitfoto.de/",
+      "checked": "2026-12-04",
+      "status": "verified",
+      "note": "Quote: 'Für Weihnachten: bestell bis 15. Dezember, in ein anderes EU-Land bis 8. Dezember.' No year on the line."
+    },
+    "agentAccess": {
+      "value": "none",
+      "source": "https://postkartemitfoto.de/llms.txt",
+      "checked": "2026-12-04",
+      "status": "not-found",
+      "note": "No public API or MCP server found on the pages read or in the official MCP Registry search. This is not proof that none exists."
+    },
+    "trustpilot": {
+      "score": null,
+      "reviews": null,
+      "url": null,
+      "checked": "2026-12-04",
+      "status": "not-verified",
+      "note": "No Trustpilot figure obtained."
+    },
+    "notes": "Operated by Solid Software B.V. (Netherlands).",
+    "factSources": {
+      "shipsTo": "https://postkartemitfoto.de/",
+      "accountRequired": "https://postkartemitfoto.de/"
+    },
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Postcard.bot",
+    "url": "https://postcard.bot",
+    "category": "agent-capable",
+    "prices": [
+      {
+        "route": "us",
+        "product": "postcard",
+        "amount": 1.99,
+        "currency": "USD",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": null,
+        "conditions": "Single card, guest checkout, printing and postage included.",
+        "quote": "United States $1.99per postcard International $2.99per postcard",
+        "source": "https://postcard.bot/pricing",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true
+      },
+      {
+        "route": "europe",
+        "product": "postcard",
+        "amount": 2.99,
+        "currency": "USD",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": null,
+        "conditions": "International price.",
+        "quote": "United States $1.99per postcard International $2.99per postcard",
+        "source": "https://postcard.bot/pricing",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true
+      },
+      {
+        "route": "world",
+        "product": "postcard",
+        "amount": 2.99,
+        "currency": "USD",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": null,
+        "conditions": "International price.",
+        "quote": "United States $1.99per postcard International $2.99per postcard",
+        "source": "https://postcard.bot/pricing",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true
+      }
+    ],
+    "shipsTo": "200+ countries; prints in the USA and UK",
+    "appOnly": false,
+    "accountRequired": false,
+    "ownPhoto": true,
+    "maxRecipientsPerOrder": 5000,
+    "christmasDeadline": {
+      "value": null,
+      "source": "https://postcard.bot/delivery",
+      "checked": "2026-12-04",
+      "status": "not-found",
+      "note": "Only a general November-December delay notice."
+    },
+    "agentAccess": {
+      "value": "mcp",
+      "source": "https://postcard.bot/developers",
+      "checked": "2026-12-04",
+      "status": "verified",
+      "note": "Remote MCP (https://postcard.bot/api/mcp, OAuth), npm @postcardbot/mcp-server, REST API. Agent sends are paid from prepaid balance."
+    },
+    "trustpilot": {
+      "score": null,
+      "reviews": null,
+      "url": null,
+      "checked": "2026-12-04",
+      "status": "not-verified",
+      "note": "No Trustpilot figure obtained."
+    },
+    "notes": "5,000 is the documented bulk_send limit. Prepaid top-ups lower rates to $1.29 US / $2.29 abroad. Delivery estimate: US 7-10, international 7-14 business days (Europe printed in UK).",
+    "factSources": {
+      "shipsTo": "https://postcard.bot/delivery",
+      "accountRequired": "https://postcard.bot/pricing",
+      "maxRecipientsPerOrder": "https://postcard.bot/developers",
+      "ownPhoto": "https://postcard.bot/pricing"
+    },
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Paper Plane Post",
+    "url": "https://paperplanepost.com",
+    "category": "agent-capable",
+    "prices": [
+      {
+        "route": "us",
+        "product": "postcard",
+        "amount": 5.0,
+        "currency": "USD",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": "4 x 6 in",
+        "conditions": "Flat price.",
+        "quote": "mails it to 194 countries for $5, postage included. No app, account or subscription.",
+        "source": "https://paperplanepost.com/llms.txt",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true
+      },
+      {
+        "route": "europe",
+        "product": "postcard",
+        "amount": 5.0,
+        "currency": "USD",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": "4 x 6 in",
+        "conditions": "Flat price.",
+        "quote": "mails it to 194 countries for $5, postage included. No app, account or subscription.",
+        "source": "https://paperplanepost.com/llms.txt",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true
+      },
+      {
+        "route": "world",
+        "product": "postcard",
+        "amount": 5.0,
+        "currency": "USD",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": "4 x 6 in",
+        "conditions": "Flat price.",
+        "quote": "mails it to 194 countries for $5, postage included. No app, account or subscription.",
+        "source": "https://paperplanepost.com/llms.txt",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true
+      }
+    ],
+    "shipsTo": "194 countries",
+    "appOnly": false,
+    "accountRequired": false,
+    "ownPhoto": true,
+    "maxRecipientsPerOrder": null,
+    "christmasDeadline": {
+      "value": null,
+      "source": "https://paperplanepost.com/llms.txt",
+      "checked": "2026-12-04",
+      "status": "not-found",
+      "note": "No dated Christmas 2026 order-by date found on the pages read."
+    },
+    "agentAccess": {
+      "value": "mcp",
+      "source": "https://paperplanepost.com/llms.txt",
+      "checked": "2026-12-04",
+      "status": "verified",
+      "note": "Remote MCP with no sign-in (https://api.paperplanepost.com/v1/mcp), HTTP API and agent skill; a person pays."
+    },
+    "trustpilot": {
+      "score": null,
+      "reviews": null,
+      "url": null,
+      "checked": "2026-12-04",
+      "status": "not-verified",
+      "note": "No Trustpilot figure obtained."
+    },
+    "notes": "",
+    "factSources": {
+      "shipsTo": "https://paperplanepost.com/llms.txt",
+      "accountRequired": "https://paperplanepost.com/llms.txt"
+    },
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Sendpaper",
+    "url": "https://sendmypaper.com",
+    "category": "agent-first",
+    "prices": [
+      {
+        "route": "us",
+        "product": "postcard",
+        "amount": 2.99,
+        "currency": "USD",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": "4 x 6 in",
+        "conditions": "4x6 postcard to a US address; express $10 extra; 20% off first order per return address.",
+        "quote": "Postcard 4×6 (4 × 6 in): $2.99, Full-color front, your message on the back.",
+        "source": "https://sendmypaper.com/llms.txt",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true
+      }
+    ],
+    "shipsTo": "US addresses only",
+    "appOnly": false,
+    "accountRequired": false,
+    "ownPhoto": true,
+    "maxRecipientsPerOrder": 25,
+    "christmasDeadline": {
+      "value": null,
+      "source": "https://sendmypaper.com/llms.txt",
+      "checked": "2026-12-04",
+      "status": "not-found",
+      "note": "No dated Christmas 2026 order-by date found on the pages read."
+    },
+    "agentAccess": {
+      "value": "mcp",
+      "source": "https://sendmypaper.com/llms.txt",
+      "checked": "2026-12-04",
+      "status": "verified",
+      "note": "MCP (no auth) and REST API; a person pays at checkout."
+    },
+    "trustpilot": {
+      "score": null,
+      "reviews": null,
+      "url": null,
+      "checked": "2026-12-04",
+      "status": "not-verified",
+      "note": "No Trustpilot figure obtained."
+    },
+    "notes": "",
+    "factSources": {
+      "shipsTo": "https://sendmypaper.com/llms.txt",
+      "maxRecipientsPerOrder": "https://sendmypaper.com/llms.txt",
+      "accountRequired": "https://sendmypaper.com/llms.txt"
+    },
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "IRLsend",
+    "url": "https://irlsend.com",
+    "category": "agent-first",
+    "prices": [
+      {
+        "route": "us",
+        "product": "postcard",
+        "amount": 3.99,
+        "currency": "USD",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": null,
+        "conditions": "Holiday price until Dec 31 (regular $5). $2.99 a card for lists. Printing and First-Class stamp included.",
+        "quote": "mail it to any US address for $5 $3.99 with postage",
+        "source": "https://irlsend.com/",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true
+      }
+    ],
+    "shipsTo": "US addresses only",
+    "appOnly": false,
+    "accountRequired": null,
+    "ownPhoto": null,
+    "maxRecipientsPerOrder": null,
+    "christmasDeadline": {
+      "value": null,
+      "source": "https://irlsend.com/",
+      "checked": "2026-12-04",
+      "status": "not-found",
+      "note": "No dated Christmas 2026 order-by date found on the pages read."
+    },
+    "agentAccess": {
+      "value": "mcp",
+      "source": "https://registry.modelcontextprotocol.io/v0/servers?search=postcard",
+      "checked": "2026-12-04",
+      "status": "verified",
+      "note": "Official MCP Registry entry com.irlsend/postcards."
+    },
+    "trustpilot": {
+      "score": null,
+      "reviews": null,
+      "url": null,
+      "checked": "2026-12-04",
+      "status": "not-verified",
+      "note": "No Trustpilot figure obtained."
+    },
+    "notes": "",
+    "factSources": {
+      "shipsTo": "https://irlsend.com/"
+    },
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "postcards.lol",
+    "url": "https://postcards.lol",
+    "category": "agent-first",
+    "prices": [
+      {
+        "route": "us",
+        "product": "postcard",
+        "amount": 2.99,
+        "currency": "USD",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": "4 x 6 in",
+        "conditions": "'From' price, 4x6.",
+        "quote": "From $2.99 a card.",
+        "source": "https://postcards.lol/",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true
+      }
+    ],
+    "shipsTo": "US addresses only",
+    "appOnly": false,
+    "accountRequired": null,
+    "ownPhoto": null,
+    "maxRecipientsPerOrder": null,
+    "christmasDeadline": {
+      "value": null,
+      "source": "https://postcards.lol/",
+      "checked": "2026-12-04",
+      "status": "not-found",
+      "note": "No dated Christmas 2026 order-by date found on the pages read."
+    },
+    "agentAccess": {
+      "value": "mcp",
+      "source": "https://registry.modelcontextprotocol.io/v0/servers?search=postcard",
+      "checked": "2026-12-04",
+      "status": "verified",
+      "note": "Official MCP Registry entry lol.postcards/postcards."
+    },
+    "trustpilot": {
+      "score": null,
+      "reviews": null,
+      "url": null,
+      "checked": "2026-12-04",
+      "status": "not-verified",
+      "note": "No Trustpilot figure obtained."
+    },
+    "notes": "Subscription option shown at $2.49/month.",
+    "factSources": {
+      "shipsTo": "https://postcards.lol/"
+    },
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Postcard: Make & Mail Cards (Bench s.r.o.)",
+    "url": "https://apps.apple.com/us/app/postcard-make-mail-cards/id1111379132",
+    "category": "consumer",
+    "prices": [
+      {
+        "route": "us",
+        "product": "postcard",
+        "amount": 3.99,
+        "currency": "USD",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": null,
+        "conditions": "App Store listing text; free shipping.",
+        "quote": "$3.99 per postcard and delivery within a week.",
+        "source": "https://apps.apple.com/us/app/postcard-make-mail-cards/id1111379132",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true
+      },
+      {
+        "route": "world",
+        "product": "postcard",
+        "amount": 3.99,
+        "currency": "USD",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": null,
+        "conditions": "App Store listing text; free shipping.",
+        "quote": "$3.99 per postcard and delivery within a week.",
+        "source": "https://apps.apple.com/us/app/postcard-make-mail-cards/id1111379132",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true
+      }
+    ],
+    "shipsTo": "Anywhere in the world",
+    "appOnly": null,
+    "accountRequired": null,
+    "ownPhoto": true,
+    "maxRecipientsPerOrder": null,
+    "christmasDeadline": {
+      "value": null,
+      "source": "https://apps.apple.com/us/app/postcard-make-mail-cards/id1111379132",
+      "checked": "2026-12-04",
+      "status": "not-found",
+      "note": "No dated Christmas 2026 order-by date found on the pages read."
+    },
+    "agentAccess": {
+      "value": "none",
+      "source": "https://apps.apple.com/us/app/postcard-make-mail-cards/id1111379132",
+      "checked": "2026-12-04",
+      "status": "not-found",
+      "note": "No public API or MCP server found on the pages read or in the official MCP Registry search. This is not proof that none exists."
+    },
+    "trustpilot": {
+      "score": null,
+      "reviews": null,
+      "url": null,
+      "checked": "2026-12-04",
+      "status": "not-verified",
+      "note": "No Trustpilot figure obtained."
+    },
+    "notes": "Read only from the US App Store listing.",
+    "factSources": {
+      "shipsTo": "https://apps.apple.com/us/app/postcard-make-mail-cards/id1111379132"
+    },
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Greetz",
+    "url": "https://www.greetz.nl",
+    "category": "consumer",
+    "prices": [
+      {
+        "route": "domestic",
+        "product": "postcard",
+        "amount": 3.39,
+        "currency": "EUR",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": "118 x 166 mm",
+        "conditions": "INFERENCE: single-sided Christmas postcard €1.99 plus the €1.40 standard-card stamp from the delivery page. Not confirmed at checkout.",
+        "quote": "Ansichtkaart - € 1,99 - 118 x 166 mm",
+        "source": "https://www.greetz.nl/nl/wenskaarten/p/vrohoholijke-kerst-geillustreerde-kerstman-kaart/brights26q20015-na-p/",
+        "checked": "2026-12-04",
+        "status": "inference",
+        "publishable": false,
+        "components": {
+          "card": 1.99,
+          "stamp": 1.4
+        }
+      },
+      {
+        "route": "domestic",
+        "product": "greeting card",
+        "amount": 4.89,
+        "currency": "EUR",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": "120 x 160 mm",
+        "conditions": "Standard folded Christmas card €3.49 plus stamp €1.40. Sum is ours.",
+        "quote": "Verzendkosten met postzegel: € 1,40 (standaard kaart)",
+        "source": "https://www.greetz.nl/nl/bezorginformatie/",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": false,
+        "components": {
+          "card": 3.49,
+          "stamp": 1.4
+        }
+      }
+    ],
+    "shipsTo": "Netherlands; delivery page says cards can also be sent worldwide",
+    "appOnly": false,
+    "accountRequired": null,
+    "ownPhoto": true,
+    "maxRecipientsPerOrder": null,
+    "christmasDeadline": {
+      "value": null,
+      "source": "https://www.greetz.nl/nl/bezorginformatie/",
+      "checked": "2026-12-04",
+      "status": "not-found",
+      "note": "No dated Christmas 2026 order-by date found on the pages read."
+    },
+    "agentAccess": {
+      "value": "none",
+      "source": "https://www.greetz.nl",
+      "checked": "2026-12-04",
+      "status": "not-found",
+      "note": "No MCP Registry entry found; /llms.txt refused (403)."
+    },
+    "trustpilot": {
+      "score": null,
+      "reviews": null,
+      "url": null,
+      "checked": "2026-12-04",
+      "status": "not-verified",
+      "note": "No Trustpilot figure obtained."
+    },
+    "notes": "International stamp prices not captured. Card price read at https://www.greetz.nl/nl/wenskaarten/p/merry-christmoes-schotse-hooglander-kerstkaart/pta089/",
+    "factSources": {
+      "shipsTo": "https://www.greetz.nl/nl/bezorginformatie/"
+    },
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Gloria Cards",
+    "url": "https://www.gloriacards.nl",
+    "category": "consumer",
+    "prices": [
+      {
+        "route": "domestic",
+        "product": "greeting card",
+        "amount": 3.71,
+        "currency": "EUR",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": null,
+        "conditions": "Christmas card in window envelope, 'from', stamp included. With foil €5.21.",
+        "quote": "Je bestelt een kerstkaart vanaf €3,71 (inclusief postzegel).",
+        "source": "https://www.gloriacards.nl/kaartje-sturen/kerst",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true
+      }
+    ],
+    "shipsTo": null,
+    "appOnly": false,
+    "accountRequired": null,
+    "ownPhoto": null,
+    "maxRecipientsPerOrder": null,
+    "christmasDeadline": {
+      "value": null,
+      "source": "https://www.gloriacards.nl/kaartje-sturen/kerst",
+      "checked": "2026-12-04",
+      "status": "not-found",
+      "note": "No dated Christmas 2026 order-by date found on the pages read."
+    },
+    "agentAccess": {
+      "value": null,
+      "source": null,
+      "checked": "2026-12-04",
+      "status": "not-verified",
+      "note": "Not checked."
+    },
+    "trustpilot": {
+      "score": null,
+      "reviews": null,
+      "url": null,
+      "checked": "2026-12-04",
+      "status": "not-verified",
+      "note": "No Trustpilot figure obtained."
+    },
+    "notes": "Bulk address-list upload supported. International price not captured.",
+    "factSources": {},
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "neoKartka (Envelo, Poczta Polska)",
+    "url": "https://www.envelo.pl/dla-ciebie/neokartka/",
+    "category": "postal-operator",
+    "prices": [
+      {
+        "route": "domestic",
+        "product": "card in envelope",
+        "amount": 7.59,
+        "currency": "PLN",
+        "vatIncluded": true,
+        "postageIncluded": true,
+        "cardSize": "10.5 x 14.8 cm",
+        "conditions": "'From' price, A6 card in an envelope, delivery D+4. Gross price (net 6,17 zł).",
+        "quote": "neoKartka pojedyńcza A6 10,5×14,8 cm czas doręczenia: D+4 od 7,59 zł",
+        "source": "https://www.envelo.pl/dla-ciebie/neokartka/",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true
+      }
+    ],
+    "shipsTo": "Poland; a foreign-mailing add-on is listed",
+    "appOnly": false,
+    "accountRequired": null,
+    "ownPhoto": true,
+    "maxRecipientsPerOrder": null,
+    "christmasDeadline": {
+      "value": null,
+      "source": "https://www.envelo.pl/dla-ciebie/neokartka/",
+      "checked": "2026-12-04",
+      "status": "not-found",
+      "note": "No dated Christmas 2026 order-by date found on the pages read."
+    },
+    "agentAccess": {
+      "value": null,
+      "source": null,
+      "checked": "2026-12-04",
+      "status": "not-verified",
+      "note": "Not checked."
+    },
+    "trustpilot": {
+      "score": null,
+      "reviews": null,
+      "url": null,
+      "checked": "2026-12-04",
+      "status": "not-verified",
+      "note": "No Trustpilot figure obtained."
+    },
+    "notes": "Foreign mailing is listed as an extra service at 12,92 zł; whether that is the total or a surcharge was not verified.",
+    "factSources": {},
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "CEWE fotopocztówka (PL)",
+    "url": "https://www.cewe.pl/kartka-ze-zdjeciem/fotopocztowka-z-wysylka-do-adresata.html",
+    "category": "consumer",
+    "prices": [
+      {
+        "route": "domestic",
+        "product": "postcard",
+        "amount": 17.99,
+        "currency": "PLN",
+        "vatIncluded": true,
+        "postageIncluded": null,
+        "cardSize": "14.8 x 10.5 cm",
+        "conditions": "'From' price for one card sent to the recipient. The page footnote says prices include VAT but not delivery costs, so the all-in total is unclear.",
+        "quote": "1 szt. - z wysyłką do adresataod 17,99 zł*",
+        "source": "https://www.cewe.pl/kartka-ze-zdjeciem/fotopocztowka-z-wysylka-do-adresata.html",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": false
+      }
+    ],
+    "shipsTo": null,
+    "appOnly": null,
+    "accountRequired": null,
+    "ownPhoto": true,
+    "maxRecipientsPerOrder": null,
+    "christmasDeadline": {
+      "value": null,
+      "source": "https://www.cewe.pl/kartka-ze-zdjeciem/fotopocztowka-z-wysylka-do-adresata.html",
+      "checked": "2026-12-04",
+      "status": "not-found",
+      "note": "No dated Christmas 2026 order-by date found on the pages read."
+    },
+    "agentAccess": {
+      "value": null,
+      "source": null,
+      "checked": "2026-12-04",
+      "status": "not-verified",
+      "note": "Not checked."
+    },
+    "trustpilot": {
+      "score": null,
+      "reviews": null,
+      "url": null,
+      "checked": "2026-12-04",
+      "status": "not-verified",
+      "note": "No Trustpilot figure obtained."
+    },
+    "notes": "",
+    "factSources": {},
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "PostCard Creator (Swiss Post)",
+    "url": "https://www.post.ch/de/briefe-versenden/briefe-aufgeben/postcard-creator-app",
+    "category": "postal-operator",
+    "prices": [
+      {
+        "route": "domestic",
+        "product": "postcard",
+        "amount": 2.2,
+        "currency": "CHF",
+        "vatIncluded": true,
+        "postageIncluded": true,
+        "cardSize": null,
+        "conditions": "A-Post card within Switzerland. A free ad-carrying B-Post card (one recipient, fixed design) is also offered.",
+        "quote": "Preise in CHF inkl. MWST",
+        "source": "https://www.post.ch/de/briefe-versenden/briefe-aufgeben/postcard-creator-app",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true
+      },
+      {
+        "route": "world",
+        "product": "postcard",
+        "amount": 3.5,
+        "currency": "CHF",
+        "vatIncluded": true,
+        "postageIncluded": true,
+        "cardSize": null,
+        "conditions": "A-Post card sent abroad.",
+        "quote": "Preise in CHF inkl. MWST",
+        "source": "https://www.post.ch/de/briefe-versenden/briefe-aufgeben/postcard-creator-app",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": true
+      }
+    ],
+    "shipsTo": "Switzerland and abroad",
+    "appOnly": null,
+    "accountRequired": null,
+    "ownPhoto": true,
+    "maxRecipientsPerOrder": null,
+    "christmasDeadline": {
+      "value": null,
+      "source": "https://www.post.ch/de/briefe-versenden/briefe-aufgeben/postcard-creator-app",
+      "checked": "2026-12-04",
+      "status": "not-found",
+      "note": "No dated Christmas 2026 order-by date found on the pages read."
+    },
+    "agentAccess": {
+      "value": "api",
+      "source": "https://www.post.ch/de/briefe-versenden/briefe-aufgeben/postcard-creator-app",
+      "checked": "2026-12-04",
+      "status": "verified",
+      "note": "'PostCard Creator API' for business customers."
+    },
+    "trustpilot": {
+      "score": null,
+      "reviews": null,
+      "url": null,
+      "checked": "2026-12-04",
+      "status": "not-verified",
+      "note": "No Trustpilot figure obtained."
+    },
+    "notes": "Unlimited cards and recipients on the paid card.",
+    "factSources": {},
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Lob (B2B)",
+    "url": "https://www.lob.com",
+    "category": "b2b",
+    "prices": [
+      {
+        "route": "us",
+        "product": "postcard",
+        "amount": 0.909,
+        "currency": "USD",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": null,
+        "conditions": "Developer plan, 'starting at' print and postage; business API.",
+        "quote": "Postcards Starting at $0.909/piece",
+        "source": "https://www.lob.com/pricing",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": false
+      }
+    ],
+    "shipsTo": null,
+    "appOnly": false,
+    "accountRequired": true,
+    "ownPhoto": true,
+    "maxRecipientsPerOrder": null,
+    "christmasDeadline": {
+      "value": null,
+      "source": "https://www.lob.com/pricing",
+      "checked": "2026-12-04",
+      "status": "not-found",
+      "note": "No dated Christmas 2026 order-by date found on the pages read."
+    },
+    "agentAccess": {
+      "value": "api",
+      "source": "https://docs.lob.com/",
+      "checked": "2026-12-04",
+      "status": "verified",
+      "note": "Third-party MCP wrappers exist; an official Lob MCP server was not verified."
+    },
+    "trustpilot": {
+      "score": null,
+      "reviews": null,
+      "url": null,
+      "checked": "2026-12-04",
+      "status": "not-verified",
+      "note": "No Trustpilot figure obtained."
+    },
+    "notes": "Business direct-mail platform, not a consumer comparison. Our US supplier: do not put in a public comparison without the owner's decision.",
+    "factSources": {},
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "Stannp (B2B)",
+    "url": "https://www.stannp.com",
+    "category": "b2b",
+    "prices": [],
+    "shipsTo": null,
+    "appOnly": false,
+    "accountRequired": null,
+    "ownPhoto": true,
+    "maxRecipientsPerOrder": null,
+    "christmasDeadline": {
+      "value": null,
+      "source": "https://www.stannp.com/uk/pricing",
+      "checked": "2026-12-04",
+      "status": "not-found",
+      "note": "No dated Christmas 2026 order-by date found on the pages read."
+    },
+    "agentAccess": {
+      "value": "api",
+      "source": "https://www.stannp.com/uk/pricing",
+      "checked": "2026-12-04",
+      "status": "verified",
+      "note": "Site links API docs; an official MCP server was not verified."
+    },
+    "trustpilot": {
+      "score": null,
+      "reviews": null,
+      "url": null,
+      "checked": "2026-12-04",
+      "status": "not-verified",
+      "note": "No Trustpilot figure obtained."
+    },
+    "notes": "'Our item prices include production, printing, postage, and mailing.' Price calculator is script-rendered: amount not captured. Our UK supplier.",
+    "factSources": {},
+    "checked": "2026-12-04"
+  },
+  {
+    "name": "thanks.io (B2B)",
+    "url": "https://thanks.io",
+    "category": "b2b",
+    "prices": [
+      {
+        "route": "us",
+        "product": "postcard",
+        "amount": 1.18,
+        "currency": "USD",
+        "vatIncluded": null,
+        "postageIncluded": true,
+        "cardSize": "4 x 6 in",
+        "conditions": "4x6, free business plan, 'from', postage included.",
+        "quote": "4x6 postcards from $1.18/piece",
+        "source": "https://thanks.io/pricing",
+        "checked": "2026-12-04",
+        "status": "verified",
+        "publishable": false
+      }
+    ],
+    "shipsTo": "US; separate international pricing",
+    "appOnly": false,
+    "accountRequired": null,
+    "ownPhoto": true,
+    "maxRecipientsPerOrder": null,
+    "christmasDeadline": {
+      "value": null,
+      "source": "https://thanks.io/pricing",
+      "checked": "2026-12-04",
+      "status": "not-found",
+      "note": "No dated Christmas 2026 order-by date found on the pages read."
+    },
+    "agentAccess": {
+      "value": "mcp",
+      "source": "https://thanks.io/pricing",
+      "checked": "2026-12-04",
+      "status": "verified",
+      "note": "'Full API & MCP Server access included'."
+    },
+    "trustpilot": {
+      "score": null,
+      "reviews": null,
+      "url": null,
+      "checked": "2026-12-04",
+      "status": "not-verified",
+      "note": "No Trustpilot figure obtained."
+    },
+    "notes": "Business direct mail.",
+    "factSources": {},
+    "checked": "2026-12-04"
+  }
+]

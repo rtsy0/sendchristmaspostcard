@@ -1,0 +1,616 @@
+{
+  "checked": "2026-12-04",
+  "method": "Each price read from the operator's own web page or price-list PDF on 2026-12-04. In quotes, \"…\" joins separate fragments of the same page in page order and \"|\" marks table cells. Amounts are single-stamp retail prices for the cheapest standard size/weight step.",
+  "operators": [
+    {
+      "country": "United States",
+      "operator": "USPS",
+      "sourceUrl": "https://www.usps.com/ship/first-class-mail.htm",
+      "status": "verified",
+      "prices": [
+        {
+          "item": "postcard domestic",
+          "amount": 0.65,
+          "currency": "USD",
+          "quote": "Standard-sized, rectangular postcard stamps start at $0.65.",
+          "sourceUrl": "https://www.usps.com/ship/first-class-mail.htm",
+          "pricedAs": "postcard"
+        },
+        {
+          "item": "letter/card domestic",
+          "amount": 0.82,
+          "currency": "USD",
+          "quote": "Standard-sized, rectangular envelope stamps start at $0.82.",
+          "sourceUrl": "https://www.usps.com/ship/first-class-mail.htm",
+          "pricedAs": "letter (card in envelope)"
+        },
+        {
+          "item": "postcard to Europe",
+          "amount": 1.75,
+          "currency": "USD",
+          "quote": "Send 1 oz letters or postcards around the world with one Global Forever® stamp, which currently costs $1.75",
+          "sourceUrl": "https://www.usps.com/international/first-class-mail-international.htm",
+          "pricedAs": "postcard"
+        },
+        {
+          "item": "postcard to rest of world",
+          "amount": 1.75,
+          "currency": "USD",
+          "quote": "Send 1 oz letters or postcards around the world with one Global Forever® stamp, which currently costs $1.75",
+          "sourceUrl": "https://www.usps.com/international/first-class-mail-international.htm",
+          "pricedAs": "postcard"
+        }
+      ],
+      "notes": "One international price for all countries, same for postcards and 1 oz letters. Square or oversized envelopes cost more ($1.31 domestic). Oversized postcards need letter postage."
+    },
+    {
+      "country": "United Kingdom",
+      "operator": "Royal Mail",
+      "sourceUrl": "https://www.royalmail.com/sending/stamp-costs-and-faqs",
+      "status": "verified",
+      "prices": [
+        {
+          "item": "postcard domestic (1st Class)",
+          "amount": 1.8,
+          "currency": "GBP",
+          "quote": "A First Class stamp currently costs £1.80",
+          "sourceUrl": "https://www.royalmail.com/sending/stamp-costs-and-faqs",
+          "pricedAs": "letter/card"
+        },
+        {
+          "item": "postcard domestic (2nd Class)",
+          "amount": 0.91,
+          "currency": "GBP",
+          "quote": "A Second Class stamp currently costs 91p.",
+          "sourceUrl": "https://www.royalmail.com/sending/stamp-costs-and-faqs",
+          "pricedAs": "letter/card"
+        },
+        {
+          "item": "postcard to Europe",
+          "amount": 3.6,
+          "currency": "GBP",
+          "quote": "Letters … All Zones … Weight up to and including … Price … 100g … £3.60",
+          "sourceUrl": "https://www.royalmail.com/sites/royalmail.com/files/2026-10/our-prices-october-2026-v1.pdf",
+          "pricedAs": "letter up to 100g (includes postcards)"
+        },
+        {
+          "item": "postcard to USA",
+          "amount": 3.6,
+          "currency": "GBP",
+          "quote": "Letters … All Zones … Weight up to and including … Price … 100g … £3.60",
+          "sourceUrl": "https://www.royalmail.com/sites/royalmail.com/files/2026-10/our-prices-october-2026-v1.pdf",
+          "pricedAs": "letter up to 100g (includes postcards)"
+        },
+        {
+          "item": "postcard to rest of world",
+          "amount": 3.6,
+          "currency": "GBP",
+          "quote": "Letters … All Zones … Weight up to and including … Price … 100g … £3.60",
+          "sourceUrl": "https://www.royalmail.com/sites/royalmail.com/files/2026-10/our-prices-october-2026-v1.pdf",
+          "pricedAs": "letter up to 100g (includes postcards)"
+        }
+      ],
+      "notes": "International Standard prices from \"Our Prices\", valid from 5 October 2026, matching the table on https://www.royalmail.com/sending/international/international-standard , which lists the Letter format as \"e.g. Greetings cards, personal letters and postcards\". Square or large cards over 240 x 165 x 5 mm are Large Letters (from £3.30 domestic 1st Class; £3.80 Europe, £4.60 world zones)."
+    },
+    {
+      "country": "Canada",
+      "operator": "Canada Post",
+      "sourceUrl": "https://www.canadapost-postescanada.ca/cpc/en/personal/stamp-prices.page",
+      "status": "verified",
+      "prices": [
+        {
+          "item": "postcard domestic",
+          "amount": 1.44,
+          "currency": "CAD",
+          "quote": "Up to 30 g (Up to 5 sheets of paper Footnote 1) | $1.44 for a single stamp or $1.24/stamp in a booklet | Over 30 g up to 50 g (Up to 9 sheets of paper Footnote 1) | $1.75",
+          "sourceUrl": "https://www.canadapost-postescanada.ca/cpc/en/personal/stamp-prices.page",
+          "pricedAs": "standard letter/postcard/card up to 30 g",
+          "bookletUnitPrice": 1.24
+        },
+        {
+          "item": "postcard to USA",
+          "amount": 1.75,
+          "currency": "CAD",
+          "quote": "Up to 30 g (Up to 5 sheets of paper Footnote 1) | $1.75 | Over 30 g up to 50 g (Up to 9 sheets of paper Footnote 1) | $2.61",
+          "sourceUrl": "https://www.canadapost-postescanada.ca/cpc/en/personal/stamp-prices.page",
+          "pricedAs": "standard letter/postcard/card up to 30 g"
+        },
+        {
+          "item": "postcard to Europe",
+          "amount": 3.65,
+          "currency": "CAD",
+          "quote": "Up to 30 g (Up to 5 sheets of paper Footnote 1) | $3.65 | Over 30 g up to 50 g (Up to 9 sheets of paper Footnote 1) | $5.21",
+          "sourceUrl": "https://www.canadapost-postescanada.ca/cpc/en/personal/stamp-prices.page",
+          "pricedAs": "standard letter/postcard/card up to 30 g"
+        },
+        {
+          "item": "postcard to rest of world",
+          "amount": 3.65,
+          "currency": "CAD",
+          "quote": "Up to 30 g (Up to 5 sheets of paper Footnote 1) | $3.65 | Over 30 g up to 50 g (Up to 9 sheets of paper Footnote 1) | $5.21",
+          "sourceUrl": "https://www.canadapost-postescanada.ca/cpc/en/personal/stamp-prices.page",
+          "pricedAs": "standard letter/postcard/card up to 30 g"
+        }
+      ],
+      "notes": "Page text above each table: \"This includes items such as letter envelopes, postcards and standard cards. Prices do not include taxes and are subject to change without notice.\" The three tables appear in the order Canada, U.S., International. Publish as \"before tax\"."
+    },
+    {
+      "country": "Australia",
+      "operator": "Australia Post",
+      "sourceUrl": "https://auspost.com.au/personal/sending/stamps/stamp-prices",
+      "status": "verified",
+      "prices": [
+        {
+          "item": "postcard domestic",
+          "amount": 1.85,
+          "currency": "AUD",
+          "quote": "Small letter (up to 250g)/postcard … $1.85",
+          "sourceUrl": "https://auspost.com.au/personal/sending/stamps/stamp-prices",
+          "pricedAs": "postcard"
+        },
+        {
+          "item": "Christmas card domestic (seasonal)",
+          "amount": 0.65,
+          "currency": "AUD",
+          "quote": "Small (up to 250g) … $0.65",
+          "sourceUrl": "https://auspost.com.au/personal/sending/stamps/stamp-prices",
+          "pricedAs": "Christmas card in sealed envelope marked Card Only"
+        },
+        {
+          "item": "Christmas card to Europe",
+          "amount": 3.5,
+          "currency": "AUD",
+          "quote": "Zone 4: UK and Europe … $4.70 … $16.15 … $3.50",
+          "sourceUrl": "https://auspost.com.au/personal/sending/stamps/stamp-prices",
+          "pricedAs": "international greeting card incl. Christmas cards"
+        },
+        {
+          "item": "Christmas card to USA",
+          "amount": 3.5,
+          "currency": "AUD",
+          "quote": "Zone 3: US and Canada … $4.40 … $15.25 … $3.50",
+          "sourceUrl": "https://auspost.com.au/personal/sending/stamps/stamp-prices",
+          "pricedAs": "international greeting card incl. Christmas cards"
+        },
+        {
+          "item": "Christmas card to rest of world",
+          "amount": 3.5,
+          "currency": "AUD",
+          "quote": "Zone 5: Rest of the World … $5.15 … $17.75 … $3.50",
+          "sourceUrl": "https://auspost.com.au/personal/sending/stamps/stamp-prices",
+          "pricedAs": "international greeting card incl. Christmas cards"
+        },
+        {
+          "item": "small letter to Europe",
+          "amount": 4.7,
+          "currency": "AUD",
+          "quote": "Zone 4: UK and Europe … $4.70",
+          "sourceUrl": "https://auspost.com.au/personal/sending/stamps/stamp-prices",
+          "pricedAs": "small letter"
+        },
+        {
+          "item": "small letter to USA",
+          "amount": 4.4,
+          "currency": "AUD",
+          "quote": "Zone 3: US and Canada … $4.40",
+          "sourceUrl": "https://auspost.com.au/personal/sending/stamps/stamp-prices",
+          "pricedAs": "small letter"
+        },
+        {
+          "item": "postcard to New Zealand",
+          "amount": 3.45,
+          "currency": "AUD",
+          "quote": "Zone 1: New Zealand … $3.45",
+          "sourceUrl": "https://auspost.com.au/personal/sending/stamps/stamp-prices",
+          "pricedAs": "charged at small letter rate (footnote 1)"
+        },
+        {
+          "item": "postcard to Asia Pacific",
+          "amount": 3.75,
+          "currency": "AUD",
+          "quote": "Zone 2: Asia Pacific … $3.75",
+          "sourceUrl": "https://auspost.com.au/personal/sending/stamps/stamp-prices",
+          "pricedAs": "charged at small letter rate (footnote 1)"
+        }
+      ],
+      "notes": "International = Economy Air (15+ days). Seasonal domestic rate: \"A Christmas card should be endorsed with Card Only and sealed inside an envelope. Available in November and December only.\" Footnote 1: \"Postcards and International Greeting Cards sent to Zone 1: New Zealand or Zone 2: Asia Pacific will be charged at its Economy Air small letters postage rate respectively.\" The International Post Charges Easy Guide (as at 1 July 2026) defines a greeting card as including \"contents that are card(s) only / postcard(s)\" and also says it must be sealed in an envelope (greeting card only), so no separate postcard line is given here for Europe/USA; $3.50 is the card rate. Coordinator should confirm before calling $3.50 a bare-postcard price."
+    },
+    {
+      "country": "Germany",
+      "operator": "Deutsche Post",
+      "sourceUrl": "https://www.deutschepost.de/dam/jcr:c0eb1285-9a22-40b2-8c51-3f70c1a897be/dp-leistungen-und-preise-092026.pdf",
+      "status": "verified",
+      "prices": [
+        {
+          "item": "postcard domestic",
+          "amount": 0.95,
+          "currency": "EUR",
+          "quote": "National | International … 0,95 € | 1,25 €",
+          "sourceUrl": "https://www.deutschepost.de/dam/jcr:c0eb1285-9a22-40b2-8c51-3f70c1a897be/dp-leistungen-und-preise-092026.pdf",
+          "pricedAs": "postcard"
+        },
+        {
+          "item": "postcard to Europe",
+          "amount": 1.25,
+          "currency": "EUR",
+          "quote": "Alle Länder – ein Preis – weltweit … Postkarte … 1,25 €",
+          "sourceUrl": "https://www.deutschepost.de/de/b/briefe-ins-ausland/brief-postkarte-international.html",
+          "pricedAs": "postcard"
+        },
+        {
+          "item": "postcard to USA",
+          "amount": 1.25,
+          "currency": "EUR",
+          "quote": "Alle Länder – ein Preis – weltweit … Postkarte … 1,25 €",
+          "sourceUrl": "https://www.deutschepost.de/de/b/briefe-ins-ausland/brief-postkarte-international.html",
+          "pricedAs": "postcard"
+        },
+        {
+          "item": "postcard to rest of world",
+          "amount": 1.25,
+          "currency": "EUR",
+          "quote": "Alle Länder – ein Preis – weltweit … Postkarte … 1,25 €",
+          "sourceUrl": "https://www.deutschepost.de/de/b/briefe-ins-ausland/brief-postkarte-international.html",
+          "pricedAs": "postcard"
+        }
+      ],
+      "notes": "Price list \"Stand: 01.07.2026\". Domestic quote is the POSTKARTE table (National | International). VAT-exempt."
+    },
+    {
+      "country": "Netherlands",
+      "operator": "PostNL",
+      "sourceUrl": "https://www.postnl.nl/api/assets/blt43aa441bfc1e29f2/blt5e65605bca8690e0/tarievenboekje-12-juli-2026.pdf",
+      "status": "verified",
+      "prices": [
+        {
+          "item": "postcard domestic",
+          "amount": 1.4,
+          "currency": "EUR",
+          "quote": "Brieven en kaarten … t/m | 20 g … Binnen 2 bezorgdagen* | t/m C4 | 1,40",
+          "sourceUrl": "https://www.postnl.nl/api/assets/blt43aa441bfc1e29f2/blt5e65605bca8690e0/tarievenboekje-12-juli-2026.pdf",
+          "pricedAs": "letter/card up to 20 g"
+        },
+        {
+          "item": "postcard to Europe",
+          "amount": 2.11,
+          "currency": "EUR",
+          "quote": "Alle frankeerwijzen* | Internationaal | 2,11 | 4,22",
+          "sourceUrl": "https://www.postnl.nl/api/assets/blt43aa441bfc1e29f2/blt5e65605bca8690e0/tarievenboekje-12-juli-2026.pdf",
+          "pricedAs": "letter/card up to 20 g"
+        },
+        {
+          "item": "postcard to USA",
+          "amount": 2.11,
+          "currency": "EUR",
+          "quote": "Alle frankeerwijzen* | Internationaal | 2,11 | 4,22",
+          "sourceUrl": "https://www.postnl.nl/api/assets/blt43aa441bfc1e29f2/blt5e65605bca8690e0/tarievenboekje-12-juli-2026.pdf",
+          "pricedAs": "letter/card up to 20 g"
+        },
+        {
+          "item": "postcard to rest of world",
+          "amount": 2.11,
+          "currency": "EUR",
+          "quote": "Alle frankeerwijzen* | Internationaal | 2,11 | 4,22",
+          "sourceUrl": "https://www.postnl.nl/api/assets/blt43aa441bfc1e29f2/blt5e65605bca8690e0/tarievenboekje-12-juli-2026.pdf",
+          "pricedAs": "letter/card up to 20 g"
+        }
+      ],
+      "notes": "\"Tarieven per 12 juli 2026\". From 1 January 2027 the domestic stamp is EUR 1.52 (https://newsroom.postnl.nl/nl-NL/273887-postnl-maakt-nieuwe-postzegelprijs-per-1-januari-2027-bekend/ , dated 2 November 2026); the 2027 international price was not read on an official page. A cheaper December stamp exists (search excerpt of postnl.nl said EUR 1.29 domestic, 9 Nov 2026 to 2 Jan 2027) but the page could not be opened, so verify before publishing. PostNL HTML pages did not respond to automated requests; the official tariff booklet PDF did."
+    },
+    {
+      "country": "France",
+      "operator": "La Poste",
+      "sourceUrl": "https://www.laposte.fr/tarifs-postaux-etranger",
+      "status": "verified",
+      "prices": [
+        {
+          "item": "postcard domestic",
+          "amount": 1.52,
+          "currency": "EUR",
+          "quote": "Tarifs Lettre verte 2026 … Vers la France uniquement … 20 g | 1,52 € | 1,67 €",
+          "sourceUrl": "https://www.laposte.fr/tarif-lettre-verte",
+          "pricedAs": "Lettre verte up to 20 g"
+        },
+        {
+          "item": "postcard to Europe",
+          "amount": 2.25,
+          "currency": "EUR",
+          "quote": "Tarifs Lettre internationale 2026 | Tarifs Lettre internationale 2027 | 20 g | 2,25 € | 2,45 €",
+          "sourceUrl": "https://www.laposte.fr/tarifs-postaux-etranger",
+          "pricedAs": "Lettre internationale up to 20 g"
+        },
+        {
+          "item": "postcard to USA",
+          "amount": 2.25,
+          "currency": "EUR",
+          "quote": "Tarifs Lettre internationale 2026 | Tarifs Lettre internationale 2027 | 20 g | 2,25 € | 2,45 €",
+          "sourceUrl": "https://www.laposte.fr/tarifs-postaux-etranger",
+          "pricedAs": "Lettre internationale up to 20 g"
+        },
+        {
+          "item": "postcard to rest of world",
+          "amount": 2.25,
+          "currency": "EUR",
+          "quote": "Tarifs Lettre internationale 2026 | Tarifs Lettre internationale 2027 | 20 g | 2,25 € | 2,45 €",
+          "sourceUrl": "https://www.laposte.fr/tarifs-postaux-etranger",
+          "pricedAs": "Lettre internationale up to 20 g"
+        }
+      ],
+      "notes": "No separate postcard tariff. La Poste (https://www.laposte.fr/envoyer/differents-prix-timbres) calls the green stamp \"l’affranchissement le plus communément utilisé si vous souhaitez envoyer un courrier lambda ou une carte postale\". Print-at-home (Mon timbre en ligne) is cheaper: 1.49 domestic, 2.19 international. 2027 prices shown on the same tables: 1.67 domestic, 2.45 international. The international page carried a notice that sending certain products to the US and Puerto Rico is suspended from 17 September 2026."
+    },
+    {
+      "country": "Poland",
+      "operator": "Poczta Polska",
+      "sourceUrl": "https://www.poczta-polska.pl/wp-content/uploads/2024/05/cennik_uslug_powszechnych_w_obrocie_krajowym_i_zagranicznym_022025.pdf",
+      "status": "verified",
+      "prices": [
+        {
+          "item": "postcard domestic (economy)",
+          "amount": 4.9,
+          "currency": "PLN",
+          "quote": "Format S | do | 500 g | 4,90 | 5,80",
+          "sourceUrl": "https://www.poczta-polska.pl/wp-content/uploads/2024/05/cennik_uslug_powszechnych_w_obrocie_krajowym_i_zagranicznym_022025.pdf",
+          "pricedAs": "postcard = format S letter"
+        },
+        {
+          "item": "postcard domestic (priority)",
+          "amount": 5.8,
+          "currency": "PLN",
+          "quote": "Format S | do | 500 g | 4,90 | 5,80",
+          "sourceUrl": "https://www.poczta-polska.pl/wp-content/uploads/2024/05/cennik_uslug_powszechnych_w_obrocie_krajowym_i_zagranicznym_022025.pdf",
+          "pricedAs": "postcard = format S letter"
+        },
+        {
+          "item": "postcard to Europe",
+          "amount": 10.0,
+          "currency": "PLN",
+          "quote": "9. | do | 50 g | 10,00 | 11,00 | 12,00 | 13,00",
+          "sourceUrl": "https://www.poczta-polska.pl/wp-content/uploads/2024/05/cennik_uslug_powszechnych_w_obrocie_krajowym_i_zagranicznym_022025.pdf",
+          "pricedAs": "priority postcard, zone A"
+        },
+        {
+          "item": "postcard to USA",
+          "amount": 11.0,
+          "currency": "PLN",
+          "quote": "9. | do | 50 g | 10,00 | 11,00 | 12,00 | 13,00",
+          "sourceUrl": "https://www.poczta-polska.pl/wp-content/uploads/2024/05/cennik_uslug_powszechnych_w_obrocie_krajowym_i_zagranicznym_022025.pdf",
+          "pricedAs": "priority postcard, zone B (North America, Africa)"
+        },
+        {
+          "item": "postcard to rest of world",
+          "amount": 12.0,
+          "currency": "PLN",
+          "quote": "9. | do | 50 g | 10,00 | 11,00 | 12,00 | 13,00",
+          "sourceUrl": "https://www.poczta-polska.pl/wp-content/uploads/2024/05/cennik_uslug_powszechnych_w_obrocie_krajowym_i_zagranicznym_022025.pdf",
+          "pricedAs": "priority postcard, zone C (South/Central America, Asia); zone D Australia/Oceania is 13.00"
+        }
+      ],
+      "notes": "This list is headed \"Obowiązuje od 1 marca 2025 roku\" (in force from 1 March 2025). It is not a document dated 2026, but it is the universal-services price list that poczta-polska.pl linked on 2026-12-04 from its postcard page and price-list page, so it is recorded as the price in force. Postcard rule: \"Opłata za kartkę pocztową pobierana jest odpowiednio jak za przesyłkę listową nierejestrowaną priorytetową w danej strefie, o masie do 50 g.\""
+    },
+    {
+      "country": "Ireland",
+      "operator": "An Post",
+      "sourceUrl": "https://www.anpost.com/getmedia/15a8b2c8-79cb-44a0-9482-06042e9b1388/Guide-Postal-Rates-Feb2026.pdf",
+      "status": "not found",
+      "prices": [],
+      "notes": "NOT FOUND (not read directly). anpost.com redirected automated requests to a bot-protection check, which was not bypassed. Unverified lead from a search-engine summary of An Post pages, DO NOT PUBLISH until someone opens the page in a browser: guide effective 3 February 2026, national EUR 1.85, Europe incl. Britain EUR 3.50, rest of world EUR 3.95."
+    },
+    {
+      "country": "Belgium",
+      "operator": "bpost",
+      "sourceUrl": "https://www.bpost.be/fr/tarifs-particuliers",
+      "status": "verified",
+      "prices": [
+        {
+          "item": "postcard domestic",
+          "amount": 1.63,
+          "currency": "EUR",
+          "quote": "0 g - 50 g normalisé | 1 | 2,52 € | 2,47 € | 2,57 € | 1,63 € | 1,58 € | 1,68 €",
+          "sourceUrl": "https://www.bpost.be/fr/tarifs-particuliers",
+          "pricedAs": "Non Prior letter/card up to 50 g, single stamp",
+          "sheetUnitPrice": 1.58
+        },
+        {
+          "item": "postcard to Europe",
+          "amount": 3.07,
+          "currency": "EUR",
+          "quote": "0 g - 50 g normalisé | 1 | 3,07 € | 2,95 € | 3,05 € | 1 | 3,29 € | 3,17 €",
+          "sourceUrl": "https://www.bpost.be/fr/tarifs-particuliers",
+          "pricedAs": "letter/card up to 50 g, single stamp",
+          "sheetUnitPrice": 2.95
+        },
+        {
+          "item": "postcard to USA",
+          "amount": 3.29,
+          "currency": "EUR",
+          "quote": "0 g - 50 g normalisé | 1 | 3,07 € | 2,95 € | 3,05 € | 1 | 3,29 € | 3,17 €",
+          "sourceUrl": "https://www.bpost.be/fr/tarifs-particuliers",
+          "pricedAs": "letter/card up to 50 g, rest of world",
+          "sheetUnitPrice": 3.17
+        },
+        {
+          "item": "postcard to rest of world",
+          "amount": 3.29,
+          "currency": "EUR",
+          "quote": "0 g - 50 g normalisé | 1 | 3,07 € | 2,95 € | 3,05 € | 1 | 3,29 € | 3,17 €",
+          "sourceUrl": "https://www.bpost.be/fr/tarifs-particuliers",
+          "pricedAs": "letter/card up to 50 g, single stamp",
+          "sheetUnitPrice": 3.17
+        }
+      ],
+      "notes": "Prior domestic is EUR 2.52. bpost press release (https://press.bpost.be/bpost-adapts-its-tariffs-for-2026, 28 Nov 2025): \"Standard mailings to Europe: €3.07 per item\", \"Shipments to the rest of the world: €3.29 per item\"."
+    },
+    {
+      "country": "Switzerland",
+      "operator": "Swiss Post",
+      "sourceUrl": "https://www.post.ch/en/sending-letters/documents-to-be-sent-abroad/international-documents",
+      "status": "verified",
+      "prices": [
+        {
+          "item": "postcard domestic (B Mail)",
+          "amount": 1.0,
+          "currency": "CHF",
+          "quote": "Standard letter prices (up to B5)1 up to 25 x 17.6 cm, up to 2 cm thick2 1–100 g 1.00",
+          "sourceUrl": "https://www.post.ch/en/sending-letters/domestic-letters/b-mail-letter",
+          "pricedAs": "standard letter"
+        },
+        {
+          "item": "postcard domestic (A Mail)",
+          "amount": 1.2,
+          "currency": "CHF",
+          "quote": "Standard letter prices (up to B5)1 up to 25 x 17.6 cm, up to 2 cm thick2 1–100 g 1.20",
+          "sourceUrl": "https://www.post.ch/en/sending-letters/domestic-letters/a-mail-letter",
+          "pricedAs": "standard letter"
+        },
+        {
+          "item": "postcard to Europe",
+          "amount": 1.9,
+          "currency": "CHF",
+          "quote": "Europe International documents Standard letter prices1 up to 25 x 17.6 cm, max. 5 mm thick up to 20 g 1.90",
+          "sourceUrl": "https://www.post.ch/en/sending-letters/documents-to-be-sent-abroad/international-documents",
+          "pricedAs": "standard letter up to 20 g (international A Mail)"
+        },
+        {
+          "item": "postcard to USA",
+          "amount": 2.5,
+          "currency": "CHF",
+          "quote": "Other countries International documents Standard letter prices1 up to 25 x 17.6 cm, max. 5 mm thick up to 20 g 2.50",
+          "sourceUrl": "https://www.post.ch/en/sending-letters/documents-to-be-sent-abroad/international-documents",
+          "pricedAs": "standard letter up to 20 g, other countries"
+        },
+        {
+          "item": "postcard to rest of world",
+          "amount": 2.5,
+          "currency": "CHF",
+          "quote": "Other countries International documents Standard letter prices1 up to 25 x 17.6 cm, max. 5 mm thick up to 20 g 2.50",
+          "sourceUrl": "https://www.post.ch/en/sending-letters/documents-to-be-sent-abroad/international-documents",
+          "pricedAs": "standard letter up to 20 g, other countries"
+        }
+      ],
+      "notes": "No separate postcard line on the pages read; these are standard letter prices. Domestic prices include VAT, international are VAT-exempt. Changes from 1 January 2027 (https://site.post.ch/en/about-us/news/new-prices-for-letters-from-2027): \"An A Mail letter in standard format will cost 1.40 francs (today: 1.20 francs). A B Mail letter will cost 1.10 francs (today: 1 franc).\" International 2027 prices were not checked."
+    },
+    {
+      "country": "Sweden",
+      "operator": "PostNord Sverige",
+      "sourceUrl": "https://api2.postnord.com/rest/customer/v2/ptm/file/download/0000.29646?disposition=inline",
+      "status": "partial",
+      "prices": [
+        {
+          "item": "postcard to Europe",
+          "amount": 44.0,
+          "currency": "SEK",
+          "quote": "50 | 44,00",
+          "sourceUrl": "https://api2.postnord.com/rest/customer/v2/ptm/file/download/0000.29646?disposition=inline",
+          "pricedAs": "stamped letter up to 50 g"
+        },
+        {
+          "item": "postcard to USA",
+          "amount": 44.0,
+          "currency": "SEK",
+          "quote": "50 | 44,00",
+          "sourceUrl": "https://api2.postnord.com/rest/customer/v2/ptm/file/download/0000.29646?disposition=inline",
+          "pricedAs": "stamped letter up to 50 g"
+        },
+        {
+          "item": "postcard to rest of world",
+          "amount": 44.0,
+          "currency": "SEK",
+          "quote": "50 | 44,00",
+          "sourceUrl": "https://api2.postnord.com/rest/customer/v2/ptm/file/download/0000.29646?disposition=inline",
+          "pricedAs": "stamped letter up to 50 g"
+        }
+      ],
+      "notes": "Price list \"Brev utrikes\", \"Gäller fr o m 4 maj 2026\", section \"Porto Brev utrikes frimärkt\". One stamped price table for all foreign destinations. Mark \"Prioritaire\". DOMESTIC: NOT FOUND (not read directly): postnord.se returned HTTP 403 and the domestic price-list file ID returned \"file not found\". Unverified lead from search excerpts: SEK 22 up to 50 g, rising to SEK 24 on 1 January 2027. Do not publish the domestic figure without opening it in a browser."
+    },
+    {
+      "country": "Denmark",
+      "operator": "PostNord Danmark",
+      "sourceUrl": "https://group.postnord.com/news-media/2025/postnord-to-discontinue-handling-mail-in-denmark-in-2026--focusing-exclusively-on-parcels/",
+      "status": "discontinued",
+      "prices": [],
+      "notes": "NOT FOUND: there is no 2026 PostNord letter price in Denmark. PostNord: \"As from 2026, PostNord will stop handling letters in Denmark\" and \"PostNord will continue to collect, sort and deliver mail in Denmark up to and including December 30, 2025.\" Another carrier would need separate research; none was checked."
+    },
+    {
+      "country": "Spain",
+      "operator": "Correos",
+      "sourceUrl": "https://www.correos.es/content/dam/correos/documentos/atc/tarifas/2026/Tarifas_Correos_2026_Peninsula_y_Baleares.pdf",
+      "status": "verified",
+      "prices": [
+        {
+          "item": "postcard domestic",
+          "amount": 0.96,
+          "currency": "EUR",
+          "quote": "CARTAS Y TARJETAS POSTALES … Hasta 20 g normalizadas … 0,96",
+          "sourceUrl": "https://www.correos.es/content/dam/correos/documentos/atc/tarifas/2026/Tarifas_Correos_2026_Peninsula_y_Baleares.pdf",
+          "pricedAs": "letter/postcard up to 20 g"
+        },
+        {
+          "item": "postcard to Europe",
+          "amount": 2.0,
+          "currency": "EUR",
+          "quote": "Hasta 20 g normalizadas | 2,00 | 0,00 | 2,00",
+          "sourceUrl": "https://www.correos.es/content/dam/correos/documentos/atc/tarifas/2026/Tarifas_Correos_2026_Peninsula_y_Baleares.pdf",
+          "pricedAs": "letter/postcard up to 20 g, zone 1"
+        },
+        {
+          "item": "postcard to USA",
+          "amount": 2.65,
+          "currency": "EUR",
+          "quote": "Zona 3: Australia, Canadá, EEUU, Japón, Nueva Zelanda y Rusia … Hasta 20 g normalizadas | 2,65 | 0,00 | 2,65",
+          "sourceUrl": "https://www.correos.es/content/dam/correos/documentos/atc/tarifas/2026/Tarifas_Correos_2026_Peninsula_y_Baleares.pdf",
+          "pricedAs": "letter/postcard up to 20 g, zone 3"
+        },
+        {
+          "item": "postcard to rest of world",
+          "amount": 2.1,
+          "currency": "EUR",
+          "quote": "Zona 2: Resto de países no incluidos en Zona 1 y Zona 3 … Hasta 20 g normalizadas | 2,10 | 0,00 | 2,10",
+          "sourceUrl": "https://www.correos.es/content/dam/correos/documentos/atc/tarifas/2026/Tarifas_Correos_2026_Peninsula_y_Baleares.pdf",
+          "pricedAs": "letter/postcard up to 20 g, zone 2"
+        }
+      ],
+      "notes": "\"Tarifas Correos 2026. Península y Baleares\" (Canary Islands have a separate list). Zone 1 is \"Europa incluido Groenlandia\" excluding Albania, Armenia, Bosnia, Chipre, Georgia, Malta, Moldavia y Rusia. Australia, Canada, USA, Japan, New Zealand and Russia are zone 3 at 2.65."
+    },
+    {
+      "country": "Italy",
+      "operator": "Poste Italiane",
+      "sourceUrl": "https://www.poste.it/lettera/postamail-internazionale",
+      "status": "verified",
+      "prices": [
+        {
+          "item": "postcard domestic",
+          "amount": 1.3,
+          "currency": "EUR",
+          "quote": "francobollo “B”: ha un valore pari a 1,30 €, corrispondente alla tariffa del primo scaglione di peso della Posta Ordinaria (formato piccolo)",
+          "sourceUrl": "https://www.poste.it/lettera/posta-ordinaria",
+          "pricedAs": "Posta Ordinaria up to 20 g, small format"
+        },
+        {
+          "item": "postcard to Europe",
+          "amount": 1.35,
+          "currency": "EUR",
+          "quote": "Scaglioni di peso | Zona 1 | Zona 2 | Zona 3 … Fino a 20 g | 1,35€ | 2,55€ | 3,35€",
+          "sourceUrl": "https://www.poste.it/lettera/postamail-internazionale",
+          "pricedAs": "Postamail Internazionale up to 20 g, zone 1"
+        },
+        {
+          "item": "postcard to USA",
+          "amount": 2.55,
+          "currency": "EUR",
+          "quote": "Scaglioni di peso | Zona 1 | Zona 2 | Zona 3 … Fino a 20 g | 1,35€ | 2,55€ | 3,35€",
+          "sourceUrl": "https://www.poste.it/lettera/postamail-internazionale",
+          "pricedAs": "Postamail Internazionale up to 20 g, zone 2"
+        },
+        {
+          "item": "postcard to rest of world",
+          "amount": 2.55,
+          "currency": "EUR",
+          "quote": "Scaglioni di peso | Zona 1 | Zona 2 | Zona 3 … Fino a 20 g | 1,35€ | 2,55€ | 3,35€",
+          "sourceUrl": "https://www.poste.it/lettera/postamail-internazionale",
+          "pricedAs": "zone 2 (rest of Africa, Americas, rest of Asia); Oceania zone 3 is 3.35"
+        }
+      ],
+      "notes": "Zone definitions from https://www.media.poste.it/571ff3f8-3311-4765-8c85-90548b412583/file/carte-valori-postali-tariffe : Zona 1 \"Europa e bacino del Mediterraneo\", Zona 2 \"Altri Paesi dell'Africa, Americhe, Altri Paesi dell'Asia\", Zona 3 \"Oceania\". No separate postcard tariff on the pages read."
+    }
+  ]
+}

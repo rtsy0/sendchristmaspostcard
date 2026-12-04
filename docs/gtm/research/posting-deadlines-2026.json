@@ -1,0 +1,2020 @@
+{
+  "checked": "2026-12-04",
+  "appliesToValues": {
+    "cards_letters": "Explicitly (or by table section) ordinary letters/cards. Safe to show as a card deadline.",
+    "letters_special_service": "Registered/express/courier letters. Not an ordinary stamped card.",
+    "mail_and_parcels": "Premium or tracked service, not card-specific.",
+    "unspecified": "Operator does not say whether letters or parcels.",
+    "parcels": "Parcels/packets only. Never show as a card deadline."
+  },
+  "quoteFormat": "Prose quotes are verbatim. For tables the quote is \"section — row | column: cell value\".",
+  "operators": [
+    {
+      "country": "US",
+      "operator": "USPS",
+      "status": "verified",
+      "sourceUrl": "https://www.usps.com/holiday/holiday-shipping-dates.htm",
+      "checked": "2026-12-04",
+      "readVia": "direct",
+      "domestic": [
+        {
+          "service": "First-Class Mail (contiguous US)",
+          "lastDate": "2026-12-17",
+          "appliesTo": "cards_letters",
+          "quote": "2026 Holiday Shipping Dates for Contiguous U.S. (Lower 48 States) — First-Class Mail® Service: Thursday, Dec. 17",
+          "sourceUrl": "https://www.usps.com/holiday/holiday-shipping-dates.htm",
+          "checked": "2026-12-04"
+        },
+        {
+          "service": "First-Class Mail (Alaska, Hawaii, Puerto Rico, US territories)",
+          "lastDate": "2026-12-17",
+          "appliesTo": "cards_letters",
+          "quote": "2026 Holiday Shipping Dates for Alaska, Hawaii, Puerto Rico, & U.S. Territories — First-Class Mail® Service: Thursday, Dec. 17",
+          "sourceUrl": "https://www.usps.com/holiday/holiday-shipping-dates.htm",
+          "checked": "2026-12-04"
+        },
+        {
+          "service": "Priority Mail (contiguous US; same date for AK/HI/PR/territories)",
+          "lastDate": "2026-12-18",
+          "appliesTo": "mail_and_parcels",
+          "quote": "2026 Holiday Shipping Dates for Contiguous U.S. (Lower 48 States) — Priority Mail® Service: Friday, Dec. 18",
+          "sourceUrl": "https://www.usps.com/holiday/holiday-shipping-dates.htm",
+          "checked": "2026-12-04"
+        },
+        {
+          "service": "Priority Mail Express (contiguous US; same date for AK/HI/PR/territories)",
+          "lastDate": "2026-12-19",
+          "appliesTo": "mail_and_parcels",
+          "quote": "2026 Holiday Shipping Dates for Contiguous U.S. (Lower 48 States) — Priority Mail Express® Service: Saturday, Dec. 19",
+          "sourceUrl": "https://www.usps.com/holiday/holiday-shipping-dates.htm",
+          "checked": "2026-12-04"
+        }
+      ],
+      "international": [
+        {
+          "to": "Africa",
+          "service": "First-Class Package International Service",
+          "lastDate": "2026-12-09",
+          "appliesTo": "parcels",
+          "quote": "2026 Holiday Shipping Dates for International Mail — First-Class Package International Service®: Wednesday, Dec. 9",
+          "sourceUrl": "https://www.usps.com/holiday/holiday-shipping-dates.htm",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Africa",
+          "service": "Priority Mail International",
+          "lastDate": "2026-12-09",
+          "appliesTo": "mail_and_parcels",
+          "quote": "2026 Holiday Shipping Dates for International Mail — Priority Mail International®: Wednesday, Dec. 9",
+          "sourceUrl": "https://www.usps.com/holiday/holiday-shipping-dates.htm",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Africa",
+          "service": "Priority Mail Express International",
+          "lastDate": "2026-12-16",
+          "appliesTo": "mail_and_parcels",
+          "quote": "2026 Holiday Shipping Dates for International Mail — Priority Mail Express International®: Wednesday, Dec. 16",
+          "sourceUrl": "https://www.usps.com/holiday/holiday-shipping-dates.htm",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Asia/Pacific Rim",
+          "service": "First-Class Package International Service",
+          "lastDate": "2026-12-09",
+          "appliesTo": "parcels",
+          "quote": "2026 Holiday Shipping Dates for International Mail — First-Class Package International Service®: Wednesday, Dec. 9",
+          "sourceUrl": "https://www.usps.com/holiday/holiday-shipping-dates.htm",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Asia/Pacific Rim",
+          "service": "Priority Mail International",
+          "lastDate": "2026-12-09",
+          "appliesTo": "mail_and_parcels",
+          "quote": "2026 Holiday Shipping Dates for International Mail — Priority Mail International®: Wednesday, Dec. 9",
+          "sourceUrl": "https://www.usps.com/holiday/holiday-shipping-dates.htm",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Asia/Pacific Rim",
+          "service": "Priority Mail Express International",
+          "lastDate": "2026-12-16",
+          "appliesTo": "mail_and_parcels",
+          "quote": "2026 Holiday Shipping Dates for International Mail — Priority Mail Express International®: Wednesday, Dec. 16",
+          "sourceUrl": "https://www.usps.com/holiday/holiday-shipping-dates.htm",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Australia/New Zealand",
+          "service": "First-Class Package International Service",
+          "lastDate": "2026-12-09",
+          "appliesTo": "parcels",
+          "quote": "2026 Holiday Shipping Dates for International Mail — First-Class Package International Service®: Wednesday, Dec. 9",
+          "sourceUrl": "https://www.usps.com/holiday/holiday-shipping-dates.htm",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Australia/New Zealand",
+          "service": "Priority Mail International",
+          "lastDate": "2026-12-09",
+          "appliesTo": "mail_and_parcels",
+          "quote": "2026 Holiday Shipping Dates for International Mail — Priority Mail International®: Wednesday, Dec. 9",
+          "sourceUrl": "https://www.usps.com/holiday/holiday-shipping-dates.htm",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Australia/New Zealand",
+          "service": "Priority Mail Express International",
+          "lastDate": "2026-12-16",
+          "appliesTo": "mail_and_parcels",
+          "quote": "2026 Holiday Shipping Dates for International Mail — Priority Mail Express International®: Wednesday, Dec. 16",
+          "sourceUrl": "https://www.usps.com/holiday/holiday-shipping-dates.htm",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Canada",
+          "service": "First-Class Package International Service",
+          "lastDate": "2026-12-09",
+          "appliesTo": "parcels",
+          "quote": "2026 Holiday Shipping Dates for International Mail — First-Class Package International Service®: Wednesday, Dec. 9",
+          "sourceUrl": "https://www.usps.com/holiday/holiday-shipping-dates.htm",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Canada",
+          "service": "Priority Mail International",
+          "lastDate": "2026-12-09",
+          "appliesTo": "mail_and_parcels",
+          "quote": "2026 Holiday Shipping Dates for International Mail — Priority Mail International®: Wednesday, Dec. 9",
+          "sourceUrl": "https://www.usps.com/holiday/holiday-shipping-dates.htm",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Canada",
+          "service": "Priority Mail Express International",
+          "lastDate": "2026-12-16",
+          "appliesTo": "mail_and_parcels",
+          "quote": "2026 Holiday Shipping Dates for International Mail — Priority Mail Express International®: Wednesday, Dec. 16",
+          "sourceUrl": "https://www.usps.com/holiday/holiday-shipping-dates.htm",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Caribbean",
+          "service": "First-Class Package International Service",
+          "lastDate": "2026-12-09",
+          "appliesTo": "parcels",
+          "quote": "2026 Holiday Shipping Dates for International Mail — First-Class Package International Service®: Wednesday, Dec. 9",
+          "sourceUrl": "https://www.usps.com/holiday/holiday-shipping-dates.htm",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Caribbean",
+          "service": "Priority Mail International",
+          "lastDate": "2026-12-09",
+          "appliesTo": "mail_and_parcels",
+          "quote": "2026 Holiday Shipping Dates for International Mail — Priority Mail International®: Wednesday, Dec. 9",
+          "sourceUrl": "https://www.usps.com/holiday/holiday-shipping-dates.htm",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Caribbean",
+          "service": "Priority Mail Express International",
+          "lastDate": "2026-12-16",
+          "appliesTo": "mail_and_parcels",
+          "quote": "2026 Holiday Shipping Dates for International Mail — Priority Mail Express International®: Wednesday, Dec. 16",
+          "sourceUrl": "https://www.usps.com/holiday/holiday-shipping-dates.htm",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Central & South America",
+          "service": "First-Class Package International Service",
+          "lastDate": "2026-12-09",
+          "appliesTo": "parcels",
+          "quote": "2026 Holiday Shipping Dates for International Mail — First-Class Package International Service®: Wednesday, Dec. 9",
+          "sourceUrl": "https://www.usps.com/holiday/holiday-shipping-dates.htm",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Central & South America",
+          "service": "Priority Mail International",
+          "lastDate": "2026-12-09",
+          "appliesTo": "mail_and_parcels",
+          "quote": "2026 Holiday Shipping Dates for International Mail — Priority Mail International®: Wednesday, Dec. 9",
+          "sourceUrl": "https://www.usps.com/holiday/holiday-shipping-dates.htm",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Central & South America",
+          "service": "Priority Mail Express International",
+          "lastDate": "2026-12-16",
+          "appliesTo": "mail_and_parcels",
+          "quote": "2026 Holiday Shipping Dates for International Mail — Priority Mail Express International®: Wednesday, Dec. 16",
+          "sourceUrl": "https://www.usps.com/holiday/holiday-shipping-dates.htm",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Europe",
+          "service": "First-Class Package International Service",
+          "lastDate": "2026-12-09",
+          "appliesTo": "parcels",
+          "quote": "2026 Holiday Shipping Dates for International Mail — First-Class Package International Service®: Wednesday, Dec. 9",
+          "sourceUrl": "https://www.usps.com/holiday/holiday-shipping-dates.htm",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Europe",
+          "service": "Priority Mail International",
+          "lastDate": "2026-12-09",
+          "appliesTo": "mail_and_parcels",
+          "quote": "2026 Holiday Shipping Dates for International Mail — Priority Mail International®: Wednesday, Dec. 9",
+          "sourceUrl": "https://www.usps.com/holiday/holiday-shipping-dates.htm",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Europe",
+          "service": "Priority Mail Express International",
+          "lastDate": "2026-12-16",
+          "appliesTo": "mail_and_parcels",
+          "quote": "2026 Holiday Shipping Dates for International Mail — Priority Mail Express International®: Wednesday, Dec. 16",
+          "sourceUrl": "https://www.usps.com/holiday/holiday-shipping-dates.htm",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Mexico",
+          "service": "First-Class Package International Service",
+          "lastDate": "2026-12-09",
+          "appliesTo": "parcels",
+          "quote": "2026 Holiday Shipping Dates for International Mail — First-Class Package International Service®: Wednesday, Dec. 9",
+          "sourceUrl": "https://www.usps.com/holiday/holiday-shipping-dates.htm",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Mexico",
+          "service": "Priority Mail International",
+          "lastDate": "2026-12-09",
+          "appliesTo": "mail_and_parcels",
+          "quote": "2026 Holiday Shipping Dates for International Mail — Priority Mail International®: Wednesday, Dec. 9",
+          "sourceUrl": "https://www.usps.com/holiday/holiday-shipping-dates.htm",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Mexico",
+          "service": "Priority Mail Express International",
+          "lastDate": "2026-12-16",
+          "appliesTo": "mail_and_parcels",
+          "quote": "2026 Holiday Shipping Dates for International Mail — Priority Mail Express International®: Wednesday, Dec. 16",
+          "sourceUrl": "https://www.usps.com/holiday/holiday-shipping-dates.htm",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Middle East",
+          "service": "First-Class Package International Service",
+          "lastDate": "2026-12-09",
+          "appliesTo": "parcels",
+          "quote": "2026 Holiday Shipping Dates for International Mail — First-Class Package International Service®: Wednesday, Dec. 9",
+          "sourceUrl": "https://www.usps.com/holiday/holiday-shipping-dates.htm",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Middle East",
+          "service": "Priority Mail International",
+          "lastDate": "2026-12-09",
+          "appliesTo": "mail_and_parcels",
+          "quote": "2026 Holiday Shipping Dates for International Mail — Priority Mail International®: Wednesday, Dec. 9",
+          "sourceUrl": "https://www.usps.com/holiday/holiday-shipping-dates.htm",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Middle East",
+          "service": "Priority Mail Express International",
+          "lastDate": "2026-12-16",
+          "appliesTo": "mail_and_parcels",
+          "quote": "2026 Holiday Shipping Dates for International Mail — Priority Mail Express International®: Wednesday, Dec. 16",
+          "sourceUrl": "https://www.usps.com/holiday/holiday-shipping-dates.htm",
+          "checked": "2026-12-04"
+        }
+      ],
+      "parcelOnly": [
+        {
+          "service": "USPS Ground Advantage (contiguous US)",
+          "lastDate": "2026-12-17",
+          "appliesTo": "parcels",
+          "quote": "2026 Holiday Shipping Dates for Contiguous U.S. (Lower 48 States) — USPS Ground Advantage® Service: Thursday, Dec. 17",
+          "sourceUrl": "https://www.usps.com/holiday/holiday-shipping-dates.htm",
+          "checked": "2026-12-04"
+        }
+      ],
+      "notes": [
+        "Page wording: \"Recommended send-by dates for expected delivery before December 25\".",
+        "The international table has NO First-Class Mail International (letters/postcards) column. Do not present the First-Class Package International date as a card date. The one date row covers all nine listed destinations.",
+        "Domestic dates confirmed by the 22 Sep 2026 press release: https://about.usps.com/newsroom/national-releases/2026/0922-usps-recommends-2026-holiday-mailing-shipping-dates.htm",
+        "Military (APO/FPO/DPO) First-Class Mail: Wednesday, Dec. 9 in all listed ZIP groups.",
+        "The newsroom release page also showed an undated banner saying mail service to Canada is suspended from \"Nov. 29\" because of a CUPW strike. It looks stale and was not verified; do not publish it."
+      ]
+    },
+    {
+      "country": "GB",
+      "operator": "Royal Mail",
+      "status": "partial",
+      "sourceUrl": "https://www.internationaldistributionservices.com/en/press-centre/press-releases/royal-mail/royal-mail-announces-last-recommended-posting-dates-for-christmas/",
+      "checked": "2026-12-04",
+      "readVia": "direct",
+      "domestic": [
+        {
+          "service": "2nd Class",
+          "lastDate": "2026-12-18",
+          "appliesTo": "cards_letters",
+          "quote": "For 2nd Class mail, the last recommended posting date is Friday 18 December.",
+          "sourceUrl": "https://www.internationaldistributionservices.com/en/press-centre/press-releases/royal-mail/royal-mail-announces-last-recommended-posting-dates-for-christmas/",
+          "checked": "2026-12-04"
+        },
+        {
+          "service": "2nd Class Signed For",
+          "lastDate": "2026-12-18",
+          "appliesTo": "cards_letters",
+          "quote": "Notes to Editors, Last recommended posting dates — Friday 18 December: 2nd Class, 2nd Class Signed For",
+          "sourceUrl": "https://www.internationaldistributionservices.com/en/press-centre/press-releases/royal-mail/royal-mail-announces-last-recommended-posting-dates-for-christmas/",
+          "checked": "2026-12-04"
+        },
+        {
+          "service": "1st Class",
+          "lastDate": "2026-12-21",
+          "appliesTo": "cards_letters",
+          "quote": "For 1st Class mail, it’s Monday 21 December.",
+          "sourceUrl": "https://www.internationaldistributionservices.com/en/press-centre/press-releases/royal-mail/royal-mail-announces-last-recommended-posting-dates-for-christmas/",
+          "checked": "2026-12-04",
+          "conflict": "The same release's Notes to Editors table lists \"1st Class\" under Saturday 19 December. Headline key points and body say Monday 21 December."
+        },
+        {
+          "service": "1st Class Signed For",
+          "lastDate": "2026-12-19",
+          "appliesTo": "cards_letters",
+          "quote": "Notes to Editors, Last recommended posting dates — Saturday 19 December: 1st Class, 1st Class Signed For, Royal Mail Tracked 48®",
+          "sourceUrl": "https://www.internationaldistributionservices.com/en/press-centre/press-releases/royal-mail/royal-mail-announces-last-recommended-posting-dates-for-christmas/",
+          "checked": "2026-12-04"
+        },
+        {
+          "service": "Royal Mail Tracked 48",
+          "lastDate": "2026-12-19",
+          "appliesTo": "mail_and_parcels",
+          "quote": "For Royal Mail Tracked 48, it’s Saturday 19 December.",
+          "sourceUrl": "https://www.internationaldistributionservices.com/en/press-centre/press-releases/royal-mail/royal-mail-announces-last-recommended-posting-dates-for-christmas/",
+          "checked": "2026-12-04"
+        },
+        {
+          "service": "Royal Mail Tracked 24",
+          "lastDate": "2026-12-21",
+          "appliesTo": "mail_and_parcels",
+          "quote": "For Royal Mail Tracked 24 the last recommended posting date is Monday 21 December",
+          "sourceUrl": "https://www.internationaldistributionservices.com/en/press-centre/press-releases/royal-mail/royal-mail-announces-last-recommended-posting-dates-for-christmas/",
+          "checked": "2026-12-04"
+        },
+        {
+          "service": "Special Delivery Guaranteed",
+          "lastDate": "2026-12-23",
+          "appliesTo": "mail_and_parcels",
+          "quote": "for Special Delivery Guaranteed it’s Wednesday 23 December.",
+          "sourceUrl": "https://www.internationaldistributionservices.com/en/press-centre/press-releases/royal-mail/royal-mail-announces-last-recommended-posting-dates-for-christmas/",
+          "checked": "2026-12-04"
+        }
+      ],
+      "international": [],
+      "parcelOnly": [],
+      "notes": [
+        "Source is the official Royal Mail press release (27 October 2026) on the parent group's press centre.",
+        "https://www.royalmail.com/christmas/last-posting-dates returned HTTP 403 and was not read. The press release is UK-only: INTERNATIONAL dates (USA, Canada, Europe etc.) are not found as of 2026-12-04. The owner can read the royalmail.com page in a browser.",
+        "The release's 1st Class inconsistency (19 vs 21 December) should be checked on royalmail.com before publishing a 1st Class date."
+      ]
+    },
+    {
+      "country": "CA",
+      "operator": "Canada Post",
+      "status": "verified",
+      "sourceUrl": "https://www.canadapost-postescanada.ca/cpc/en/our-company/holiday-sending-guidelines.page",
+      "checked": "2026-12-04",
+      "readVia": "direct",
+      "domestic": [
+        {
+          "service": "Cards within Canada — Local",
+          "lastDate": "2026-12-22",
+          "appliesTo": "cards_letters",
+          "quote": "When to send cards and packages within Canada, Sending cards — Local: Send by December 22",
+          "sourceUrl": "https://www.canadapost-postescanada.ca/cpc/en/our-company/holiday-sending-guidelines.page",
+          "checked": "2026-12-04"
+        },
+        {
+          "service": "Cards within Canada — Regional",
+          "lastDate": "2026-12-21",
+          "appliesTo": "cards_letters",
+          "quote": "When to send cards and packages within Canada, Sending cards — Regional: Send by December 21",
+          "sourceUrl": "https://www.canadapost-postescanada.ca/cpc/en/our-company/holiday-sending-guidelines.page",
+          "checked": "2026-12-04"
+        },
+        {
+          "service": "Cards within Canada — National",
+          "lastDate": "2026-12-18",
+          "appliesTo": "cards_letters",
+          "quote": "When to send cards and packages within Canada, Sending cards — National: Send by December 18",
+          "sourceUrl": "https://www.canadapost-postescanada.ca/cpc/en/our-company/holiday-sending-guidelines.page",
+          "checked": "2026-12-04"
+        }
+      ],
+      "international": [
+        {
+          "to": "USA",
+          "service": "Cards (Sending cards tab)",
+          "lastDate": "2026-12-11",
+          "appliesTo": "cards_letters",
+          "quote": "When to send international cards and packages, Sending cards — USA | Send by: 11-Dec",
+          "sourceUrl": "https://www.canadapost-postescanada.ca/cpc/en/our-company/holiday-sending-guidelines.page",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Africa",
+          "service": "Cards (Sending cards tab)",
+          "lastDate": "2026-12-03",
+          "appliesTo": "cards_letters",
+          "quote": "When to send international cards and packages, Sending cards — Africa | Send by: 03-Dec",
+          "sourceUrl": "https://www.canadapost-postescanada.ca/cpc/en/our-company/holiday-sending-guidelines.page",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Asia",
+          "service": "Cards (Sending cards tab)",
+          "lastDate": "2026-12-09",
+          "appliesTo": "cards_letters",
+          "quote": "When to send international cards and packages, Sending cards — Asia | Send by: 09-Dec",
+          "sourceUrl": "https://www.canadapost-postescanada.ca/cpc/en/our-company/holiday-sending-guidelines.page",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Australia",
+          "service": "Cards (Sending cards tab)",
+          "lastDate": "2026-12-09",
+          "appliesTo": "cards_letters",
+          "quote": "When to send international cards and packages, Sending cards — Australia | Send by: 09-Dec",
+          "sourceUrl": "https://www.canadapost-postescanada.ca/cpc/en/our-company/holiday-sending-guidelines.page",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Central/South America and Caribbean",
+          "service": "Cards (Sending cards tab)",
+          "lastDate": "2026-12-03",
+          "appliesTo": "cards_letters",
+          "quote": "When to send international cards and packages, Sending cards — Central/South America and Caribbean | Send by: 03-Dec",
+          "sourceUrl": "https://www.canadapost-postescanada.ca/cpc/en/our-company/holiday-sending-guidelines.page",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "China",
+          "service": "Cards (Sending cards tab)",
+          "lastDate": "2026-12-09",
+          "appliesTo": "cards_letters",
+          "quote": "When to send international cards and packages, Sending cards — China | Send by: 09-Dec",
+          "sourceUrl": "https://www.canadapost-postescanada.ca/cpc/en/our-company/holiday-sending-guidelines.page",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Europe",
+          "service": "Cards (Sending cards tab)",
+          "lastDate": "2026-12-09",
+          "appliesTo": "cards_letters",
+          "quote": "When to send international cards and packages, Sending cards — Europe | Send by: 09-Dec",
+          "sourceUrl": "https://www.canadapost-postescanada.ca/cpc/en/our-company/holiday-sending-guidelines.page",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "France",
+          "service": "Cards (Sending cards tab)",
+          "lastDate": "2026-12-11",
+          "appliesTo": "cards_letters",
+          "quote": "When to send international cards and packages, Sending cards — France | Send by: 11-Dec",
+          "sourceUrl": "https://www.canadapost-postescanada.ca/cpc/en/our-company/holiday-sending-guidelines.page",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Germany",
+          "service": "Cards (Sending cards tab)",
+          "lastDate": "2026-12-11",
+          "appliesTo": "cards_letters",
+          "quote": "When to send international cards and packages, Sending cards — Germany | Send by: 11-Dec",
+          "sourceUrl": "https://www.canadapost-postescanada.ca/cpc/en/our-company/holiday-sending-guidelines.page",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "India",
+          "service": "Cards (Sending cards tab)",
+          "lastDate": "2026-12-09",
+          "appliesTo": "cards_letters",
+          "quote": "When to send international cards and packages, Sending cards — India | Send by: 09-Dec",
+          "sourceUrl": "https://www.canadapost-postescanada.ca/cpc/en/our-company/holiday-sending-guidelines.page",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Japan",
+          "service": "Cards (Sending cards tab)",
+          "lastDate": "2026-12-11",
+          "appliesTo": "cards_letters",
+          "quote": "When to send international cards and packages, Sending cards — Japan | Send by: 11-Dec",
+          "sourceUrl": "https://www.canadapost-postescanada.ca/cpc/en/our-company/holiday-sending-guidelines.page",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Middle East",
+          "service": "Cards (Sending cards tab)",
+          "lastDate": "2026-12-09",
+          "appliesTo": "cards_letters",
+          "quote": "When to send international cards and packages, Sending cards — Middle East | Send by: 09-Dec",
+          "sourceUrl": "https://www.canadapost-postescanada.ca/cpc/en/our-company/holiday-sending-guidelines.page",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Netherlands",
+          "service": "Cards (Sending cards tab)",
+          "lastDate": "2026-12-11",
+          "appliesTo": "cards_letters",
+          "quote": "When to send international cards and packages, Sending cards — Netherlands | Send by: 11-Dec",
+          "sourceUrl": "https://www.canadapost-postescanada.ca/cpc/en/our-company/holiday-sending-guidelines.page",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "New Zealand",
+          "service": "Cards (Sending cards tab)",
+          "lastDate": "2026-12-09",
+          "appliesTo": "cards_letters",
+          "quote": "When to send international cards and packages, Sending cards — New Zealand | Send by: 09-Dec",
+          "sourceUrl": "https://www.canadapost-postescanada.ca/cpc/en/our-company/holiday-sending-guidelines.page",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Switzerland",
+          "service": "Cards (Sending cards tab)",
+          "lastDate": "2026-12-11",
+          "appliesTo": "cards_letters",
+          "quote": "When to send international cards and packages, Sending cards — Switzerland | Send by: 11-Dec",
+          "sourceUrl": "https://www.canadapost-postescanada.ca/cpc/en/our-company/holiday-sending-guidelines.page",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "United Kingdom",
+          "service": "Cards (Sending cards tab)",
+          "lastDate": "2026-12-11",
+          "appliesTo": "cards_letters",
+          "quote": "When to send international cards and packages, Sending cards — United Kingdom | Send by: 11-Dec",
+          "sourceUrl": "https://www.canadapost-postescanada.ca/cpc/en/our-company/holiday-sending-guidelines.page",
+          "checked": "2026-12-04"
+        }
+      ],
+      "parcelOnly": [
+        {
+          "service": "Priority — Local zone",
+          "lastDate": "2026-12-23",
+          "appliesTo": "parcels",
+          "quote": "Sending packages — Local Zone | Priority: December 23",
+          "sourceUrl": "https://www.canadapost-postescanada.ca/cpc/en/our-company/holiday-sending-guidelines.page",
+          "checked": "2026-12-04"
+        },
+        {
+          "service": "Priority — Regional zone",
+          "lastDate": "2026-12-23",
+          "appliesTo": "parcels",
+          "quote": "Sending packages — Regional Zone | Priority: December 23",
+          "sourceUrl": "https://www.canadapost-postescanada.ca/cpc/en/our-company/holiday-sending-guidelines.page",
+          "checked": "2026-12-04"
+        },
+        {
+          "service": "Priority — National zone",
+          "lastDate": "2026-12-23",
+          "appliesTo": "parcels",
+          "quote": "Sending packages — National Zone | Priority: December 23",
+          "sourceUrl": "https://www.canadapost-postescanada.ca/cpc/en/our-company/holiday-sending-guidelines.page",
+          "checked": "2026-12-04"
+        },
+        {
+          "service": "Xpresspost — Local zone",
+          "lastDate": "2026-12-23",
+          "appliesTo": "parcels",
+          "quote": "Sending packages — Local Zone | Xpresspost: December 23",
+          "sourceUrl": "https://www.canadapost-postescanada.ca/cpc/en/our-company/holiday-sending-guidelines.page",
+          "checked": "2026-12-04"
+        },
+        {
+          "service": "Xpresspost — Regional zone",
+          "lastDate": "2026-12-22",
+          "appliesTo": "parcels",
+          "quote": "Sending packages — Regional Zone | Xpresspost: December 22",
+          "sourceUrl": "https://www.canadapost-postescanada.ca/cpc/en/our-company/holiday-sending-guidelines.page",
+          "checked": "2026-12-04"
+        },
+        {
+          "service": "Xpresspost — National zone",
+          "lastDate": "2026-12-22",
+          "appliesTo": "parcels",
+          "quote": "Sending packages — National Zone | Xpresspost: December 22",
+          "sourceUrl": "https://www.canadapost-postescanada.ca/cpc/en/our-company/holiday-sending-guidelines.page",
+          "checked": "2026-12-04"
+        },
+        {
+          "service": "Expedited Parcel or flat rate box — Local zone",
+          "lastDate": "2026-12-22",
+          "appliesTo": "parcels",
+          "quote": "Sending packages — Local Zone | Expedited Parcel or flat rate box: December 22",
+          "sourceUrl": "https://www.canadapost-postescanada.ca/cpc/en/our-company/holiday-sending-guidelines.page",
+          "checked": "2026-12-04"
+        },
+        {
+          "service": "Expedited Parcel or flat rate box — Regional zone",
+          "lastDate": "2026-12-18",
+          "appliesTo": "parcels",
+          "quote": "Sending packages — Regional Zone | Expedited Parcel or flat rate box: December 18",
+          "sourceUrl": "https://www.canadapost-postescanada.ca/cpc/en/our-company/holiday-sending-guidelines.page",
+          "checked": "2026-12-04"
+        },
+        {
+          "service": "Expedited Parcel or flat rate box — National zone",
+          "lastDate": "2026-12-14",
+          "appliesTo": "parcels",
+          "quote": "Sending packages — National Zone | Expedited Parcel or flat rate box: December 14",
+          "sourceUrl": "https://www.canadapost-postescanada.ca/cpc/en/our-company/holiday-sending-guidelines.page",
+          "checked": "2026-12-04"
+        },
+        {
+          "service": "Regular Parcel — Local zone",
+          "lastDate": "2026-12-21",
+          "appliesTo": "parcels",
+          "quote": "Sending packages — Local Zone | Regular Parcel: December 21",
+          "sourceUrl": "https://www.canadapost-postescanada.ca/cpc/en/our-company/holiday-sending-guidelines.page",
+          "checked": "2026-12-04"
+        },
+        {
+          "service": "Regular Parcel — Regional zone",
+          "lastDate": "2026-12-16",
+          "appliesTo": "parcels",
+          "quote": "Sending packages — Regional Zone | Regular Parcel: December 16",
+          "sourceUrl": "https://www.canadapost-postescanada.ca/cpc/en/our-company/holiday-sending-guidelines.page",
+          "checked": "2026-12-04"
+        },
+        {
+          "service": "Regular Parcel — National zone",
+          "lastDate": "2026-12-10",
+          "appliesTo": "parcels",
+          "quote": "Sending packages — National Zone | Regular Parcel: December 10",
+          "sourceUrl": "https://www.canadapost-postescanada.ca/cpc/en/our-company/holiday-sending-guidelines.page",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "USA",
+          "service": "Xpresspost USA",
+          "lastDate": "2026-12-17",
+          "appliesTo": "parcels",
+          "quote": "Sending packages — USA | Xpresspost USA: 17-Dec",
+          "sourceUrl": "https://www.canadapost-postescanada.ca/cpc/en/our-company/holiday-sending-guidelines.page",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "USA",
+          "service": "Expedited Parcel USA",
+          "lastDate": "2026-12-14",
+          "appliesTo": "parcels",
+          "quote": "Sending packages — USA | Expedited Parcel USA: 14-Dec",
+          "sourceUrl": "https://www.canadapost-postescanada.ca/cpc/en/our-company/holiday-sending-guidelines.page",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "USA",
+          "service": "Tracked Packet/Small Packet (USA)",
+          "lastDate": "2026-12-11",
+          "appliesTo": "parcels",
+          "quote": "Sending packages — USA | Tracked Packet/Small Packet (USA): 11-Dec",
+          "sourceUrl": "https://www.canadapost-postescanada.ca/cpc/en/our-company/holiday-sending-guidelines.page",
+          "checked": "2026-12-04"
+        }
+      ],
+      "notes": [
+        "Page \"Plan your holiday sending / Guidelines for sending your holiday cards and packages\", marked October 2026. The card tables are the ones under the \"Sending cards\" tab.",
+        "Page footnote: \"Dates are between major urban centres and are dependent on origin and destination. Exceptions apply in some areas.\"",
+        "International parcel dates beyond the USA (Xpresspost International, Tracked Packet) are on the page but not transcribed here.",
+        "Companion release (12 Nov 2026): https://www.canadapost-postescanada.ca/cpc/en/our-company/news-and-media/corporate-news/news-release/2026-11-12-canadas-holiday-delivery-network-is-ready-for-canadians"
+      ]
+    },
+    {
+      "country": "AU",
+      "operator": "Australia Post",
+      "status": "verified",
+      "sourceUrl": "https://auspost.com.au/christmas",
+      "checked": "2026-12-04",
+      "readVia": "direct",
+      "domestic": [
+        {
+          "service": "Regular Post, cards and letters — same state (metro)",
+          "lastDate": "2026-12-21",
+          "appliesTo": "cards_letters",
+          "quote": "Cards and letters — Destination | Regular Post (to/from metro locations): Same state | 21 December 2026",
+          "sourceUrl": "https://auspost.com.au/christmas",
+          "checked": "2026-12-04"
+        },
+        {
+          "service": "Regular Post, cards and letters — interstate (metro)",
+          "lastDate": "2026-12-18",
+          "appliesTo": "cards_letters",
+          "quote": "Cards and letters — Destination | Regular Post (to/from metro locations): Interstate | 18 December 2026",
+          "sourceUrl": "https://auspost.com.au/christmas",
+          "checked": "2026-12-04"
+        }
+      ],
+      "international": [
+        {
+          "to": "New Zealand",
+          "service": "Courier parcels & letters",
+          "lastDate": "2026-12-17",
+          "appliesTo": "letters_special_service",
+          "quote": "Sending parcels overseas — New Zealand | Courier parcels & letters: 17 December 2026",
+          "sourceUrl": "https://auspost.com.au/christmas",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "New Zealand",
+          "service": "Express parcels & letters",
+          "lastDate": "2026-12-15",
+          "appliesTo": "letters_special_service",
+          "quote": "Sending parcels overseas — New Zealand | Express parcels & letters: 15 December 2026",
+          "sourceUrl": "https://auspost.com.au/christmas",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "New Zealand",
+          "service": "Standard parcels",
+          "lastDate": "2026-12-09",
+          "appliesTo": "parcels",
+          "quote": "Sending parcels overseas — New Zealand | Standard parcels: 9 December 2026",
+          "sourceUrl": "https://auspost.com.au/christmas",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "New Zealand",
+          "service": "Economy Air parcels & International Post Registered letters",
+          "lastDate": "2026-12-02",
+          "appliesTo": "letters_special_service",
+          "quote": "Sending parcels overseas — New Zealand | Economy Air parcels & International Post Registered letters: 2 December 2026",
+          "sourceUrl": "https://auspost.com.au/christmas",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "USA",
+          "service": "Courier parcels & letters",
+          "lastDate": "2026-12-17",
+          "appliesTo": "letters_special_service",
+          "quote": "Sending parcels overseas — USA | Courier parcels & letters: 17 December 2026",
+          "sourceUrl": "https://auspost.com.au/christmas",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "USA",
+          "service": "Express parcels & letters",
+          "lastDate": "2026-12-11",
+          "appliesTo": "letters_special_service",
+          "quote": "Sending parcels overseas — USA | Express parcels & letters: 11 December 2026",
+          "sourceUrl": "https://auspost.com.au/christmas",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "USA",
+          "service": "Standard parcels",
+          "lastDate": "2026-12-07",
+          "appliesTo": "parcels",
+          "quote": "Sending parcels overseas — USA | Standard parcels: 7 December 2026",
+          "sourceUrl": "https://auspost.com.au/christmas",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "USA",
+          "service": "Economy Air parcels & International Post Registered letters",
+          "lastDate": "2026-11-30",
+          "appliesTo": "letters_special_service",
+          "quote": "Sending parcels overseas — USA | Economy Air parcels & International Post Registered letters: 30 November 2026",
+          "sourceUrl": "https://auspost.com.au/christmas",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Canada",
+          "service": "Courier parcels & letters",
+          "lastDate": "2026-12-17",
+          "appliesTo": "letters_special_service",
+          "quote": "Sending parcels overseas — Canada | Courier parcels & letters: 17 December 2026",
+          "sourceUrl": "https://auspost.com.au/christmas",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Canada",
+          "service": "Express parcels & letters",
+          "lastDate": "2026-12-14",
+          "appliesTo": "letters_special_service",
+          "quote": "Sending parcels overseas — Canada | Express parcels & letters: 14 December 2026",
+          "sourceUrl": "https://auspost.com.au/christmas",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Canada",
+          "service": "Standard parcels",
+          "lastDate": "2026-12-08",
+          "appliesTo": "parcels",
+          "quote": "Sending parcels overseas — Canada | Standard parcels: 8 December 2026",
+          "sourceUrl": "https://auspost.com.au/christmas",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Canada",
+          "service": "Economy Air parcels & International Post Registered letters",
+          "lastDate": "2026-12-01",
+          "appliesTo": "letters_special_service",
+          "quote": "Sending parcels overseas — Canada | Economy Air parcels & International Post Registered letters: 1 December 2026",
+          "sourceUrl": "https://auspost.com.au/christmas",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "UK",
+          "service": "Courier parcels & letters",
+          "lastDate": "2026-12-17",
+          "appliesTo": "letters_special_service",
+          "quote": "Sending parcels overseas — UK | Courier parcels & letters: 17 December 2026",
+          "sourceUrl": "https://auspost.com.au/christmas",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "UK",
+          "service": "Express parcels & letters",
+          "lastDate": "2026-12-15",
+          "appliesTo": "letters_special_service",
+          "quote": "Sending parcels overseas — UK | Express parcels & letters: 15 December 2026",
+          "sourceUrl": "https://auspost.com.au/christmas",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "UK",
+          "service": "Standard parcels",
+          "lastDate": "2026-12-11",
+          "appliesTo": "parcels",
+          "quote": "Sending parcels overseas — UK | Standard parcels: 11 December 2026",
+          "sourceUrl": "https://auspost.com.au/christmas",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "UK",
+          "service": "Economy Air parcels & International Post Registered letters",
+          "lastDate": "2026-12-04",
+          "appliesTo": "letters_special_service",
+          "quote": "Sending parcels overseas — UK | Economy Air parcels & International Post Registered letters: 4 December 2026",
+          "sourceUrl": "https://auspost.com.au/christmas",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Major European destinations",
+          "service": "Courier parcels & letters",
+          "lastDate": "2026-12-15",
+          "appliesTo": "letters_special_service",
+          "quote": "Sending parcels overseas — Major European destinations | Courier parcels & letters: 15 December 2026",
+          "sourceUrl": "https://auspost.com.au/christmas",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Major European destinations",
+          "service": "Express parcels & letters",
+          "lastDate": "2026-12-14",
+          "appliesTo": "letters_special_service",
+          "quote": "Sending parcels overseas — Major European destinations | Express parcels & letters: 14 December 2026",
+          "sourceUrl": "https://auspost.com.au/christmas",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Major European destinations",
+          "service": "Standard parcels",
+          "lastDate": "2026-12-11",
+          "appliesTo": "parcels",
+          "quote": "Sending parcels overseas — Major European destinations | Standard parcels: 11 December 2026",
+          "sourceUrl": "https://auspost.com.au/christmas",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Major European destinations",
+          "service": "Economy Air parcels & International Post Registered letters",
+          "lastDate": "2026-12-04",
+          "appliesTo": "letters_special_service",
+          "quote": "Sending parcels overseas — Major European destinations | Economy Air parcels & International Post Registered letters: 4 December 2026",
+          "sourceUrl": "https://auspost.com.au/christmas",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "China",
+          "service": "Courier parcels & letters",
+          "lastDate": "2026-12-15",
+          "appliesTo": "letters_special_service",
+          "quote": "Sending parcels overseas — China | Courier parcels & letters: 15 December 2026",
+          "sourceUrl": "https://auspost.com.au/christmas",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "China",
+          "service": "Express parcels & letters",
+          "lastDate": "2026-12-08",
+          "appliesTo": "letters_special_service",
+          "quote": "Sending parcels overseas — China | Express parcels & letters: 8 December 2026",
+          "sourceUrl": "https://auspost.com.au/christmas",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "China",
+          "service": "Standard parcels",
+          "lastDate": "2026-12-04",
+          "appliesTo": "parcels",
+          "quote": "Sending parcels overseas — China | Standard parcels: 4 December 2026",
+          "sourceUrl": "https://auspost.com.au/christmas",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "China",
+          "service": "Economy Air parcels & International Post Registered letters",
+          "lastDate": "2026-11-27",
+          "appliesTo": "letters_special_service",
+          "quote": "Sending parcels overseas — China | Economy Air parcels & International Post Registered letters: 27 November 2026",
+          "sourceUrl": "https://auspost.com.au/christmas",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "East/Southeast Asia",
+          "service": "Courier parcels & letters",
+          "lastDate": "2026-12-15",
+          "appliesTo": "letters_special_service",
+          "quote": "Sending parcels overseas — East/Southeast Asia | Courier parcels & letters: 15 December 2026",
+          "sourceUrl": "https://auspost.com.au/christmas",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "East/Southeast Asia",
+          "service": "Express parcels & letters",
+          "lastDate": "2026-12-11",
+          "appliesTo": "letters_special_service",
+          "quote": "Sending parcels overseas — East/Southeast Asia | Express parcels & letters: 11 December 2026",
+          "sourceUrl": "https://auspost.com.au/christmas",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "East/Southeast Asia",
+          "service": "Standard parcels",
+          "lastDate": "2026-12-07",
+          "appliesTo": "parcels",
+          "quote": "Sending parcels overseas — East/Southeast Asia | Standard parcels: 7 December 2026",
+          "sourceUrl": "https://auspost.com.au/christmas",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "East/Southeast Asia",
+          "service": "Economy Air parcels & International Post Registered letters",
+          "lastDate": "2026-11-30",
+          "appliesTo": "letters_special_service",
+          "quote": "Sending parcels overseas — East/Southeast Asia | Economy Air parcels & International Post Registered letters: 30 November 2026",
+          "sourceUrl": "https://auspost.com.au/christmas",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Rest of world",
+          "service": "Express parcels & letters",
+          "lastDate": "2026-12-04",
+          "appliesTo": "letters_special_service",
+          "quote": "Sending parcels overseas — Rest of world | Express parcels & letters: 4 December 2026",
+          "sourceUrl": "https://auspost.com.au/christmas",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Rest of world",
+          "service": "Standard parcels",
+          "lastDate": "2026-12-01",
+          "appliesTo": "parcels",
+          "quote": "Sending parcels overseas — Rest of world | Standard parcels: 1 December 2026",
+          "sourceUrl": "https://auspost.com.au/christmas",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Rest of world",
+          "service": "Economy Air parcels & International Post Registered letters",
+          "lastDate": "2026-11-24",
+          "appliesTo": "letters_special_service",
+          "quote": "Sending parcels overseas — Rest of world | Economy Air parcels & International Post Registered letters: 24 November 2026",
+          "sourceUrl": "https://auspost.com.au/christmas",
+          "checked": "2026-12-04"
+        }
+      ],
+      "parcelOnly": [],
+      "notes": [
+        "There is no column for ordinary (unregistered, economy) international letters or cards. Letters appear only under Courier, Express and \"International Post Registered letters\". The column heading carries footnote 2: \"Greeting cards must be enclosed in a sealed envelope and clearly marked “Card Only”...\" — that does not by itself state a date for stamped cards.",
+        "Page notes: items from SA, Tas and NT should add 2 business days (Express) or 5 business days (Standard and Economy) to international dates; estimates are between metro destinations.",
+        "Domestic parcel tables (Parcel Post by state pair, Express Post) and letter dates for Norfolk, Lord Howe, Christmas and Cocos Islands are on the page but not transcribed."
+      ]
+    },
+    {
+      "country": "NZ",
+      "operator": "NZ Post",
+      "status": "verified",
+      "sourceUrl": "https://www.nzpost.co.nz/personal/christmas-sending-dates-2026",
+      "checked": "2026-12-04",
+      "readVia": "direct",
+      "domestic": [
+        {
+          "service": "Domestic mail",
+          "lastDate": "2026-12-17",
+          "appliesTo": "cards_letters",
+          "quote": "Shipping within NZ — We recommend you send by: Domestic mail | Thursday 17 December",
+          "sourceUrl": "https://www.nzpost.co.nz/business/key-sending-dates-2026",
+          "checked": "2026-12-04"
+        },
+        {
+          "service": "Economy",
+          "lastDate": "2026-12-18",
+          "appliesTo": "unspecified",
+          "quote": "Sending cut-off dates — New Zealand | Economy: Friday 18 December",
+          "sourceUrl": "https://www.nzpost.co.nz/personal/christmas-sending-dates-2026",
+          "checked": "2026-12-04"
+        },
+        {
+          "service": "Courier",
+          "lastDate": "2026-12-22",
+          "appliesTo": "unspecified",
+          "quote": "Sending cut-off dates — New Zealand | Courier: Tuesday 22 December",
+          "sourceUrl": "https://www.nzpost.co.nz/personal/christmas-sending-dates-2026",
+          "checked": "2026-12-04"
+        }
+      ],
+      "international": [
+        {
+          "to": "Australia",
+          "service": "Economy",
+          "lastDate": "2026-12-09",
+          "appliesTo": "unspecified",
+          "quote": "Sending cut-off dates — Australia | Economy: Wednesday 9 December",
+          "sourceUrl": "https://www.nzpost.co.nz/personal/christmas-sending-dates-2026",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Australia",
+          "service": "Courier",
+          "lastDate": "2026-12-14",
+          "appliesTo": "unspecified",
+          "quote": "Sending cut-off dates — Australia | Courier: Monday 14 December",
+          "sourceUrl": "https://www.nzpost.co.nz/personal/christmas-sending-dates-2026",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Australia",
+          "service": "Express",
+          "lastDate": "2026-12-17",
+          "appliesTo": "unspecified",
+          "quote": "Sending cut-off dates — Australia | Express: Thursday 17 December",
+          "sourceUrl": "https://www.nzpost.co.nz/personal/christmas-sending-dates-2026",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "United States",
+          "service": "Economy",
+          "lastDate": "2026-12-07",
+          "appliesTo": "unspecified",
+          "quote": "Sending cut-off dates — United States | Economy: Monday 7 December",
+          "sourceUrl": "https://www.nzpost.co.nz/personal/christmas-sending-dates-2026",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "United States",
+          "service": "Courier",
+          "lastDate": "2026-12-14",
+          "appliesTo": "unspecified",
+          "quote": "Sending cut-off dates — United States | Courier: Monday 14 December",
+          "sourceUrl": "https://www.nzpost.co.nz/personal/christmas-sending-dates-2026",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "United States",
+          "service": "Express",
+          "lastDate": "2026-12-16",
+          "appliesTo": "unspecified",
+          "quote": "Sending cut-off dates — United States | Express: Wednesday 16 December",
+          "sourceUrl": "https://www.nzpost.co.nz/personal/christmas-sending-dates-2026",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "South Pacific",
+          "service": "Economy",
+          "lastDate": "2026-12-04",
+          "appliesTo": "unspecified",
+          "quote": "Sending cut-off dates — South Pacific | Economy: Friday 4 December",
+          "sourceUrl": "https://www.nzpost.co.nz/personal/christmas-sending-dates-2026",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "South Pacific",
+          "service": "Courier",
+          "lastDate": "2026-12-11",
+          "appliesTo": "unspecified",
+          "quote": "Sending cut-off dates — South Pacific | Courier: Friday 11 December",
+          "sourceUrl": "https://www.nzpost.co.nz/personal/christmas-sending-dates-2026",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "South Pacific",
+          "service": "Express",
+          "lastDate": "2026-12-15",
+          "appliesTo": "unspecified",
+          "quote": "Sending cut-off dates — South Pacific | Express: Tuesday 15 December",
+          "sourceUrl": "https://www.nzpost.co.nz/personal/christmas-sending-dates-2026",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Asia, Canada, Europe, UK",
+          "service": "Economy",
+          "lastDate": "2026-12-01",
+          "appliesTo": "unspecified",
+          "quote": "Sending cut-off dates — Asia, Canada, Europe, UK | Economy: Tuesday 1 December",
+          "sourceUrl": "https://www.nzpost.co.nz/personal/christmas-sending-dates-2026",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Asia, Canada, Europe, UK",
+          "service": "Courier",
+          "lastDate": "2026-12-08",
+          "appliesTo": "unspecified",
+          "quote": "Sending cut-off dates — Asia, Canada, Europe, UK | Courier: Tuesday 8 December",
+          "sourceUrl": "https://www.nzpost.co.nz/personal/christmas-sending-dates-2026",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Asia, Canada, Europe, UK",
+          "service": "Express",
+          "lastDate": "2026-12-11",
+          "appliesTo": "unspecified",
+          "quote": "Sending cut-off dates — Asia, Canada, Europe, UK | Express: Friday 11 December",
+          "sourceUrl": "https://www.nzpost.co.nz/personal/christmas-sending-dates-2026",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Rest of the world",
+          "service": "Economy",
+          "lastDate": "2026-11-24",
+          "appliesTo": "unspecified",
+          "quote": "Sending cut-off dates — Rest of the world | Economy: Tuesday 24 November",
+          "sourceUrl": "https://www.nzpost.co.nz/personal/christmas-sending-dates-2026",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Rest of the world",
+          "service": "Courier",
+          "lastDate": "2026-12-04",
+          "appliesTo": "unspecified",
+          "quote": "Sending cut-off dates — Rest of the world | Courier: Friday 4 December",
+          "sourceUrl": "https://www.nzpost.co.nz/personal/christmas-sending-dates-2026",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Rest of the world",
+          "service": "Express",
+          "lastDate": "2026-12-09",
+          "appliesTo": "unspecified",
+          "quote": "Sending cut-off dates — Rest of the world | Express: Wednesday 9 December",
+          "sourceUrl": "https://www.nzpost.co.nz/personal/christmas-sending-dates-2026",
+          "checked": "2026-12-04"
+        }
+      ],
+      "parcelOnly": [],
+      "notes": [
+        "Personal page: \"These dates are correct as of 1 October 2026, but may change due to unforeseen service impacts.\" Its intro says \"Send your Christmas cards and presents before our recommended cut-off dates\", but the table does not separate letters from parcels.",
+        "Use \"Domestic mail: Thursday 17 December\" (business page) for NZ cards; the personal page's Economy date is a day later.",
+        "The business page gives different, region-by-region dates to Australia (e.g. Economy 4–11 December).",
+        "https://www.nzpost.co.nz/personal/christmas-sending-cutoff-dates returned HTTP 403 and was not read."
+      ]
+    },
+    {
+      "country": "IE",
+      "operator": "An Post",
+      "status": "verified",
+      "sourceUrl": "https://www.anpost.com/Post-Parcels/Christmas/christmas-postal-dates",
+      "checked": "2026-12-04",
+      "readVia": "web-fetch",
+      "domestic": [
+        {
+          "service": "Standard Post Letters/Large Envelopes",
+          "lastDate": "2026-12-21",
+          "appliesTo": "cards_letters",
+          "quote": "Christmas Last Postal Dates 2026+ — Standard Post Letters/Large Envelopes | Republic of Ireland: Dec 21",
+          "sourceUrl": "https://www.anpost.com/Post-Parcels/Christmas/christmas-postal-dates",
+          "checked": "2026-12-04"
+        },
+        {
+          "service": "Registered Post Letters/Large Envelopes",
+          "lastDate": "2026-12-21",
+          "appliesTo": "letters_special_service",
+          "quote": "Christmas Last Postal Dates 2026+ — Registered Post Letters/Large Envelopes | Republic of Ireland: Dec 21",
+          "sourceUrl": "https://www.anpost.com/Post-Parcels/Christmas/christmas-postal-dates",
+          "checked": "2026-12-04"
+        },
+        {
+          "service": "Express Post Letters/Large Envelopes",
+          "lastDate": "2026-12-21",
+          "appliesTo": "letters_special_service",
+          "quote": "Christmas Last Postal Dates 2026+ — Express Post Letters/Large Envelopes | Republic of Ireland: Dec 21",
+          "sourceUrl": "https://www.anpost.com/Post-Parcels/Christmas/christmas-postal-dates",
+          "checked": "2026-12-04"
+        }
+      ],
+      "international": [
+        {
+          "to": "Northern Ireland",
+          "service": "Standard Post Letters/Large Envelopes",
+          "lastDate": "2026-12-18",
+          "appliesTo": "cards_letters",
+          "quote": "Christmas Last Postal Dates 2026+ — Standard Post Letters/Large Envelopes | Northern Ireland: Dec 18",
+          "sourceUrl": "https://www.anpost.com/Post-Parcels/Christmas/christmas-postal-dates",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Great Britain",
+          "service": "Standard Post Letters/Large Envelopes",
+          "lastDate": "2026-12-17",
+          "appliesTo": "cards_letters",
+          "quote": "Christmas Last Postal Dates 2026+ — Standard Post Letters/Large Envelopes | Great Britain: Dec 17",
+          "sourceUrl": "https://www.anpost.com/Post-Parcels/Christmas/christmas-postal-dates",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Rest of Europe",
+          "service": "Standard Post Letters/Large Envelopes",
+          "lastDate": "2026-12-17",
+          "appliesTo": "cards_letters",
+          "quote": "Christmas Last Postal Dates 2026+ — Standard Post Letters/Large Envelopes | Rest of Europe: Dec 17",
+          "sourceUrl": "https://www.anpost.com/Post-Parcels/Christmas/christmas-postal-dates",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "USA",
+          "service": "Standard Post Letters/Large Envelopes",
+          "lastDate": "2026-12-11",
+          "appliesTo": "cards_letters",
+          "quote": "Christmas Last Postal Dates 2026+ — Standard Post Letters/Large Envelopes | USA: Dec 11",
+          "sourceUrl": "https://www.anpost.com/Post-Parcels/Christmas/christmas-postal-dates",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Rest of the World",
+          "service": "Standard Post Letters/Large Envelopes",
+          "lastDate": "2026-12-07",
+          "appliesTo": "cards_letters",
+          "quote": "Christmas Last Postal Dates 2026+ — Standard Post Letters/Large Envelopes | Rest of the World: Dec 07",
+          "sourceUrl": "https://www.anpost.com/Post-Parcels/Christmas/christmas-postal-dates",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Northern Ireland",
+          "service": "Registered Post Letters/Large Envelopes",
+          "lastDate": "2026-12-18",
+          "appliesTo": "letters_special_service",
+          "quote": "Christmas Last Postal Dates 2026+ — Registered Post Letters/Large Envelopes | Northern Ireland: Dec 18",
+          "sourceUrl": "https://www.anpost.com/Post-Parcels/Christmas/christmas-postal-dates",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Great Britain",
+          "service": "Registered Post Letters/Large Envelopes",
+          "lastDate": "2026-12-18",
+          "appliesTo": "letters_special_service",
+          "quote": "Christmas Last Postal Dates 2026+ — Registered Post Letters/Large Envelopes | Great Britain: Dec 18",
+          "sourceUrl": "https://www.anpost.com/Post-Parcels/Christmas/christmas-postal-dates",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Rest of Europe",
+          "service": "Registered Post Letters/Large Envelopes",
+          "lastDate": "2026-12-17",
+          "appliesTo": "letters_special_service",
+          "quote": "Christmas Last Postal Dates 2026+ — Registered Post Letters/Large Envelopes | Rest of Europe: Dec 17",
+          "sourceUrl": "https://www.anpost.com/Post-Parcels/Christmas/christmas-postal-dates",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "USA",
+          "service": "Registered Post Letters/Large Envelopes",
+          "lastDate": "2026-12-08",
+          "appliesTo": "letters_special_service",
+          "quote": "Christmas Last Postal Dates 2026+ — Registered Post Letters/Large Envelopes | USA: Dec 08",
+          "sourceUrl": "https://www.anpost.com/Post-Parcels/Christmas/christmas-postal-dates",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Rest of the World",
+          "service": "Registered Post Letters/Large Envelopes",
+          "lastDate": "2026-12-08",
+          "appliesTo": "letters_special_service",
+          "quote": "Christmas Last Postal Dates 2026+ — Registered Post Letters/Large Envelopes | Rest of the World: Dec 08",
+          "sourceUrl": "https://www.anpost.com/Post-Parcels/Christmas/christmas-postal-dates",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Northern Ireland",
+          "service": "Express Post Letters/Large Envelopes",
+          "lastDate": "2026-12-18",
+          "appliesTo": "letters_special_service",
+          "quote": "Christmas Last Postal Dates 2026+ — Express Post Letters/Large Envelopes | Northern Ireland: Dec 18",
+          "sourceUrl": "https://www.anpost.com/Post-Parcels/Christmas/christmas-postal-dates",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Great Britain",
+          "service": "Express Post Letters/Large Envelopes",
+          "lastDate": "2026-12-18",
+          "appliesTo": "letters_special_service",
+          "quote": "Christmas Last Postal Dates 2026+ — Express Post Letters/Large Envelopes | Great Britain: Dec 18",
+          "sourceUrl": "https://www.anpost.com/Post-Parcels/Christmas/christmas-postal-dates",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Rest of Europe",
+          "service": "Express Post Letters/Large Envelopes",
+          "lastDate": "2026-12-17",
+          "appliesTo": "letters_special_service",
+          "quote": "Christmas Last Postal Dates 2026+ — Express Post Letters/Large Envelopes | Rest of Europe: Dec 17",
+          "sourceUrl": "https://www.anpost.com/Post-Parcels/Christmas/christmas-postal-dates",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "USA",
+          "service": "Express Post Letters/Large Envelopes",
+          "lastDate": "2026-12-10",
+          "appliesTo": "letters_special_service",
+          "quote": "Christmas Last Postal Dates 2026+ — Express Post Letters/Large Envelopes | USA: Dec 10",
+          "sourceUrl": "https://www.anpost.com/Post-Parcels/Christmas/christmas-postal-dates",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Rest of the World",
+          "service": "Express Post Letters/Large Envelopes",
+          "lastDate": "2026-12-08",
+          "appliesTo": "letters_special_service",
+          "quote": "Christmas Last Postal Dates 2026+ — Express Post Letters/Large Envelopes | Rest of the World: Dec 08",
+          "sourceUrl": "https://www.anpost.com/Post-Parcels/Christmas/christmas-postal-dates",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Great Britain",
+          "service": "International Courier Service",
+          "lastDate": "2026-12-22",
+          "appliesTo": "mail_and_parcels",
+          "quote": "Christmas Last Postal Dates 2026+ — International Courier Service** | Great Britain: Dec 22",
+          "sourceUrl": "https://www.anpost.com/Post-Parcels/Christmas/christmas-postal-dates",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Rest of Europe",
+          "service": "International Courier Service",
+          "lastDate": "2026-12-22",
+          "appliesTo": "mail_and_parcels",
+          "quote": "Christmas Last Postal Dates 2026+ — International Courier Service** | Rest of Europe: Dec 22",
+          "sourceUrl": "https://www.anpost.com/Post-Parcels/Christmas/christmas-postal-dates",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "USA",
+          "service": "International Courier Service",
+          "lastDate": "2026-12-21",
+          "appliesTo": "mail_and_parcels",
+          "quote": "Christmas Last Postal Dates 2026+ — International Courier Service** | USA: Dec 21",
+          "sourceUrl": "https://www.anpost.com/Post-Parcels/Christmas/christmas-postal-dates",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Rest of the World",
+          "service": "International Courier Service",
+          "lastDate": "2026-12-18",
+          "appliesTo": "mail_and_parcels",
+          "quote": "Christmas Last Postal Dates 2026+ — International Courier Service** | Rest of the World: Dec 18",
+          "sourceUrl": "https://www.anpost.com/Post-Parcels/Christmas/christmas-postal-dates",
+          "checked": "2026-12-04"
+        }
+      ],
+      "parcelOnly": [
+        {
+          "service": "Standard Post Parcels",
+          "lastDate": "2026-12-18",
+          "appliesTo": "parcels",
+          "quote": "Christmas Last Postal Dates 2026+ — Standard Post Parcels | Republic of Ireland: Dec 18",
+          "sourceUrl": "https://www.anpost.com/Post-Parcels/Christmas/christmas-postal-dates",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Northern Ireland",
+          "service": "Standard Post Parcels",
+          "lastDate": "2026-12-18",
+          "appliesTo": "parcels",
+          "quote": "Christmas Last Postal Dates 2026+ — Standard Post Parcels | Northern Ireland: Dec 18",
+          "sourceUrl": "https://www.anpost.com/Post-Parcels/Christmas/christmas-postal-dates",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Great Britain",
+          "service": "Standard Post Parcels",
+          "lastDate": "2026-12-17",
+          "appliesTo": "parcels",
+          "quote": "Christmas Last Postal Dates 2026+ — Standard Post Parcels | Great Britain: Dec 17",
+          "sourceUrl": "https://www.anpost.com/Post-Parcels/Christmas/christmas-postal-dates",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Rest of Europe",
+          "service": "Standard Post Parcels",
+          "lastDate": "2026-12-17",
+          "appliesTo": "parcels",
+          "quote": "Christmas Last Postal Dates 2026+ — Standard Post Parcels | Rest of Europe: Dec 17",
+          "sourceUrl": "https://www.anpost.com/Post-Parcels/Christmas/christmas-postal-dates",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "USA",
+          "service": "Standard Post Parcels",
+          "lastDate": "2026-12-08",
+          "appliesTo": "parcels",
+          "quote": "Christmas Last Postal Dates 2026+ — Standard Post Parcels | USA: Dec 08",
+          "sourceUrl": "https://www.anpost.com/Post-Parcels/Christmas/christmas-postal-dates",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Rest of the World",
+          "service": "Standard Post Parcels",
+          "lastDate": "2026-12-08",
+          "appliesTo": "parcels",
+          "quote": "Christmas Last Postal Dates 2026+ — Standard Post Parcels | Rest of the World: Dec 08",
+          "sourceUrl": "https://www.anpost.com/Post-Parcels/Christmas/christmas-postal-dates",
+          "checked": "2026-12-04"
+        }
+      ],
+      "notes": [
+        "Page footnote: \"+ Last Posting Dates may be subject to change.\" Courier footnote: only available at selected Post Offices.",
+        "No separate Canada column.",
+        "Read through the web-fetch tool (a direct download hit bot protection), so table cells were transcribed by that tool; spot-check once in a browser."
+      ]
+    },
+    {
+      "country": "DE",
+      "operator": "Deutsche Post",
+      "status": "verified",
+      "sourceUrl": "https://www.deutschepost.de/de/w/weihnachtspost.html",
+      "checked": "2026-12-04",
+      "readVia": "direct",
+      "domestic": [
+        {
+          "service": "Briefe und Postkarten (letters and postcards)",
+          "lastDate": "2026-12-21",
+          "appliesTo": "cards_letters",
+          "quote": "Weihnachtsbriefe: Briefe und Postkarten: Montag, der 21.12.2026",
+          "sourceUrl": "https://www.deutschepost.de/de/w/weihnachtspost.html",
+          "checked": "2026-12-04"
+        },
+        {
+          "service": "Einschreiben (registered)",
+          "lastDate": "2026-12-22",
+          "appliesTo": "letters_special_service",
+          "quote": "Einschreiben: Dienstag, der 22.12.2026",
+          "sourceUrl": "https://www.deutschepost.de/de/w/weihnachtspost.html",
+          "checked": "2026-12-04"
+        },
+        {
+          "service": "Express Sendungen",
+          "lastDate": "2026-12-22",
+          "appliesTo": "mail_and_parcels",
+          "quote": "Express Sendungen: Dienstag, der 22.12.2026 (bis zur jeweiligen Versandschlusszeit)",
+          "sourceUrl": "https://www.deutschepost.de/de/w/weihnachtspost.html",
+          "checked": "2026-12-04"
+        }
+      ],
+      "international": [
+        {
+          "to": "Europe",
+          "service": "Briefe und Postkarten",
+          "lastDate": "2026-12-09",
+          "appliesTo": "cards_letters",
+          "quote": "Weihnachtsbriefe und Postkarten: in europäische Länder: Mittwoch, der 09.12.2026",
+          "sourceUrl": "https://www.deutschepost.de/de/w/weihnachtspost.html",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Outside Europe",
+          "service": "Briefe und Postkarten",
+          "lastDate": "2026-11-25",
+          "appliesTo": "cards_letters",
+          "quote": "Weihnachtsbriefe und Postkarten: außerhalb Europas: Mittwoch, der 25.11.2026",
+          "sourceUrl": "https://www.deutschepost.de/de/w/weihnachtspost.html",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Europe",
+          "service": "Express Sendungen",
+          "lastDate": "2026-12-22",
+          "appliesTo": "mail_and_parcels",
+          "quote": "Express Sendungen: Europäische Länder: Dienstag, der 22.12.2026 (bis zur jeweiligen Versandschlusszeit)",
+          "sourceUrl": "https://www.deutschepost.de/de/w/weihnachtspost.html",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Outside Europe",
+          "service": "Express Sendungen",
+          "lastDate": "2026-12-18",
+          "appliesTo": "mail_and_parcels",
+          "quote": "Express Sendungen: Außerhalb Europas: Freitag, der 18.12.2026 (bis zur jeweiligen Versandschlusszeit)",
+          "sourceUrl": "https://www.deutschepost.de/de/w/weihnachtspost.html",
+          "checked": "2026-12-04"
+        }
+      ],
+      "parcelOnly": [
+        {
+          "service": "Weihnachtspakete",
+          "lastDate": "2026-12-21",
+          "appliesTo": "parcels",
+          "quote": "Termine nationaler Versand — Weihnachtspakete: Montag, der 21.12.2026",
+          "sourceUrl": "https://www.deutschepost.de/de/w/weihnachtspost.html",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Neighbouring countries",
+          "service": "Weihnachtspakete",
+          "lastDate": "2026-12-17",
+          "appliesTo": "parcels",
+          "quote": "Weihnachtspakete: in Nachbarländer: Donnerstag, der 17.12.2026",
+          "sourceUrl": "https://www.deutschepost.de/de/w/weihnachtspost.html",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Other European countries",
+          "service": "Weihnachtspakete",
+          "lastDate": "2026-12-14",
+          "appliesTo": "parcels",
+          "quote": "Weihnachtspakete: in sonstige europäische Länder: Montag, der 14.12.2026",
+          "sourceUrl": "https://www.deutschepost.de/de/w/weihnachtspost.html",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Outside Europe",
+          "service": "Weihnachtspakete",
+          "lastDate": "2026-11-26",
+          "appliesTo": "parcels",
+          "quote": "Weihnachtspakete: außerhalb Europas: Donnerstag, der 26.11.2026",
+          "sourceUrl": "https://www.deutschepost.de/de/w/weihnachtspost.html",
+          "checked": "2026-12-04"
+        }
+      ],
+      "notes": [
+        "Footnote 1 (domestic letters): send 1–2 days earlier to islands.",
+        "The DHL Group press release of 30 Oct 2026 (group.dhl.com) timed out and was not read."
+      ]
+    },
+    {
+      "country": "NL",
+      "operator": "PostNL",
+      "status": "not_found",
+      "sourceUrl": "https://www.postnl.nl/advies-bij-versturen-buitenland/kerstperiode/",
+      "checked": "2026-12-04",
+      "readVia": "direct",
+      "domestic": [],
+      "international": [],
+      "parcelOnly": [],
+      "notes": [
+        "Not found as of 2026-12-04: no 2026 last posting date for cards or letters, domestic or international.",
+        "postnl.nl pages (kerstperiode, decemberzegels, feestdagen) timed out or dropped the connection.",
+        "Read on newsroom.postnl.nl: the 11 Nov 2026 release (https://newsroom.postnl.nl/nl-NL/274324-postnl-klaar-voor-de-drukste-periode-van-het-jaar/) says \"Voor post is maandag 21 december een extra bezorgdag\" and \"Ook voor kerstpost geldt het advies om deze op tijd te versturen\", with no posting deadline; its infographic and the 9 Nov decemberzegels release gave none either."
+      ]
+    },
+    {
+      "country": "FR",
+      "operator": "La Poste",
+      "status": "parcels_only",
+      "sourceUrl": "https://www.colissimo.entreprise.laposte.fr/actualite/peak-period-2026-colissimo-vous-accompagne-au-rythme-des-fetes",
+      "checked": "2026-12-04",
+      "readVia": "direct",
+      "domestic": [],
+      "international": [],
+      "parcelOnly": [
+        {
+          "service": "Colissimo, livraison en J+2 (France)",
+          "lastDate": "2026-12-21",
+          "appliesTo": "parcels",
+          "quote": "Noël 2026 : pensez aux dates limites de dépôt — Pour une livraison en J+2 : Lundi 21 décembre 2026",
+          "sourceUrl": "https://www.colissimo.entreprise.laposte.fr/actualite/peak-period-2026-colissimo-vous-accompagne-au-rythme-des-fetes",
+          "checked": "2026-12-04"
+        },
+        {
+          "service": "Colissimo, livraison en J+1 (France)",
+          "lastDate": "2026-12-22",
+          "appliesTo": "parcels",
+          "quote": "Pour une livraison en J+1 : Mardi 22 décembre 2026",
+          "sourceUrl": "https://www.colissimo.entreprise.laposte.fr/actualite/peak-period-2026-colissimo-vous-accompagne-au-rythme-des-fetes",
+          "checked": "2026-12-04"
+        },
+        {
+          "service": "Colissimo, livraison en J (France)",
+          "lastDate": "2026-12-23",
+          "appliesTo": "parcels",
+          "quote": "Pour une livraison en J : Mercredi 23 décembre 2026",
+          "sourceUrl": "https://www.colissimo.entreprise.laposte.fr/actualite/peak-period-2026-colissimo-vous-accompagne-au-rythme-des-fetes",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "New Caledonia, French Polynesia, Saint-Pierre-et-Miquelon, Saint-Martin",
+          "service": "Colissimo (deposit in mainland France)",
+          "lastDate": "2026-12-09",
+          "appliesTo": "parcels",
+          "quote": "Date limite de dépôt en métropole: Mercredi 9 décembre 2026",
+          "sourceUrl": "https://www.colissimo.entreprise.laposte.fr/actualite/peak-period-2026-colissimo-vous-accompagne-au-rythme-des-fetes",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Mayotte, French Guiana",
+          "service": "Colissimo (deposit in mainland France)",
+          "lastDate": "2026-12-11",
+          "appliesTo": "parcels",
+          "quote": "Date limite de dépôt en métropole: Vendredi 11 décembre 2026",
+          "sourceUrl": "https://www.colissimo.entreprise.laposte.fr/actualite/peak-period-2026-colissimo-vous-accompagne-au-rythme-des-fetes",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Guadeloupe, Martinique, Réunion",
+          "service": "Colissimo (deposit in mainland France)",
+          "lastDate": "2026-12-15",
+          "appliesTo": "parcels",
+          "quote": "Date limite de dépôt en métropole: Mardi 15 décembre 2026",
+          "sourceUrl": "https://www.colissimo.entreprise.laposte.fr/actualite/peak-period-2026-colissimo-vous-accompagne-au-rythme-des-fetes",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Rest of world, military (SPID)",
+          "service": "Colissimo (deposit in mainland France)",
+          "lastDate": "2026-12-09",
+          "appliesTo": "parcels",
+          "quote": "Date limite de dépôt en métropole: Mercredi 9 décembre 2026",
+          "sourceUrl": "https://www.colissimo.entreprise.laposte.fr/actualite/peak-period-2026-colissimo-vous-accompagne-au-rythme-des-fetes",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Canada, China, Japan, South Korea, Thailand, Hong Kong, Singapore, Vietnam",
+          "service": "Colissimo (deposit in mainland France)",
+          "lastDate": "2026-12-11",
+          "appliesTo": "parcels",
+          "quote": "Date limite de dépôt en métropole: Vendredi 11 décembre 2026",
+          "sourceUrl": "https://www.colissimo.entreprise.laposte.fr/actualite/peak-period-2026-colissimo-vous-accompagne-au-rythme-des-fetes",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Bulgaria, Cyprus, Estonia, Greece, Latvia, Norway, Slovenia",
+          "service": "Colissimo (deposit in mainland France)",
+          "lastDate": "2026-12-15",
+          "appliesTo": "parcels",
+          "quote": "Date limite de dépôt en métropole: Mardi 15 décembre 2026",
+          "sourceUrl": "https://www.colissimo.entreprise.laposte.fr/actualite/peak-period-2026-colissimo-vous-accompagne-au-rythme-des-fetes",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "USA, Czechia, Spanish and Portuguese islands, Finland, Hungary, Ireland, Lithuania, Malta, Poland, Romania, Slovakia",
+          "service": "Colissimo (deposit in mainland France)",
+          "lastDate": "2026-12-16",
+          "appliesTo": "parcels",
+          "quote": "Date limite de dépôt en métropole: Mercredi 16 décembre 2026",
+          "sourceUrl": "https://www.colissimo.entreprise.laposte.fr/actualite/peak-period-2026-colissimo-vous-accompagne-au-rythme-des-fetes",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Austria, Switzerland, Denmark, Portugal, Croatia, Iceland, Italy, Netherlands, Sweden",
+          "service": "Colissimo (deposit in mainland France)",
+          "lastDate": "2026-12-17",
+          "appliesTo": "parcels",
+          "quote": "Date limite de dépôt en métropole: Jeudi 17 décembre 2026",
+          "sourceUrl": "https://www.colissimo.entreprise.laposte.fr/actualite/peak-period-2026-colissimo-vous-accompagne-au-rythme-des-fetes",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Germany, Belgium, Luxembourg, Spain, United Kingdom",
+          "service": "Colissimo (deposit in mainland France)",
+          "lastDate": "2026-12-18",
+          "appliesTo": "parcels",
+          "quote": "Date limite de dépôt en métropole: Vendredi 18 décembre 2026",
+          "sourceUrl": "https://www.colissimo.entreprise.laposte.fr/actualite/peak-period-2026-colissimo-vous-accompagne-au-rythme-des-fetes",
+          "checked": "2026-12-04"
+        }
+      ],
+      "notes": [
+        "Letters/cards: not found as of 2026-12-04. Only Colissimo (parcel) dates, on La Poste's business site. Never show these as card deadlines.",
+        "https://www.laposte.fr/noel returned 404."
+      ]
+    },
+    {
+      "country": "PL",
+      "operator": "Poczta Polska",
+      "status": "not_found",
+      "sourceUrl": "https://media.poczta-polska.pl/",
+      "checked": "2026-12-04",
+      "readVia": "direct",
+      "domestic": [],
+      "international": [],
+      "parcelOnly": [],
+      "notes": [
+        "Not found as of 2026-12-04: no 2026 Christmas posting dates for cards or letters, domestic or international.",
+        "The \"Uwaga, ważne terminy!\" release (https://media.poczta-polska.pl/releases/uwaga-wazne-terminy-sprawdz-kiedy-wyslac-prezenty-by-dotarly-pod-choinke) is dated 17.12.2025 and is about parcels: do not use it.",
+        "swieta.poczta-polska.pl showed no date in the downloaded text."
+      ]
+    },
+    {
+      "country": "BE",
+      "operator": "bpost",
+      "status": "not_found",
+      "sourceUrl": "https://www.bpost.be/en/changes-bpost-services",
+      "checked": "2026-12-04",
+      "readVia": "direct",
+      "domestic": [],
+      "international": [],
+      "parcelOnly": [],
+      "notes": [
+        "Not found as of 2026-12-04. Checked the changes-to-services page, the greeting-cards page, site search results and the press site (press.bpost.be redirects to press.bnode.com)."
+      ]
+    },
+    {
+      "country": "CH",
+      "operator": "Swiss Post",
+      "status": "verified",
+      "sourceUrl": "https://www.post.ch/en/sending-parcels/sending-mail/christmas-mailing-deadlines",
+      "checked": "2026-12-04",
+      "readVia": "direct",
+      "domestic": [
+        {
+          "service": "A Mail (letters)",
+          "lastDate": "2026-12-23",
+          "appliesTo": "cards_letters",
+          "quote": "Christmas mailing deadlines, Switzerland — A Mail; PostPac Priority | Letters: 23.12.2026",
+          "sourceUrl": "https://www.post.ch/en/sending-parcels/sending-mail/christmas-mailing-deadlines",
+          "checked": "2026-12-04"
+        },
+        {
+          "service": "B Mail (letters)",
+          "lastDate": "2026-12-21",
+          "appliesTo": "cards_letters",
+          "quote": "Christmas mailing deadlines, Switzerland — B Mail; PostPac Economy | Letters: 21.12.2026",
+          "sourceUrl": "https://www.post.ch/en/sending-parcels/sending-mail/christmas-mailing-deadlines",
+          "checked": "2026-12-04"
+        }
+      ],
+      "international": [
+        {
+          "to": "Europe",
+          "service": "International documents and small goods",
+          "lastDate": "2026-12-08",
+          "appliesTo": "cards_letters",
+          "quote": "Abroad — International documents and small goods | Europe: 08.12.2026",
+          "sourceUrl": "https://www.post.ch/en/sending-parcels/sending-mail/christmas-mailing-deadlines",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Other countries",
+          "service": "International documents and small goods",
+          "lastDate": "2026-12-01",
+          "appliesTo": "cards_letters",
+          "quote": "Abroad — International documents and small goods | other countries: 01.12.2026",
+          "sourceUrl": "https://www.post.ch/en/sending-parcels/sending-mail/christmas-mailing-deadlines",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Europe",
+          "service": "URGENT documents",
+          "lastDate": "2026-12-11",
+          "appliesTo": "letters_special_service",
+          "quote": "Abroad — URGENT documents | Europe: 11.12.2026",
+          "sourceUrl": "https://www.post.ch/en/sending-parcels/sending-mail/christmas-mailing-deadlines",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Other countries",
+          "service": "URGENT documents",
+          "lastDate": "2026-12-09",
+          "appliesTo": "letters_special_service",
+          "quote": "Abroad — URGENT documents | other countries: 09.12.2026",
+          "sourceUrl": "https://www.post.ch/en/sending-parcels/sending-mail/christmas-mailing-deadlines",
+          "checked": "2026-12-04"
+        }
+      ],
+      "parcelOnly": [
+        {
+          "service": "PostPac Priority",
+          "lastDate": "2026-12-23",
+          "appliesTo": "parcels",
+          "quote": "Switzerland — A Mail; PostPac Priority | Parcels: 23.12.2026 (page recommends posting by Tuesday, 22 December 2026)",
+          "sourceUrl": "https://www.post.ch/en/sending-parcels/sending-mail/christmas-mailing-deadlines",
+          "checked": "2026-12-04"
+        },
+        {
+          "service": "PostPac Economy",
+          "lastDate": "2026-12-22",
+          "appliesTo": "parcels",
+          "quote": "Switzerland — B Mail; PostPac Economy | Parcels: 22.12.2026",
+          "sourceUrl": "https://www.post.ch/en/sending-parcels/sending-mail/christmas-mailing-deadlines",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Europe",
+          "service": "URGENT small goods",
+          "lastDate": "2026-12-10",
+          "appliesTo": "parcels",
+          "quote": "Abroad — URGENT small goods | Europe: 10.12.2026",
+          "sourceUrl": "https://www.post.ch/en/sending-parcels/sending-mail/christmas-mailing-deadlines",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Other countries",
+          "service": "URGENT small goods",
+          "lastDate": "2026-12-08",
+          "appliesTo": "parcels",
+          "quote": "Abroad — URGENT small goods | other countries: 08.12.2026",
+          "sourceUrl": "https://www.post.ch/en/sending-parcels/sending-mail/christmas-mailing-deadlines",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Europe",
+          "service": "PostPac International",
+          "lastDate": "2026-12-01",
+          "appliesTo": "parcels",
+          "quote": "Abroad — PostPac International | Europe: 01.12.2026",
+          "sourceUrl": "https://www.post.ch/en/sending-parcels/sending-mail/christmas-mailing-deadlines",
+          "checked": "2026-12-04"
+        },
+        {
+          "to": "Other countries",
+          "service": "PostPac International",
+          "lastDate": "2026-11-24",
+          "appliesTo": "parcels",
+          "quote": "Abroad — PostPac International | other countries: 24.11.2026",
+          "sourceUrl": "https://www.post.ch/en/sending-parcels/sending-mail/christmas-mailing-deadlines",
+          "checked": "2026-12-04"
+        }
+      ],
+      "notes": [
+        "The row is labelled \"Documents and small goods\" / \"International documents and small goods\"; it is the ordinary-letter row, though the page does not use the word \"cards\".",
+        "URGENT footnote: delivery times apply only to conurbations and business centres."
+      ]
+    },
+    {
+      "country": "AT",
+      "operator": "Österreichische Post",
+      "status": "not_found",
+      "sourceUrl": "https://www.post.at/p/c/geschenkpaket",
+      "checked": "2026-12-04",
+      "readVia": "direct",
+      "domestic": [],
+      "international": [],
+      "parcelOnly": [],
+      "notes": [
+        "Not found as of 2026-12-04: no 2026 last posting date for letters or cards.",
+        "The 23.12.2026 date on the page above belongs to the \"Team Christkind\" charity gift-parcel campaign; it is not a mail deadline."
+      ]
+    },
+    {
+      "country": "SE",
+      "operator": "PostNord Sverige",
+      "status": "partial",
+      "sourceUrl": "https://news.cision.com/se/postnord-sverige/r/dromde-om-att-illustrera-frimarken-som-barn---nu-gor-hon-arets-julmotiv,c4420370",
+      "checked": "2026-12-04",
+      "readVia": "direct",
+      "domestic": [
+        {
+          "service": "Christmas greetings franked with julfrimärke (Christmas stamp)",
+          "lastDate": "2026-12-15",
+          "appliesTo": "cards_letters",
+          "quote": "Julhälsningar med julfrimärke behöver postas senast den 15 december för att hinna fram före jul.",
+          "sourceUrl": "https://news.cision.com/se/postnord-sverige/r/dromde-om-att-illustrera-frimarken-som-barn---nu-gor-hon-arets-julmotiv,c4420370",
+          "checked": "2026-12-04"
+        }
+      ],
+      "international": [],
+      "parcelOnly": [],
+      "notes": [
+        "Source: PostNord Sverige's own press release on Cision, published 5 Nov 2026.",
+        "postnord.se returned HTTP 403: dates for ordinary domestic stamps, international mail and parcels are not found as of 2026-12-04."
+      ]
+    },
+    {
+      "country": "DK",
+      "operator": "PostNord Danmark",
+      "status": "not_found",
+      "sourceUrl": "https://www.postnord.dk/jul/",
+      "checked": "2026-12-04",
+      "readVia": "direct",
+      "domestic": [],
+      "international": [],
+      "parcelOnly": [],
+      "notes": [
+        "Not found as of 2026-12-04: postnord.dk returned HTTP 403.",
+        "Secondary search results say PostNord stopped delivering letters in Denmark at the start of 2026 (not verified on an official page). Check that before building a Danish card-deadline page around PostNord."
+      ]
+    },
+    {
+      "country": "ES",
+      "operator": "Correos",
+      "status": "verified",
+      "sourceUrl": "https://www.correos.es/es/es/actualidad/2026/este-ano-escribe-la-felicitacion-en-lugar-de-reenviarla",
+      "checked": "2026-12-04",
+      "readVia": "direct",
+      "domestic": [
+        {
+          "service": "Christmas postcards",
+          "lastDate": "2026-12-14",
+          "appliesTo": "cards_letters",
+          "quote": "Fechas límite para que tus postales de Navidad lleguen a tiempo — Dentro de España: antes del lunes 14 de diciembre.",
+          "sourceUrl": "https://www.correos.es/es/es/actualidad/2026/este-ano-escribe-la-felicitacion-en-lugar-de-reenviarla",
+          "checked": "2026-12-04",
+          "wording": "before"
+        }
+      ],
+      "international": [
+        {
+          "to": "Europe",
+          "service": "Christmas postcards",
+          "lastDate": "2026-12-09",
+          "appliesTo": "cards_letters",
+          "quote": "Fechas límite para que tus postales de Navidad lleguen a tiempo — A Europa: antes del miércoles 9 de diciembre.",
+          "sourceUrl": "https://www.correos.es/es/es/actualidad/2026/este-ano-escribe-la-felicitacion-en-lugar-de-reenviarla",
+          "checked": "2026-12-04",
+          "wording": "before"
+        },
+        {
+          "to": "Rest of world",
+          "service": "Christmas postcards",
+          "lastDate": "2026-12-01",
+          "appliesTo": "cards_letters",
+          "quote": "Fechas límite para que tus postales de Navidad lleguen a tiempo — Al resto del mundo: antes del 1 de diciembre, y cuanto antes mejor si el destino es lejano.",
+          "sourceUrl": "https://www.correos.es/es/es/actualidad/2026/este-ano-escribe-la-felicitacion-en-lugar-de-reenviarla",
+          "checked": "2026-12-04",
+          "wording": "before"
+        }
+      ],
+      "parcelOnly": [],
+      "notes": [
+        "Article on correos.es dated 30 Nov 2026, by \"Equipo de Productos y Servicios de Correos\". The wording is \"antes del\" (before): write \"before 14 December\", not \"by\"."
+      ]
+    },
+    {
+      "country": "IT",
+      "operator": "Poste Italiane",
+      "status": "parcels_only",
+      "sourceUrl": "https://www.media.poste.it/75c06240-479e-4cbd-947d-b580b6c9f802/file/comunicazione-natale-retail-peak-period-2026",
+      "checked": "2026-12-04",
+      "readVia": "direct",
+      "domestic": [],
+      "international": [],
+      "parcelOnly": [
+        {
+          "service": "Invii standard (national)",
+          "lastDate": "2026-12-15",
+          "appliesTo": "parcels",
+          "quote": "Per le consegne entro Natale, affida gli invii standard entro il 15 dicembre 2026 e gli invii express entro il 16 dicembre 2026.",
+          "sourceUrl": "https://www.media.poste.it/75c06240-479e-4cbd-947d-b580b6c9f802/file/comunicazione-natale-retail-peak-period-2026",
+          "checked": "2026-12-04"
+        },
+        {
+          "service": "Invii express (national)",
+          "lastDate": "2026-12-16",
+          "appliesTo": "parcels",
+          "quote": "Per le consegne entro Natale, affida gli invii standard entro il 15 dicembre 2026 e gli invii express entro il 16 dicembre 2026.",
+          "sourceUrl": "https://www.media.poste.it/75c06240-479e-4cbd-947d-b580b6c9f802/file/comunicazione-natale-retail-peak-period-2026",
+          "checked": "2026-12-04"
+        }
+      ],
+      "notes": [
+        "Letters/cards: not found as of 2026-12-04. The PDF is about parcels (\"pacco\"). No international date: the operating calendar (https://www.media.poste.it/fe94bda9-5a0d-4ddc-8d79-be473187db07/file/calendario-operativo-peak-period-2026) only says to check delivery times on poste.it."
+      ]
+    },
+    {
+      "country": "PT",
+      "operator": "CTT",
+      "status": "not_found",
+      "sourceUrl": "https://www.ctt.pt/grupo-ctt/media/noticias/",
+      "checked": "2026-12-04",
+      "readVia": "direct",
+      "domestic": [],
+      "international": [],
+      "parcelOnly": [],
+      "notes": [
+        "Not found as of 2026-12-04. Checked the first news page, the help index and search."
+      ]
+    },
+    {
+      "country": "CZ",
+      "operator": "Česká pošta",
+      "status": "not_found",
+      "sourceUrl": "https://www.ceskaposta.cz/vanoce",
+      "checked": "2026-12-04",
+      "readVia": "direct",
+      "domestic": [],
+      "international": [],
+      "parcelOnly": [],
+      "notes": [
+        "Not found as of 2026-12-04. The Christmas page has the heading \"Kdy nejpozději poslat vánoční přání?\" but gives no date: \"Vánoční zásilky posílejte s předstihem. Doba doručení závisí na druhu služby a na tom, kam zásilku posíláte. Do zahraničí počítejte s delší cestou.\""
+      ]
+    }
+  ]
+}

@@ -112,3 +112,77 @@ describe("carrier deadline pages", () => {
     for (const guide of allGuides().filter((g) => g.kind === "deadlines" && g.path !== hub.path)) expect(hub.body).toContain(`(${guide.path})`);
   });
 });
+
+describe("comparison guides", () => {
+  it("lists every route with our computed price first among equals, and keeps the services that charge less", async () => {
+    const { ourOffer, cheaperThanUs, COMPARE_HUB_PATH } = await import("./compare");
+    const hub = guideFor(COMPARE_HUB_PATH)!;
+    for (const market of ["europe", "uk", "us", "world"] as const) expect(hub.body).toContain(`**${ourOffer(market).price}**`);
+    expect(ourOffer("europe").price).toBe(cardPriceTo("DE").price);
+    expect(ourOffer("uk").price).toBe(cardPriceTo("GB").price);
+    expect(ourOffer("us").price).toBe(cardPriceTo("US").price);
+    expect(cheaperThanUs("us")).toEqual(expect.arrayContaining(["Postcard.bot", "Postagram"]));
+    expect(cheaperThanUs("europe")).toContain("Touchnote membership");
+    expect(hub.body).toContain("Postcard.bot");
+    expect(hub.body).toContain("Cheaper than us on this route");
+  });
+
+  it("compares only like currencies and shows the difference", async () => {
+    const { versusOurs } = await import("./compare");
+    const base = { service: "X", product: "postcard", terms: "", source: { label: "", url: "https://x.test", checked: "2026-12-04" } } as const;
+    expect(versusOurs({ ...base, market: "europe", amount: 349, currency: "EUR" })).toBe("€0.24 more");
+    expect(versusOurs({ ...base, market: "europe", amount: 300, currency: "EUR" })).toBe("**€0.25 less**");
+    expect(versusOurs({ ...base, market: "us", amount: 349, currency: "USD" })).toBe("same as ours");
+    expect(versusOurs({ ...base, market: "world", amount: 300, currency: "USD" })).toBe("in US dollars, not compared");
+  });
+
+  it("never claims to be the cheapest, first or only", () => {
+    for (const guide of allGuides().filter((g) => g.kind === "compare")) {
+      const claims = [guide.description, guide.lead, guide.body, ...(guide.faq ?? []).map(([, a]) => a)].join("\n");
+      expect(claims, guide.path).not.toMatch(/cheapest|lowest price|the only|the first/i);
+    }
+  });
+
+  it("sources every competitor and stamp figure with a dated https link", async () => {
+    const { COMPETITOR_OFFERS } = await import("./competitor-prices");
+    const { STAMP_ROWS } = await import("./stamp-prices");
+    for (const source of [...COMPETITOR_OFFERS.map((o) => o.source), ...STAMP_ROWS.flatMap((r) => r.sources)]) {
+      expect(source.url).toMatch(/^https:\/\//);
+      expect(source.checked).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    }
+  });
+
+  it.each(["touchnote", "mypostcard", "moonpig"])("has a side-by-side page for %s", (slug) => {
+    const guide = guideFor(`/compare/${slug}`)!;
+    expect(guide.kind).toBe("compare");
+    expect(guide.body).toContain(`| One postcard to `);
+    expect(guide.body).toContain("may suit you better");
+    expect(guide.sources?.length).toBeGreaterThan(0);
+    expect(guideMarkdown(guide)).toContain("| --- |");
+  });
+
+  it("says where Touchnote's membership is cheaper and where MyPostcard costs the same", () => {
+    expect(guideFor("/compare/touchnote")!.faq![0][1]).toMatch(/membership works out lower, at about €3 a card to Europe, paid/);
+    expect(guideFor("/compare/mypostcard")!.faq![0][1]).toMatch(/The price is the same, \$3\.49 to the US/);
+  });
+
+  it("prints stamp prices in each operator's currency", async () => {
+    const { stampMoney, STAMP_PRICES_PATH } = await import("./compare");
+    expect(stampMoney(360, "GBP")).toBe("£3.60");
+    expect(stampMoney(1000, "PLN")).toMatch(/^10,00\s*zł$/);
+    const guide = guideFor(STAMP_PRICES_PATH)!;
+    expect(guide.lead).toContain("£3.60");
+    expect(guide.lead).toContain("€1.25");
+    expect(guide.body).toContain("| Poland | Poczta Polska |");
+  });
+});
+
+describe("membership rows", () => {
+  it("calls a membership within a few cents of our price about the same, not cheaper", async () => {
+    const { versusOurs, cheaperThanUs } = await import("./compare");
+    const base = { service: "X membership", product: "postcard", qualifier: "about", terms: "", source: { label: "", url: "https://x.test", checked: "2026-12-04" } } as const;
+    expect(versusOurs({ ...base, market: "uk", amount: 300, currency: "GBP" })).toBe("about the same");
+    expect(versusOurs({ ...base, market: "europe", amount: 300, currency: "EUR" })).toBe("**about €0.25 less**");
+    expect(cheaperThanUs("uk")).not.toContain("Touchnote membership");
+  });
+});
