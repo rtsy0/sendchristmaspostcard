@@ -25,6 +25,7 @@ const tstz = (name: string) => timestamp(name, { withTimezone: true, mode: "date
 /* ------------------------------------------------------------------ orders */
 
 export type OrderSweepClass = "dispatch" | "refund" | "tracking";
+export type PaymentMethod = "checkout" | "mpp";
 
 export const orders = pgTable(
   "orders",
@@ -52,6 +53,10 @@ export const orders = pgTable(
     checkoutAttemptedAt: tstz("checkout_attempted_at"),
     checkoutReconciledAt: tstz("checkout_reconciled_at"),
     stripePaymentIntentId: text("stripe_payment_intent_id"),
+    /** How the recorded PaymentIntent was paid: Stripe Checkout or a Machine Payments Protocol charge. */
+    paymentMethod: text("payment_method").$type<PaymentMethod>(),
+    /** Set before an MPP charge reaches Stripe and cleared once its outcome is known, so a lost result is reconciled. */
+    mppAttemptedAt: tstz("mpp_attempted_at"),
     stripeChargeRefunds: jsonb("stripe_charge_refunds").$type<Record<string, { amount: number; full: boolean }>>().notNull().default({}),
     stripeRefundRequestedIntentId: text("stripe_refund_requested_intent_id"),
     stripeRefundDisposition: text("stripe_refund_disposition").$type<"cancelled" | "rejected">(),
