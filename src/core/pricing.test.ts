@@ -103,10 +103,10 @@ describe("marginCheck", () => {
     }
   });
 
-  it("matches the worked example (EUR europe at 23% VAT ≈ €0.40)", () => {
+  it("matches the worked example (EUR europe at 23% VAT, EUR settlement ≈ €0.46)", () => {
     const row = marginCheck().find((r) => r.currency === "EUR" && r.zone === "europe")!;
-    expect(row.netEurCents).toBeGreaterThan(35);
-    expect(row.netEurCents).toBeLessThan(45);
+    expect(row.netEurCents).toBeGreaterThan(40);
+    expect(row.netEurCents).toBeLessThan(50);
   });
 });
 

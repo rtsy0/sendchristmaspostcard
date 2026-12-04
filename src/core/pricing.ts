@@ -86,7 +86,7 @@ export const STRIPE_FEE = {
   cardPercent: { EUR: 0.015, PLN: 0.015, CZK: 0.015, DKK: 0.015, SEK: 0.015, GBP: 0.025, USD: 0.0325, CHF: 0.0325 },
   taxPercent: 0.005,
   fxPercent: 0.02,
-  settlementCurrencies: ["PLN"],
+  settlementCurrencies: ["PLN", "EUR", "USD"],
   fixedEurCents: 23,
 } as const satisfies {
   cardPercent: Record<Currency, number>;
