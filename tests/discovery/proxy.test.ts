@@ -34,6 +34,23 @@ describe("discovery proxy", () => {
     expect(response.headers.get("link")).toContain('</.well-known/api-catalog>; rel="api-catalog"');
   });
 
+  it.each(["/legal/nope", "/designs/nope", "/docs/nope", "/mcp/nope", "/pricing/x", "/fr/wrong-slug"])(
+    "returns a real 404 for unknown two-segment page %s",
+    (path) => {
+      const response = proxy(new NextRequest(origin + path));
+      expect(response.status).toBe(404);
+      expect(response.headers.get("cache-control")).toBe("no-store");
+    },
+  );
+
+  it.each(["/legal/terms", "/docs/mcp", "/fr/cartes-de-noel", "/legal/terms.md", "/create/measure", "/api/v1/prices", "/.well-known/ard.json"])(
+    "does not 404 known path %s",
+    (path) => {
+      const response = proxy(new NextRequest(origin + path));
+      expect(response.status).not.toBe(404);
+    },
+  );
+
   it("keeps the query and method of unrelated requests on their normal path", () => {
     const response = proxy(new NextRequest(origin + "/api/v1/orders?test=true", {
       method: "POST",

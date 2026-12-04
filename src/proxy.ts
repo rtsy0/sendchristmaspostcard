@@ -56,17 +56,28 @@ function contentSecurityPolicy(nonce?: string) {
   ].join("; ");
 }
 
-const LOCALIZED_PATHS = new Set(LOCALIZED_ROUTES.map(({ lang, slug }) => `/${lang}/${slug}`));
+/** Every two-segment HTML page. Anything else of that shape would hit the `[lang]/[slug]` (or `docs/[kind]`) catch and,
+ *  with cacheComponents, stream a soft 404 with status 200, so the proxy answers it with a real 404 instead. */
+const KNOWN_TWO_SEGMENT_PAGES = new Set([
+  ...LOCALIZED_ROUTES.map(({ lang, slug }) => `/${lang}/${slug}`),
+  "/legal/imprint",
+  "/legal/privacy",
+  "/legal/terms",
+  "/docs/api",
+  "/docs/mcp",
+]);
+/** First segments whose two-segment paths are served by route handlers or have their own guard. */
+const TWO_SEGMENT_PASSTHROUGH = new Set(["api", "o", "admin", "create", "_next"]);
 
-/** `/xx/anything` is reserved for the localized landings; unknown pairs are real 404s (cacheComponents streams soft 404s). */
-function isUnknownLocalizedPath(pathname: string) {
-  const match = /^\/([a-z]{2})\/([^/]+)\/?$/.exec(pathname);
-  return Boolean(match) && !LOCALIZED_PATHS.has(`/${match![1]}/${match![2]}`);
+function isUnknownTwoSegmentPage(pathname: string) {
+  const match = /^\/([^/.]+)\/([^/.]+)\/?$/.exec(pathname);
+  if (!match || TWO_SEGMENT_PASSTHROUGH.has(match[1])) return false;
+  return !KNOWN_TWO_SEGMENT_PAGES.has(`/${match[1]}/${match[2]}`);
 }
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  if (isUnknownLocalizedPath(pathname)) {
+  if (isUnknownTwoSegmentPage(pathname)) {
     return new Response("# Not found\n\nThis page does not exist. Start at https://sendchristmaspostcard.com/ or read /llms.txt.\n", {
       status: 404,
       headers: { "Content-Type": "text/markdown; charset=utf-8", "Cache-Control": "no-store" },
