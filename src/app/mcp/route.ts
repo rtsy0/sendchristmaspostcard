@@ -25,7 +25,7 @@ async function handler(request: Request) {
   }
   const context: RequestContext = { ip: clientIp(request), surface: "mcp", idempotencyKey: request.headers.get("idempotency-key") ?? undefined };
   const handle = createMcpHandler((server) => registerPostcardTools(server, context), {
-    serverInfo: { name: "send-christmas-postcard", version: "1.0.0" },
+    serverInfo: { name: "send-christmas-postcard", version: "1.0.1" },
     instructions: MCP_INSTRUCTIONS,
   });
   if (request.method !== "POST") return handle(request);

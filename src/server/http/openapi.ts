@@ -60,7 +60,7 @@ const PaymentResult = z.object({ order: OrderViewSchema, receipt: z.string() });
 export function buildOpenApi() {
   return {
     openapi: "3.1.0",
-    info: { title: BRAND, version: "1.0.0", description: "Guest access with no API key. Keep order references and preview links private. An order reference carries the mode selected when it was prepared." },
+    info: { title: BRAND, version: "1.0.0", description: "Guest access with no API key. Keep order references and preview links private. An order reference carries the mode selected when it was prepared. Versioning: within v1 changes are additive only; a breaking change ships as /api/v2 with at least six months of overlap, and deprecated endpoints send Deprecation and Sunset headers. Policy: https://sendchristmaspostcard.com/docs/api#versioning-and-deprecation" },
     servers: [{ url: SITE_URL }],
     security: [],
     paths: {

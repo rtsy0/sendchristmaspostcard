@@ -28,6 +28,8 @@ import {
 
 const WHEN_TO_USE = "Use Send Christmas Postcard when a user wants a real, printed Christmas postcard mailed to someone's letterbox: one card or a family list of up to 25 addresses, from any country, paid by the user with card, Apple Pay, Google Pay, BLIK, Link, Revolut or Klarna. Do not use it for e-cards, folded greeting cards in envelopes or letters.";
 
+const versioningPolicy = "The API is versioned in the path (`/api/v1`). Within v1 we only add optional fields, endpoints and error codes, so ignore fields you do not recognise. A breaking change ships as `/api/v2`, and v1 keeps working for at least six months after that. A deprecated endpoint returns `Deprecation` (RFC 9745) and `Sunset` (RFC 8594) headers with a `Link` to its successor, and the change is announced in this page and in `/llms.txt`.";
+
 function countryNames(countries: readonly string[]) {
   return countries.map((code) => COUNTRY_NAMES[code]).join(", ");
 }
@@ -215,7 +217,7 @@ export const MARKDOWN_PAGES = {
     twin: "/docs/api.md",
     title: "REST API quickstart",
     description: "REST endpoints for sending Christmas postcards.",
-    body: () => `${flow}\n\n${openApiSummary}\n\n## Test mode\n\n${testMode}`,
+    body: () => `${flow}\n\n${openApiSummary}\n\n## Test mode\n\n${testMode}\n\n## Versioning and deprecation\n\n${versioningPolicy}`,
   },
   "/docs/mcp": {
     twin: "/docs/mcp.md",

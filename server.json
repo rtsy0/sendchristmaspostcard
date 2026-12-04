@@ -3,8 +3,17 @@
   "name": "com.sendchristmaspostcard/postcards",
   "title": "Send Christmas Postcard",
   "description": "Design, print and mail real Christmas postcards worldwide.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "websiteUrl": "https://sendchristmaspostcard.com",
+  "icons": [
+    {
+      "src": "https://sendchristmaspostcard.com/icon.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "512x512"
+      ]
+    }
+  ],
   "repository": {
     "url": "https://github.com/rtsy0/sendchristmaspostcard",
     "source": "github"
