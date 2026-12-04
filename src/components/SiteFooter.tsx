@@ -18,6 +18,8 @@ const COLUMNS = [
     title: "For AI agents",
     links: [
       { href: "/agents", label: "MCP, API & WebMCP" },
+      { href: "/docs/api", label: "API documentation" },
+      { href: "/docs/mcp", label: "MCP server docs" },
       { href: "/llms.txt", label: "llms.txt" },
       { href: "/openapi.json", label: "OpenAPI" },
     ],

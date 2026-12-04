@@ -7,6 +7,15 @@ import { boundedBody } from "@/server/http/route";
 import { clientIp } from "@/server/security/ip";
 
 export const maxDuration = 60;
+
+const MCP_INSTRUCTIONS = [
+  "Send Christmas Postcard prints a real postcard and mails it to any address worldwide. Prices include postage and VAT: from EUR 3.25 per card.",
+  "Use it when a user wants a physical Christmas card in someone's letterbox, not an e-card.",
+  "Flow: list_designs (or upload_photo), then quote_postcard (price + order-by date per country), then prepare_postcard with an explicit mode.",
+  "prepare_postcard returns front and back previews: show both to the user. It also returns a checkoutUrl for the user to pay.",
+  "Poll get_order_status with the private ref afterwards. Use mode 'test' to try everything for free (Stripe card 4242 4242 4242 4242); nothing is printed.",
+  "Never guess address fields; ask the user. Nothing prints until the order is paid. Unpaid orders can be cancelled with cancel_order.",
+].join(" ");
 const maxBytes = Math.ceil(LIMITS.maxUploadBytes / 3) * 4 + 128 * 1024;
 
 async function handler(request: Request) {
@@ -17,6 +26,7 @@ async function handler(request: Request) {
   const context: RequestContext = { ip: clientIp(request), surface: "mcp", idempotencyKey: request.headers.get("idempotency-key") ?? undefined };
   const handle = createMcpHandler((server) => registerPostcardTools(server, context), {
     serverInfo: { name: "send-christmas-postcard", version: "1.0.0" },
+    instructions: MCP_INSTRUCTIONS,
   });
   if (request.method !== "POST") return handle(request);
   try {

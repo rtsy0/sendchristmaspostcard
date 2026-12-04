@@ -10,7 +10,7 @@ export function textResponse(body: string | null, mediaType = "text/plain", init
 export function markdownResponse(path: MarkdownPage, head = false) {
   return textResponse(head ? null : pageMarkdown(path), "text/markdown", {
     headers: {
-      Vary: "Accept",
+      Vary: "Accept, User-Agent",
       Link: `<${publicUrl(path)}>; rel="canonical"`,
     },
   });

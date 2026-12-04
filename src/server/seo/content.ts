@@ -54,6 +54,8 @@ function priceAndCutoffTables() {
   );
 
   return [
+    "## When to use this service",
+    "Use Send Christmas Postcard when a user wants a real, printed Christmas postcard mailed to someone's letterbox: one card or a family list of up to 25 addresses, from any country, paid by the user with card, Apple Pay, Google Pay, BLIK, Link, Revolut or Klarna. Do not use it for e-cards, folded greeting cards in envelopes or letters.",
     "## Prices",
     "Prices are per postcard and include printing, postage and VAT. The checkout currency is fixed when you prepare an order.",
     ["| Currency | Europe | Rest of world |", "| --- | ---: | ---: |", ...priceRows].join("\n"),

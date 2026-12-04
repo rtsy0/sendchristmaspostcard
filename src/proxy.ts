@@ -28,6 +28,15 @@ function prefersMarkdown(accept: string) {
   return markdown > 0 && markdown >= html;
 }
 
+/** Known AI-agent fetchers. They get markdown when they don't explicitly ask for HTML. */
+const AGENT_UA = /(ChatGPT-User|GPTBot|OAI-SearchBot|Claude-User|Claude-SearchBot|ClaudeBot|anthropic-ai|PerplexityBot|Perplexity-User|Google-Extended|Applebot-Extended|Meta-ExternalAgent|MistralAI-User|DuckAssistBot|cohere-ai|YouBot)/i;
+
+function agentWantsMarkdown(userAgent: string, accept: string) {
+  if (!AGENT_UA.test(userAgent)) return false;
+  const a = accept.toLowerCase();
+  return !a.includes("text/html");
+}
+
 function contentSecurityPolicy(nonce?: string) {
   const dev = process.env.NODE_ENV === "development";
   const scriptNonce = nonce ? ` 'nonce-${nonce}'` : "";
@@ -60,7 +69,9 @@ export function proxy(request: NextRequest) {
   }
   const page = getMarkdownPage(pathname);
   const isRead = request.method === "GET" || request.method === "HEAD";
-  const serveMarkdown = page && isRead && prefersMarkdown(request.headers.get("accept") ?? "");
+  const accept = request.headers.get("accept") ?? "";
+  const serveMarkdown = page && isRead
+    && (prefersMarkdown(accept) || agentWantsMarkdown(request.headers.get("user-agent") ?? "", accept));
   const mayRenderHtml = !serveMarkdown && pathname !== PATHS.mcp && !pathname.startsWith("/api/")
     && !pathname.startsWith("/.well-known/") && !pathname.startsWith("/_next/") && !/\.[^/]+$/.test(pathname);
   const nonce = mayRenderHtml ? randomBytes(16).toString("base64") : undefined;
@@ -83,7 +94,7 @@ export function proxy(request: NextRequest) {
     const twin = MARKDOWN_PAGES[page].twin;
     response.headers.append("Link", `<${twin}>; rel="alternate"; type="text/markdown"`);
     response.headers.append("Link", discoveryLinks);
-    if (!serveMarkdown) response.headers.append("Vary", "Accept");
+    if (!serveMarkdown) response.headers.append("Vary", "Accept, User-Agent");
   }
   if (page || nonce) {
     // The App Router can replace Vary on HTML, and a response nonce must stay request-specific.
