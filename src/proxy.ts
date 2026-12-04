@@ -100,6 +100,16 @@ There is no page at this address.
 /** Internal path with no route: rewriting to it renders the app's HTML not-found page with status 404. */
 const NOT_FOUND_REWRITE = "/__not-found";
 
+function withSecurityHeaders(response: Response, pathname: string, csp = "default-src 'none'; frame-ancestors 'none'") {
+  response.headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  response.headers.set("X-Content-Type-Options", "nosniff");
+  response.headers.set("Referrer-Policy", pathname.startsWith("/o/") ? "no-referrer" : "strict-origin-when-cross-origin");
+  response.headers.set("X-Frame-Options", "DENY");
+  response.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), tools=(self)");
+  response.headers.set("Content-Security-Policy", csp);
+  return response;
+}
+
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const accept = request.headers.get("accept") ?? "";
@@ -107,19 +117,19 @@ export function proxy(request: NextRequest) {
   const unknown = isUnknownPage(pathname);
   // Agents (and dotted .md paths, which never render HTML) get a markdown 404; browsers get the HTML 404 page below.
   if (unknown && (!accept.toLowerCase().includes("text/html") || pathname.includes("."))) {
-    return textResponse(request.method === "HEAD" ? null : NOT_FOUND_MARKDOWN, "text/markdown", {
+    return withSecurityHeaders(textResponse(request.method === "HEAD" ? null : NOT_FOUND_MARKDOWN, "text/markdown", {
       status: 404,
-      headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" },
-    });
+      headers: { "Cache-Control": "no-store" },
+    }), pathname);
   }
   if (pathname.startsWith("/o/") && !/^\/o\/scp_(test|live)_[a-f0-9]{32}$/.test(pathname)) {
-    return new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
+    return withSecurityHeaders(new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } }), pathname);
   }
   if ((pathname === "/admin" || pathname.startsWith("/admin/")) && !isAdmin(request.headers)) {
     const configured = Boolean(process.env.ADMIN_TOKEN);
     const headers = new Headers({ "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" });
     if (configured) headers.set("WWW-Authenticate", 'Basic realm="Postcard administration", charset="UTF-8"');
-    return new Response(null, { status: configured ? 401 : 503, headers });
+    return withSecurityHeaders(new Response(null, { status: configured ? 401 : 503, headers }), pathname);
   }
   const page = getMarkdownPage(pathname);
   const localized = unknown ? undefined : localizedRouteFor(pathname);
@@ -127,14 +137,13 @@ export function proxy(request: NextRequest) {
     && (prefersMarkdown(accept) || agentWantsMarkdown(request.headers.get("user-agent") ?? "", accept));
   const serveMarkdown = Boolean(page && wantsMarkdown);
   if (localized && isRead && (localized.twin || wantsMarkdown)) {
-    return textResponse(request.method === "HEAD" ? null : localizedMarkdown(localized.route), "text/markdown", {
+    return withSecurityHeaders(textResponse(request.method === "HEAD" ? null : localizedMarkdown(localized.route), "text/markdown", {
       headers: {
         Vary: "Accept, User-Agent",
         Link: `<${publicUrl(localizedPath(localized.route.lang))}>; rel="canonical"`,
         "Cache-Control": "public, max-age=0, must-revalidate",
-        "X-Content-Type-Options": "nosniff",
       },
-    });
+    }), pathname);
   }
   const mayRenderHtml = !serveMarkdown && pathname !== PATHS.mcp && !pathname.startsWith("/api/")
     && !pathname.startsWith("/.well-known/") && !pathname.startsWith("/_next/") && !/\.[^/]+$/.test(pathname);
@@ -171,11 +180,5 @@ export function proxy(request: NextRequest) {
     response.headers.set("Cache-Control", "private, no-store");
   }
 
-  response.headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
-  response.headers.set("X-Content-Type-Options", "nosniff");
-  response.headers.set("Referrer-Policy", pathname.startsWith("/o/") ? "no-referrer" : "strict-origin-when-cross-origin");
-  response.headers.set("X-Frame-Options", "DENY");
-  response.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), tools=(self)");
-  response.headers.set("Content-Security-Policy", csp);
-  return response;
+  return withSecurityHeaders(response, pathname, csp);
 }

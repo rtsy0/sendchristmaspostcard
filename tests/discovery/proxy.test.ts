@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { readdirSync } from "node:fs";
 import path from "node:path";
 import { isUnknownPage, proxy } from "@/proxy";
@@ -7,6 +7,7 @@ import { isUnknownPage, proxy } from "@/proxy";
 const origin = "https://sendchristmaspostcard.com";
 
 describe("discovery proxy", () => {
+  afterEach(() => vi.unstubAllEnvs());
   it.each([
     ["/", "/index.md"],
     ["/pricing", "/pricing.md"],
@@ -112,6 +113,23 @@ describe("discovery proxy", () => {
   it("uses no-referrer on a capability-bearing order page", () => {
     const response = proxy(new NextRequest(`${origin}/o/scp_test_${"0".repeat(32)}?paid=1`));
     expect(response.headers.get("referrer-policy")).toBe("no-referrer");
+  });
+
+  it.each([
+    ["/no-such-page", 404, "strict-origin-when-cross-origin"],
+    ["/pl/kartki-swiateczne.md", 200, "strict-origin-when-cross-origin"],
+    ["/admin", 401, "strict-origin-when-cross-origin"],
+    ["/admin", 503, "strict-origin-when-cross-origin"],
+    ["/o/invalid-format", 404, "no-referrer"],
+  ])("includes security headers on %s (%i)", (path, status, referrer) => {
+    vi.stubEnv("ADMIN_TOKEN", status === 401 ? "admin-fixture" : undefined);
+    const response = proxy(new NextRequest(origin + path, { headers: { Accept: "text/markdown" } }));
+    expect(response.status).toBe(status);
+    expect(response.headers.get("strict-transport-security")).toBe("max-age=31536000; includeSubDomains");
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(response.headers.get("referrer-policy")).toBe(referrer);
+    expect(response.headers.get("x-frame-options")).toBe("DENY");
+    if (path === "/admin") expect(response.headers.get("cache-control")).toBe("no-store");
   });
 
   it("creates a fresh framework nonce for HTML responses", () => {
