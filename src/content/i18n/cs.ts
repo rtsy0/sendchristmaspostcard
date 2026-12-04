@@ -10,6 +10,6 @@ export default {
     ["Uvidím pohlednici před zaplacením?", "Před platbou přes Stripe si prohlédnete přední i zadní stranu."],
     ["Mohu poslat pohlednici více lidem?", "Do jedné objednávky lze přidat až 25 adres a každému příjemci napsat vlastní vzkaz."],
     ["Dorazí pohlednice do Vánoc?", "Nabídka zobrazí doporučený termín objednávky podle země. Termín doručení je orientační."],
-    ["Mohu si službu vyzkoušet?", "V testovacím režimu si zkusíte celý postup bez tisku a skutečného odeslání."],
+    ["Mohu objednávku zrušit?", "Ano. Dokud pohlednice nejde do tisku, zrušíte objednávku na stránce objednávky a dostanete zpět celou částku."],
   ],
 } satisfies LocaleCopy;

@@ -10,6 +10,6 @@ export default {
     ["Posso ver o postal antes de pagar?", "Pode verificar a frente e o verso antes de seguir para o pagamento através da Stripe."],
     ["Posso enviar para várias moradas?", "Cada encomenda pode ter até 25 destinatários. Pode escrever uma mensagem diferente para cada pessoa."],
     ["Vai chegar antes do Natal?", "O orçamento mostra a data recomendada para cada destino. Os prazos dos correios são estimativas."],
-    ["Posso experimentar antes de encomendar?", "O modo de teste permite criar um postal e simular o pagamento sem imprimir nem enviar."],
+    ["Posso cancelar a encomenda?", "Sim. Enquanto o postal não for para impressão, pode cancelar a encomenda na página do pedido e recebe o reembolso total."],
   ],
 } satisfies LocaleCopy;

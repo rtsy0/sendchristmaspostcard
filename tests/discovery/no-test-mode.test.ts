@@ -53,3 +53,16 @@ describe("discovery text on production", () => {
     expect(readFileSync("plugins/chatgpt/plugin.json", "utf8").match(forbidden)?.[0]).toBeUndefined();
   });
 });
+
+describe("localized landing pages on production", () => {
+  // Words for "test mode" / "try for free" in each localized language.
+  const localizedForbidden = /test|prueba|teste|testovac|testowy|prova|prov|essayer|gratuit|kostenlos|darmo|zdarma|gratis/i;
+
+  it("no localized page offers a test mode or a free trial", async () => {
+    const { localizedCopy } = await import("@/content/i18n");
+    for (const [lang, copy] of Object.entries(localizedCopy)) {
+      const text = [copy.title, copy.lead, ...copy.faq.flat()].join("\n");
+      expect(text.match(localizedForbidden)?.[0], lang).toBeUndefined();
+    }
+  });
+});

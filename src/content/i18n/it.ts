@@ -10,6 +10,6 @@ export default {
     ["Posso controllare la cartolina prima di pagare?", "Prima di passare al pagamento su Stripe puoi vedere un’anteprima del fronte e del retro."],
     ["Posso spedirla a più persone?", "Per ogni ordine puoi aggiungere fino a 25 indirizzi e personalizzare il messaggio per ciascuna persona."],
     ["La cartolina arriverà prima di Natale?", "Il preventivo indica la data consigliata per ogni destinazione. I tempi di consegna sono stimati."],
-    ["Posso provare prima di ordinare?", "La modalità di prova permette di preparare una cartolina e simulare il pagamento senza stampa o spedizione."],
+    ["Posso annullare l’ordine?", "Sì. Finché la cartolina non è andata in stampa, puoi annullare l’ordine dalla sua pagina e ricevere il rimborso completo."],
   ],
 } satisfies LocaleCopy;

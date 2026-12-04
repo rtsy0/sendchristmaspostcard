@@ -10,6 +10,6 @@ export default {
     ["Kan jag se kortet innan jag betalar?", "Du kan förhandsgranska båda sidor innan du går vidare till betalning hos Stripe."],
     ["Kan jag skicka till flera personer?", "Du kan lägga till upp till 25 adresser och skriva olika hälsningar till mottagarna."],
     ["Hinner mitt kort fram före jul?", "I prisförslaget finns rekommenderade beställningsdatum per land. Leveranstiden är uppskattad."],
-    ["Går det att prova tjänsten?", "I testläget kan du skapa ett kort och prova betalningen utan att något trycks eller skickas."],
+    ["Kan jag avbryta min beställning?", "Ja. Så länge kortet inte har gått till tryck kan du avbryta beställningen på din ordersida och få tillbaka hela beloppet."],
   ],
 } satisfies LocaleCopy;

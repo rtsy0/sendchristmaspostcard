@@ -10,6 +10,6 @@ export default {
     ["Sehe ich die fertige Karte vor der Zahlung?", "Vor dem Stripe-Checkout können Sie Vorder- und Rückseite prüfen."],
     ["Kann ich mehrere Karten auf einmal versenden?", "Sie können bis zu 25 Anschriften angeben und die Nachricht je Empfänger anpassen."],
     ["Ist die Ankunft vor Weihnachten garantiert?", "Die Zustellzeiten sind Schätzungen. Das Angebot zeigt den passenden Bestelltermin für jede Adresse."],
-    ["Wie teste ich den Service?", "Im Testmodus können Sie die Karte und den Bezahlvorgang ausprobieren. Es wird keine Karte gedruckt oder versendet."],
+    ["Kann ich meine Bestellung stornieren?", "Ja. Solange die Karte noch nicht gedruckt wird, können Sie die Bestellung auf Ihrer Bestellseite stornieren und erhalten den vollen Betrag zurück."],
   ],
 } satisfies LocaleCopy;

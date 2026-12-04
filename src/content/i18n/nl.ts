@@ -10,6 +10,6 @@ export default {
     ["Kan ik de kaart voor betaling bekijken?", "Je krijgt een voorbeeld van de voorkant en achterkant voordat je naar Stripe gaat."],
     ["Kan ik meerdere ontvangers opgeven?", "Je kunt maximaal 25 adressen toevoegen. Per ontvanger kun je een andere boodschap schrijven."],
     ["Weet ik zeker dat mijn kaart op tijd aankomt?", "In je offerte zie je de verwachte bezorgdatum per bestemming. De postbezorging kan rond Kerstmis langer duren."],
-    ["Is er een testmodus?", "Ja. In de testmodus kun je alles uitproberen zonder dat er een kaart wordt gedrukt of verstuurd."],
+    ["Kan ik mijn bestelling annuleren?", "Ja. Zolang de kaart nog niet gedrukt wordt, annuleer je de bestelling op je bestelpagina en krijg je het volledige bedrag terug."],
   ],
 } satisfies LocaleCopy;

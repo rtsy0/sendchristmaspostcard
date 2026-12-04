@@ -10,6 +10,6 @@ export default {
     ["¿Puedo revisar la postal antes de pagar?", "Verás las dos caras de la postal antes de pasar al pago con Stripe."],
     ["¿Puedo enviarla a más de una persona?", "Puedes añadir hasta 25 direcciones por pedido y personalizar el mensaje para cada destinatario."],
     ["¿Se garantiza la entrega antes de Navidad?", "El presupuesto indica las fechas recomendadas para cada destino. Los plazos de entrega son estimados."],
-    ["¿Puedo probar el servicio?", "El modo de prueba te permite crear una postal y probar el pago sin imprimirla ni enviarla."],
+    ["¿Puedo cancelar mi pedido?", "Sí. Mientras la postal no haya pasado a imprenta, puedes cancelar el pedido desde su página y te devolvemos el importe íntegro."],
   ],
 } satisfies LocaleCopy;

@@ -66,8 +66,8 @@ Postcards are personalised to your order, so the EU 14-day right of withdrawal d
 You can add a short "From" line of up to ${LIMITS.maxFromChars} characters on the back so the recipient knows who it's from.`,
   },
   {
-    q: "Can I try it without paying?",
-    a: `There is no test mode on this website, in the API or in the MCP server: every order is a real order. You can still look before you pay. Build the card, review the front and back previews and the final price, and nothing is charged until you pay on the Stripe checkout page. If you change your mind, cancel the order before it goes to print.`,
+    q: "Can I see the card before I pay?",
+    a: `Yes. Build the card, then check the front and back previews and the final price. Nothing is charged until you pay on the Stripe checkout page, and if you change your mind you can cancel the order before it goes to print.`,
   },
   {
     q: "What happens to my data, and how long do you keep it?",

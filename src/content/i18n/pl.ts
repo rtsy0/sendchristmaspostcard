@@ -10,6 +10,6 @@ export default {
     ["Czy zobaczę kartkę przed zapłatą?", "Przed przejściem do płatności Stripe zobaczysz podgląd obu stron kartki."],
     ["Czy jedna kartka może trafić do kilku osób?", "W jednym zamówieniu możesz podać do 25 adresów i wpisać osobne życzenia dla każdego odbiorcy."],
     ["Czy kartka na pewno dotrze przed świętami?", "Wycena podaje szacunkowy termin dla każdego kraju. W okresie świątecznym dostawa może potrwać dłużej."],
-    ["Czy mogę wypróbować usługę?", "Tak, w trybie testowym sprawdzisz podgląd i płatność bez druku i rzeczywistej wysyłki."],
+    ["Czy mogę anulować zamówienie?", "Tak. Dopóki kartka nie trafi do druku, anulujesz zamówienie na stronie zamówienia i otrzymasz pełny zwrot."],
   ],
 } satisfies LocaleCopy;
