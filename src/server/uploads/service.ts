@@ -8,7 +8,9 @@ import { DEFAULT_SITE_URL, LIMITS } from "@/core/constants";
 import { UploadInputSchema, type UploadInput, type UploadResult } from "@/core/schemas";
 import { inputError } from "@/core/input-errors";
 import { AppError, type BlobStore, type RequestContext, type StoredUpload } from "@/server/contracts";
+import { testModeAllowed } from "@/core/test-mode";
 import { db } from "@/server/db/client";
+import { ensureTestModeAllowed } from "@/server/mode-gate";
 import { uploads } from "@/server/db/schema";
 import { ipHash } from "@/server/security/ip";
 import { safeFetchImage } from "@/server/security/ssrf";
@@ -187,8 +189,11 @@ export async function createUpload(input: UploadInput, ctx: RequestContext, deps
   const parsed = UploadInputSchema.safeParse(normalized);
   if (!parsed.success) throw inputError(parsed.error.issues[0], "Invalid upload input.");
   const { mode, source } = parsed.data;
+  ensureTestModeAllowed(mode);
   if (mode === "live" && !liveModeAllowed()) {
-    throw new AppError("live_mode_unavailable", "Live mode is not available yet. Use mode \"test\".", { status: 403, field: "mode" });
+    throw new AppError("live_mode_unavailable", "Live mode is not available yet.", {
+      status: 403, field: "mode", hint: testModeAllowed(process.env.VERCEL_ENV) ? 'Use mode "test" for now.' : "Try again later.",
+    });
   }
 
   let bytes: Buffer;

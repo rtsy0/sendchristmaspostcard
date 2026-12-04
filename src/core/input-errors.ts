@@ -2,6 +2,7 @@ import type { ZodIssue } from "zod";
 import { LIMITS } from "@/core/constants";
 import { addressRequirements, assertShippable } from "@/core/countries";
 import { AddressSchema, FORMAT_ONLY_A6 } from "@/core/schemas";
+import { testModeAllowed } from "@/core/test-mode";
 import { AppError } from "@/server/contracts";
 
 export function missingOrder() {
@@ -15,7 +16,9 @@ export function inputError(issue?: ZodIssue, message = "Invalid order input.", i
   const address = issue && addressIssueError(issue, input);
   if (address) return address;
   if (field === "mode") {
-    const guidance = 'Set mode to "test" (free sandbox, never printed) or "live".';
+    const guidance = testModeAllowed(process.env.VERCEL_ENV)
+      ? 'Set mode to "test" (free sandbox, never printed) or "live".'
+      : 'Set mode to "live". Nothing is charged until the person pays on the checkout page.';
     return new AppError("validation_failed", guidance, { status: 400, field, hint: guidance });
   }
   if (field === "ref") return missingOrder();
