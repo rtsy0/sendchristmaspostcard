@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Read-only production smoke check: key pages and discovery files answer 200, quotes route each
+# country to its supplier's dates, and MCP lists its tools. Creates nothing.
+#   .claude/skills/ops-deploy/scripts/smoke-prod.sh [base-url]
+set -uo pipefail
+B=${1:-https://sendchristmaspostcard.com}
+FAIL=0
+for p in / /pricing /pricing.md /faq /create /llms.txt /openapi.json /.well-known/ard.json \
+         /.well-known/agent-card.json /.well-known/mcp/server-card.json /api/v1/designs /api/v1/cutoffs; do
+  c=$(curl -s -o /dev/null -w '%{http_code}' "$B$p"); printf '%s %s\n' "$c" "$p"; [ "$c" = 200 ] || FAIL=1
+done
+echo "== quote without mode/format (US→Lob, GB→Stannp, else print.one)"
+curl -s -X POST "$B/api/v1/quotes" -H 'content-type: application/json' \
+  -d '{"countries":["US","GB","DE","NL","CA"],"currency":"EUR"}' | python3 -c '
+import json,sys
+d=json.load(sys.stdin)
+for l in d["lines"]: print(l["country"], l["orderBy"][:10], l["estimatedDeliveryDays"], l["unitPrice"]["formatted"])
+print("nextPrintRun", d["nextPrintRun"])' || FAIL=1
+echo "== MCP tools/list"
+curl -s -X POST "$B/mcp" -H 'content-type: application/json' -H 'accept: application/json, text/event-stream' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | sed -n 's/^data: //p' | python3 -c '
+import json,sys
+print(", ".join(t["name"] for t in json.load(sys.stdin)["result"]["tools"]))' || FAIL=1
+[ $FAIL -eq 0 ] && echo "smoke: OK" || { echo "smoke: FAILED" >&2; exit 1; }
