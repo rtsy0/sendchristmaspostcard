@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { canonicalJson, canonicalPayloadHash } from "./hash";
 import type { PrepareInput } from "./schemas";
@@ -56,6 +57,19 @@ describe("canonicalPayloadHash", () => {
     const two = { ...base, recipients: [...base.recipients, { address: { ...base.recipients[0].address, name: "Tom" } }] };
     const swapped = { ...two, recipients: [...two.recipients].reverse() };
     expect(canonicalPayloadHash(two)).not.toBe(canonicalPayloadHash(swapped));
+  });
+
+  it("ignores a currency in the input", () => {
+    for (const currency of ["PLN", "USD", "GBP", "EUR", undefined]) {
+      expect(canonicalPayloadHash({ ...base, currency }), String(currency)).toBe(canonicalPayloadHash(base));
+    }
+  });
+
+  it("binds the currency derived from the destinations, as earlier EUR orders did", () => {
+    const sha = (value: unknown) => createHash("sha256").update(canonicalJson(value)).digest("hex");
+    expect(canonicalPayloadHash(base)).toBe(sha({ ...base, currency: "EUR" }));
+    const us = { ...base, recipients: [{ address: { ...base.recipients[0].address, state: "NY", country: "US" } }] };
+    expect(canonicalPayloadHash({ ...us, currency: "EUR" })).toBe(sha({ ...us, currency: "USD" }));
   });
 
   it("mode is bound into the hash", () => {

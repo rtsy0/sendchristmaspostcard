@@ -18,11 +18,16 @@ import {
   ZONES,
   type RetiredFormat,
 } from "./constants";
+import { CURRENCY_RULE } from "./currency";
 
 export const ModeSchema = z
   .enum(MODES)
   .describe('"test" = free sandbox (never printed, Stripe test card 4242 4242 4242 4242). "live" = real card, printed and mailed. Always explicit.');
-export const CurrencySchema = z.enum(CURRENCIES).describe("Buyer currency. Fixed at prepare time; checkout charges exactly this.");
+export const CurrencySchema = z
+  .enum(CURRENCIES)
+  .describe("ISO 4217 code. An order's currency follows its destinations: USD if every card goes to the US, GBP if every card goes to the UK, otherwise EUR. Stripe Checkout may also offer the payer the total in their own currency.");
+/** Deprecated request field: still accepted so older clients keep working, and ignored. */
+const IgnoredCurrencyInput = z.string().optional().meta({ deprecated: true, description: `Ignored. ${CURRENCY_RULE}` });
 /** Shown when a client asks for a format we do not sell (e.g. the retired "square"). */
 export const FORMAT_ONLY_A6 = "Only A6 (148×105 mm) postcards are offered.";
 export const FormatSchema = z
@@ -98,8 +103,8 @@ export function hasOfferedFormat(card: StoredCard): card is Card {
 }
 
 export const QuoteInputSchema = z.object({
-  countries: z.array(CountrySchema).min(1).max(LIMITS.maxRecipients).describe("One entry per card (recipient country)."),
-  currency: CurrencySchema.default("EUR"),
+  countries: z.array(CountrySchema).min(1).max(LIMITS.maxRecipients).describe(`One entry per card (recipient country). ${CURRENCY_RULE}`),
+  currency: IgnoredCurrencyInput,
   format: FormatSchema.optional().describe("Card format for the delivery estimate. Defaults to a6."),
   mode: ModeSchema.optional().describe("Mode for the delivery estimate. Defaults to live routing (US printed by Lob, GB by Stannp, everywhere else by print.one)."),
 });
@@ -108,9 +113,9 @@ export type QuoteInput = z.infer<typeof QuoteInputSchema>;
 export const PrepareInputSchema = z.object({
   mode: ModeSchema,
   card: CardSchema,
-  recipients: z.array(RecipientSchema).min(1).max(LIMITS.maxRecipients),
-  currency: CurrencySchema.default("EUR"),
-  buyerEmail: z.string().email().max(254).optional().describe("Receipt + status emails. Optional."),
+  recipients: z.array(RecipientSchema).min(1).max(LIMITS.maxRecipients).describe(`One card per recipient. ${CURRENCY_RULE}`),
+  currency: IgnoredCurrencyInput,
+  buyerEmail: z.string().email().max(254).optional().describe("Optional. The Stripe checkout page asks the payer for an email for the receipt; this fills it in."),
   locale: z.string().max(16).optional(),
 });
 export type PrepareInput = z.infer<typeof PrepareInputSchema>;

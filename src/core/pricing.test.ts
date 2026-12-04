@@ -18,7 +18,7 @@ function codeOf(fn: () => unknown): string | undefined {
 
 describe("quote", () => {
   it("prices DE (europe) + US (world) in EUR", () => {
-    const q = quote({ countries: ["DE", "US"], currency: "EUR" }, NOW);
+    const q = quote({ countries: ["DE", "US"] }, NOW);
     expect(q.total.amount).toBe(674);
     expect(q.total.currency).toBe("EUR");
     expect(q.total.formatted).toBe("€6.74");
@@ -31,42 +31,61 @@ describe("quote", () => {
   });
 
   it("returns one line per card, in input order, with duplicates", () => {
-    const q = quote({ countries: ["NL", "NL", "JP"], currency: "EUR" }, NOW);
+    const q = quote({ countries: ["NL", "NL", "JP"] }, NOW);
     expect(q.lines.map((l) => l.country)).toEqual(["NL", "NL", "JP"]);
     expect(q.total.amount).toBe(325 + 325 + 349);
   });
 
   it("normalizes lowercase country codes", () => {
-    const q = quote({ countries: ["de"], currency: "EUR" }, NOW);
+    const q = quote({ countries: ["de"] }, NOW);
     expect(q.lines[0].country).toBe("DE");
     expect(q.lines[0].zone).toBe("europe");
   });
 
   it("throws country_not_supported for a blocked country", () => {
-    expect(codeOf(() => quote({ countries: ["RU"], currency: "EUR" }, NOW))).toBe("country_not_supported");
+    expect(codeOf(() => quote({ countries: ["RU"] }, NOW))).toBe("country_not_supported");
   });
 
   it("throws country_not_supported for an unknown ISO code", () => {
-    expect(codeOf(() => quote({ countries: ["QQ"], currency: "EUR" }, NOW))).toBe("country_not_supported");
+    expect(codeOf(() => quote({ countries: ["QQ"] }, NOW))).toBe("country_not_supported");
   });
 
-  it("formats a PLN quote as 13,99 zł with locale pl", () => {
-    const q = quote({ countries: ["PL"], currency: "PLN" }, NOW, { locale: "pl" });
-    expect(nbsp(q.lines[0].unitPrice.formatted)).toBe("13,99 zł");
-    expect(nbsp(q.total.formatted)).toBe("13,99 zł");
+  it("formats a quote for Poland in euros with locale pl", () => {
+    const q = quote({ countries: ["PL"] }, NOW, { locale: "pl" });
+    expect(q.total.currency).toBe("EUR");
+    expect(nbsp(q.lines[0].unitPrice.formatted)).toBe("3,25 €");
+    expect(nbsp(q.total.formatted)).toBe("3,25 €");
   });
 
-  it("uses PRICES for every currency and zone", () => {
+  it("charges an order to the US alone in USD", () => {
+    const q = quote({ countries: ["US", "us"] }, NOW);
+    expect(q.total).toEqual({ amount: 2 * PRICES.USD.world, currency: "USD", formatted: "$6.98" });
+    expect(q.lines.map((l) => [l.zone, l.unitPrice.amount, l.unitPrice.currency])).toEqual([["world", 349, "USD"], ["world", 349, "USD"]]);
+  });
+
+  it("charges an order to the UK alone in GBP", () => {
+    const q = quote({ countries: ["GB"] }, NOW);
+    expect(q.total).toEqual({ amount: PRICES.GBP.europe, currency: "GBP", formatted: "£2.99" });
+    expect(q.lines[0].zone).toBe("europe");
+  });
+
+  it("charges a mixed order in EUR: a US card at the world price and a UK card at the europe price", () => {
+    const q = quote({ countries: ["US", "GB"] }, NOW);
+    expect(q.total.currency).toBe("EUR");
+    expect(q.lines.map((l) => [l.country, l.zone, l.unitPrice.formatted])).toEqual([["US", "world", "€3.49"], ["GB", "europe", "€3.25"]]);
+    expect(q.total.amount).toBe(PRICES.EUR.world + PRICES.EUR.europe);
+  });
+
+  it("ignores a currency in the input", () => {
     for (const currency of CURRENCIES) {
-      const q = quote({ countries: ["FR", "US"], currency }, NOW);
-      expect(q.lines[0].unitPrice.amount).toBe(PRICES[currency].europe);
-      expect(q.lines[1].unitPrice.amount).toBe(PRICES[currency].world);
-      expect(q.total.amount).toBe(PRICES[currency].europe + PRICES[currency].world);
+      expect(quote({ countries: ["FR", "US"], currency }, NOW).total).toMatchObject({ currency: "EUR", amount: 325 + 349 });
+      expect(quote({ countries: ["US"], currency }, NOW).total).toMatchObject({ currency: "USD", amount: 349 });
+      expect(quote({ countries: ["GB"], currency }, NOW).total).toMatchObject({ currency: "GBP", amount: 299 });
     }
   });
 
   it("has no late note before the cutoffs and reports the next print run", () => {
-    const q = quote({ countries: ["DE"], currency: "EUR" }, NOW);
+    const q = quote({ countries: ["DE"] }, NOW);
     expect(q.lines[0].likelyArrivesBeforeChristmas).toBe(true);
     expect(q.notes).toEqual(["Prices include VAT"]);
     // Thu 2026-12-03 12:00Z is after Thursday's 06:00 Amsterdam run → Fri 06:00 CET = 05:00Z
@@ -76,8 +95,8 @@ describe("quote", () => {
   it("reports the print run that covers every card when suppliers differ", () => {
     const routeFor = (c: string) => (c === "US" ? "lob" as const : "printone" as const);
     // Thu 12:00Z: print.one next runs Fri 05:00Z; Lob's Thu 10:00 PST run (18:00Z) is still open.
-    expect(quote({ countries: ["US"], currency: "EUR" }, NOW, { routeFor }).nextPrintRun).toBe("2026-12-03T18:00:00.000Z");
-    expect(quote({ countries: ["DE", "US"], currency: "EUR" }, NOW, { routeFor }).nextPrintRun).toBe("2026-12-04T05:00:00.000Z");
+    expect(quote({ countries: ["US"] }, NOW, { routeFor }).nextPrintRun).toBe("2026-12-03T18:00:00.000Z");
+    expect(quote({ countries: ["DE", "US"] }, NOW, { routeFor }).nextPrintRun).toBe("2026-12-04T05:00:00.000Z");
   });
 });
 
@@ -121,27 +140,27 @@ describe("quote with provider routing", () => {
   const localRoute = (country: string) => country === "US" ? "lob" : country === "GB" ? "stannp" : "printone";
 
   it("uses the Lob cutoff for a US line routed to lob", () => {
-    const q = quote({ countries: ["US", "FR"], currency: "EUR" }, NOW, { routeFor: localRoute });
+    const q = quote({ countries: ["US", "FR"] }, NOW, { routeFor: localRoute });
     expect(q.lines[0].orderBy).toBe("2026-12-11T22:59:59.000Z");
     expect(q.lines[1].orderBy).toBe("2026-12-15T22:59:59.000Z");
   });
 
   it("is on time for a US card on Dec 10 via lob but late via print.one", () => {
     const now = new Date("2026-12-10T12:00:00Z");
-    expect(quote({ countries: ["US"], currency: "USD" }, now, { routeFor: localRoute }).lines[0].likelyArrivesBeforeChristmas).toBe(true);
-    expect(quote({ countries: ["US"], currency: "USD" }, now).lines[0].likelyArrivesBeforeChristmas).toBe(false);
+    expect(quote({ countries: ["US"] }, now, { routeFor: localRoute }).lines[0].likelyArrivesBeforeChristmas).toBe(true);
+    expect(quote({ countries: ["US"] }, now).lines[0].likelyArrivesBeforeChristmas).toBe(false);
   });
 
   it("passes the normalized country code to routeFor and keeps prices and the public shape", () => {
     const seen: string[] = [];
-    const q = quote({ countries: [" us "], currency: "EUR" }, NOW, {
+    const q = quote({ countries: [" us "] }, NOW, {
       routeFor: (c) => {
         seen.push(c);
         return "lob";
       },
     });
     expect(seen).toEqual(["US"]);
-    expect(q.lines[0].unitPrice.amount).toBe(PRICES.EUR.world);
+    expect(q.lines[0].unitPrice).toMatchObject({ amount: PRICES.USD.world, currency: "USD" });
     expect(Object.keys(q.lines[0]).sort()).toEqual(
       ["country", "estimatedDeliveryDays", "likelyArrivesBeforeChristmas", "orderBy", "unitPrice", "zone"].sort(),
     );

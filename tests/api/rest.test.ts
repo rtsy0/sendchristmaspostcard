@@ -106,6 +106,10 @@ describe.skipIf(!hasDb)("REST endpoints with the local rate-limit store", () => 
     const priced = await quote(post("/api/v1/quotes", { countries: ["DE", "US"] }, addr));
     expect(priced.status).toBe(200);
     expect(QuoteSchema.parse(await priced.json()).total.amount).toBe(674);
+    // Older clients may still send a currency: it is accepted and ignored.
+    const legacy = await quote(post("/api/v1/quotes", { countries: ["US"], currency: "PLN" }, addr));
+    expect(legacy.status).toBe(200);
+    expect(QuoteSchema.parse(await legacy.json()).total).toMatchObject({ amount: 349, currency: "USD" });
     const invalid = await quote(post("/api/v1/quotes", { countries: [] }, addr));
     expect(invalid.status).toBe(400);
     expect(invalid.headers.get("content-type")).toContain("application/problem+json");

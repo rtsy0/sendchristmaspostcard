@@ -56,7 +56,8 @@ function notCancellable() {
 
 function statusQuote(order: OrderRecord, now: Date): Quote {
   if (order.quote) return order.quote;
-  const initial = quote({ countries: order.recipients.map(({ country }) => country), currency: order.currency }, now);
+  // Lines and total come from the stored order, so orders kept in a currency no longer offered read back unchanged.
+  const initial = quote({ countries: order.recipients.map(({ country }) => country) }, now);
   return {
     ...initial,
     total: money(order.totalAmount, order.currency),
@@ -280,7 +281,8 @@ export function createOrderService({
           if (measure.unsupportedChars.length) warnings.add("Some characters cannot be printed in the selected font.");
           return { index, address, name, printProfile, message: effectiveMessage };
         });
-        const preparedQuote = quote({ countries: routed.map(({ address }) => address.country), currency: input.currency }, createdAt, {
+        // The destinations decide the currency; a `currency` in the input is ignored.
+        const preparedQuote = quote({ countries: routed.map(({ address }) => address.country) }, createdAt, {
           locale: input.locale,
           routeFor: (country) => routeFor(country, card.format, mode),
         });
@@ -325,7 +327,7 @@ export function createOrderService({
             });
           }
           await insertOrder({
-            id, ref, mode, status: "awaiting_payment", currency: input.currency, totalAmount: preparedQuote.total.amount,
+            id, ref, mode, status: "awaiting_payment", currency: preparedQuote.total.currency, totalAmount: preparedQuote.total.amount,
             card, buyerEmail: input.buyerEmail, payloadHash, frontPreviewKey, quote: preparedQuote, prepareWarnings: [...warnings],
             moderation: verdict, photoKey, idempotencyKey: ctx.idempotencyKey, ipHash: ipHash(ctx.ip),
             createdAt, updatedAt: createdAt, expiresAt: new Date(createdAt.getTime() + LIMITS.unpaidOrderTtlHours * HOUR_MS),

@@ -126,6 +126,28 @@ describe.skipIf(!hasDb)("orders with Postgres and sandbox payments", () => {
     expect(status).not.toMatch(/Ada Lovelace|Edsger Dijkstra|Example Lane|private Christmas message/);
   });
 
+  it.each([
+    [["US", "US"], "USD", 698],
+    [["GB"], "GBP", 299],
+    [["US", "GB"], "EUR", 674],
+    [["PL"], "EUR", 325],
+  ] as const)("prepares cards to %j in %s whatever currency the input names", async (countries, currency, total) => {
+    const { service, ctx, payments } = setup();
+    const prepared = await service.prepareOrder({
+      ...input, currency: "PLN",
+      recipients: countries.map((country) => ({ address: { name: "Grace Hopper", line1: "1 Example Lane", postalCode: "10001", city: "Springfield", state: "NY", country } })),
+    }, ctx);
+    refs.push(prepared.order.ref);
+    expect(prepared.order.total).toMatchObject({ amount: total, currency });
+    expect(prepared.quote.total).toMatchObject({ amount: total, currency });
+    expect(prepared.quote.lines.every(({ unitPrice }) => unitPrice.currency === currency)).toBe(true);
+    const [row] = await db.select({ currency: orders.currency, totalAmount: orders.totalAmount }).from(orders).where(eq(orders.ref, prepared.order.ref));
+    expect(row).toEqual({ currency, totalAmount: total });
+    expect(payments.createCheckout).toHaveBeenCalledWith("test", expect.objectContaining({
+      quote: expect.objectContaining({ total: expect.objectContaining({ amount: total, currency }) }),
+    }), expect.anything());
+  });
+
   it("resolves a current checkout link without returning order details", async () => {
     const { service, ctx, clock, payments } = setup();
     const prepared = await service.prepareOrder(input, ctx);
