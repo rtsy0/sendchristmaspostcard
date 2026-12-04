@@ -5,7 +5,7 @@
  *
  * The connection is created lazily on first use, so importing this module never needs env.
  */
-import { neon } from "@neondatabase/serverless";
+import { neon, neonConfig } from "@neondatabase/serverless";
 import { drizzle, type NeonHttpDatabase } from "drizzle-orm/neon-http";
 import * as schema from "./schema";
 
@@ -17,6 +17,14 @@ export function getDb(): Db {
   if (!instance) {
     const url = process.env.DATABASE_URL;
     if (!url) throw new Error("DATABASE_URL is not configured");
+    const localProxy = process.env.NEON_LOCAL_FETCH_ENDPOINT;
+    if (localProxy) {
+      const endpoint = new URL(localProxy);
+      if (endpoint.protocol !== "http:" || !["localhost", "127.0.0.1", "[::1]"].includes(endpoint.hostname)) {
+        throw new Error("The local Neon proxy must use a loopback HTTP address");
+      }
+      neonConfig.fetchEndpoint = () => endpoint.href;
+    }
     instance = drizzle({ client: neon(url), schema });
   }
   return instance;

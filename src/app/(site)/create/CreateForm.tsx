@@ -1,0 +1,186 @@
+"use client";
+
+import Image from "next/image";
+import { useActionState, useEffect, useRef, useState } from "react";
+import { CURRENCIES, LIMITS, type Currency, type Lang, type Mode } from "@/core/constants";
+import type { GalleryDesign } from "@/content/designs";
+import { designThumbnail } from "@/content/designs";
+import { prepareFromForm } from "./actions";
+import styles from "./order.module.css";
+
+type Choice = { id: string; name: string };
+type Props = {
+  designs: GalleryDesign[];
+  frames: Choice[];
+  countries: Choice[];
+  languages: Choice[];
+  design: string;
+  language: Lang;
+  currency: Currency;
+  liveEnabled: boolean;
+  idempotencyKey: string;
+};
+
+const addressFields = [
+  ["name", "Recipient name", "name", 80], ["line1", "Address line 1", "address-line1", 100],
+  ["line2", "Address line 2", "address-line2", 100], ["city", "City", "address-level2", 60],
+  ["state", "State or region", "address-level1", 60], ["postalCode", "Postal or ZIP code", "postal-code", 20],
+] as const;
+
+function RecipientFields({ index, countries }: { index: number; countries: Choice[] }) {
+  const name = (field: string) => `recipient.${index}.${field}`;
+  return (
+    <fieldset className={styles.recipient}>
+      <legend>{index === 0 ? "First recipient" : `Recipient ${index + 1}`}</legend>
+      <div className={styles.fields}>
+        {addressFields.map(([key, label, completion, maxLength]) => (
+          <label key={key} htmlFor={name(key)}>
+            {label}
+            <input id={name(key)} name={name(key)} maxLength={maxLength} autoComplete={`section-recipient-${index + 1} shipping ${completion}`}
+              required={index === 0 && (key === "name" || key === "line1" || key === "city")} />
+          </label>
+        ))}
+        <label htmlFor={name("country")}>
+          Country
+          <select id={name("country")} name={name("country")} autoComplete={`section-recipient-${index + 1} shipping country`} required={index === 0}>
+            <option value="">Select a country</option>
+            {countries.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+          </select>
+        </label>
+        <label htmlFor={name("message")}>
+          Personal message override (optional)
+          <textarea id={name("message")} name={name("message")} maxLength={LIMITS.maxMessageChars} rows={2} />
+        </label>
+      </div>
+    </fieldset>
+  );
+}
+
+export function CreateForm({ designs, frames, countries, languages, design, language, currency, liveEnabled, idempotencyKey }: Props) {
+  const permalink = `/create?${new URLSearchParams({ design, lang: language })}`;
+  const [state, action, pending] = useActionState(prepareFromForm, {}, permalink);
+  const [message, setMessage] = useState("");
+  const [from, setFrom] = useState("");
+  const [font, setFont] = useState("handwritten");
+  const [format, setFormat] = useState("a6");
+  const [orientation, setOrientation] = useState("landscape");
+  const [fit, setFit] = useState<{ fits: boolean; lines: number; maxLines: number } | null>(null);
+  const [mode, setMode] = useState<Mode>("test");
+  const [upload, setUpload] = useState<{ id?: string; busy?: boolean; note?: string }>({});
+  const uploadController = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    if (!message) return;
+    const request = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const response = await fetch("/create/measure", {
+          method: "POST", headers: { "Content-Type": "application/json" }, signal: request.signal,
+          body: JSON.stringify({ message, from, font, format, orientation }),
+        });
+        if (response.ok) {
+          const result = await response.json();
+          if (!request.signal.aborted) setFit(result);
+        }
+      } catch { /* The full order still checks the message geometry at preparation. */ }
+    }, 350);
+    return () => { clearTimeout(timer); request.abort(); };
+  }, [message, from, font, format, orientation]);
+
+  function changeMode(value: Mode) {
+    uploadController.current?.abort();
+    setUpload({});
+    setMode(value);
+  }
+
+  async function uploadPhoto(file: File | undefined) {
+    uploadController.current?.abort();
+    if (!file) { setUpload({}); return; }
+    if (file.size > LIMITS.maxUploadBytes) { setUpload({ note: "This photo exceeds 15 MB." }); return; }
+    const controller = new AbortController();
+    uploadController.current = controller;
+    const form = new FormData();
+    form.set("file", file);
+    form.set("mode", mode);
+    setUpload({ busy: true, note: "Uploading photo…" });
+    try {
+      const response = await fetch("/api/v1/uploads", { method: "POST", body: form, signal: controller.signal });
+      const result = await response.json();
+      if (!response.ok || typeof result.uploadId !== "string") throw new Error("Photo upload failed");
+      if (!controller.signal.aborted) setUpload({ id: result.uploadId, note: "Photo ready." });
+    } catch {
+      if (!controller.signal.aborted) setUpload({ note: "Photo upload failed. Try another image or submit the form to retry." });
+    }
+  }
+
+  return (
+    <form action={action} className={styles.flow}>
+      <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
+      <input type="hidden" name="photoUploadId" value={upload.id ?? ""} />
+      {state.error && <p className={styles.error} role="alert">{state.error}</p>}
+      <fieldset className={styles.panel}>
+        <legend>Order mode</legend>
+        <div className={styles.inline}>
+          <label htmlFor="mode-test"><input id="mode-test" type="radio" name="mode" value="test" checked={mode === "test"} onChange={() => changeMode("test")} /> Test mode</label>
+          {liveEnabled && <label htmlFor="mode-live"><input id="mode-live" type="radio" name="mode" value="live" checked={mode === "live"} onChange={() => changeMode("live")} /> Live mode</label>}
+        </div>
+        {mode === "test" && <p className={styles.hint}>Test cards use Stripe’s sandbox. No postcard is printed or mailed.</p>}
+      </fieldset>
+      <fieldset className={styles.panel}>
+        <legend>Card front</legend>
+        <div className={styles.inline}>
+          <label htmlFor="front-design"><input id="front-design" type="radio" name="frontType" value="design" defaultChecked /> Choose a design</label>
+          <label htmlFor="front-photo"><input id="front-photo" type="radio" name="frontType" value="photo" /> Use my photo</label>
+        </div>
+        <div className={styles.picker}>
+          {designs.map(({ id, name }) => (
+            <label key={id} htmlFor={`design-${id}`} className={styles.design}>
+              <input id={`design-${id}`} type="radio" name="designId" value={id} defaultChecked={id === design} />
+              <Image src={designThumbnail(id, language)} alt="" width={720} height={510} sizes="(max-width: 600px) 40vw, 170px" />
+              <span>{name}</span>
+            </label>
+          ))}
+        </div>
+        <div className={styles.fields}>
+          <label htmlFor="photo">Upload a photo<input id="photo" name={upload.id ? undefined : "photo"} type="file" accept="image/jpeg,image/png,image/webp,image/heic,.heic" onChange={(event) => void uploadPhoto(event.target.files?.[0])} /></label>
+          <label htmlFor="photoFit">Photo fit<select id="photoFit" name="photoFit" defaultValue="frame"><option value="frame">Festive frame</option><option value="cover">Fill the card</option><option value="full">Fit entire photo</option></select></label>
+          <label htmlFor="frameDesignId">Photo frame<select id="frameDesignId" name="frameDesignId">{frames.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}</select></label>
+          <label htmlFor="greetingLang">Greeting language<select id="greetingLang" name="greetingLang" defaultValue={language}>{languages.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}</select></label>
+          <label htmlFor="format">Card size<select id="format" name="format" value={format} onChange={(event) => { setFit(null); setFormat(event.target.value); }}><option value="a6">Classic A6</option><option value="square">Square</option></select></label>
+          <label htmlFor="orientation">Orientation<select id="orientation" name="orientation" value={orientation} onChange={(event) => { setFit(null); setOrientation(event.target.value); }}><option value="landscape">Landscape</option><option value="portrait">Portrait</option></select></label>
+        </div>
+        {upload.note && <p className={styles.hint} role="status">{upload.note}</p>}
+      </fieldset>
+      <fieldset className={styles.panel}>
+        <legend>Card message</legend>
+        <label htmlFor="message">Message<textarea id="message" name="message" rows={5} required maxLength={LIMITS.maxMessageChars}
+          value={message} onChange={(event) => { setFit(null); setMessage(event.target.value); }} aria-describedby="message-count" /></label>
+        <small id="message-count" className={styles.hint} aria-live="polite">{message.length} / {LIMITS.maxMessageChars} characters.
+          {fit ? ` ${fit.lines} / ${fit.maxLines} lines in the selected layout${fit.fits ? "." : ". Shorten the message to fit."}` : " Fit is checked when you prepare the card."}
+        </small>
+        <div className={styles.fields}>
+          <label htmlFor="from">From (optional)<input id="from" name="from" maxLength={LIMITS.maxFromChars} value={from} onChange={(event) => { setFit(null); setFrom(event.target.value); }} /></label>
+          <label htmlFor="font">Message font<select id="font" name="font" value={font} onChange={(event) => { setFit(null); setFont(event.target.value); }}><option value="handwritten">Handwritten</option><option value="script">Script</option><option value="serif">Serif</option><option value="print">Print</option></select></label>
+        </div>
+      </fieldset>
+      <fieldset className={styles.panel}>
+        <legend>Postal addresses</legend>
+        <RecipientFields index={0} countries={countries} />
+        <details>
+          <summary>Add recipients (up to {LIMITS.maxRecipients} total)</summary>
+          {Array.from({ length: LIMITS.maxRecipients - 1 }, (_, index) => (
+            <details key={index}><summary>Recipient {index + 2}</summary><RecipientFields index={index + 1} countries={countries} /></details>
+          ))}
+        </details>
+      </fieldset>
+      <fieldset className={styles.panel}>
+        <legend>Checkout details</legend>
+        <div className={styles.fields}>
+          <label htmlFor="currency">Currency<select id="currency" name="currency" defaultValue={currency}>{CURRENCIES.map((id) => <option key={id}>{id}</option>)}</select></label>
+          <label htmlFor="buyerEmail">Email (optional)<input id="buyerEmail" name="buyerEmail" type="email" autoComplete="email" maxLength={254} /></label>
+        </div>
+      </fieldset>
+      <button className={styles.primary} type="submit" disabled={pending || upload.busy}>{pending ? "Preparing previews…" : "Prepare previews"}</button>
+    </form>
+  );
+}
