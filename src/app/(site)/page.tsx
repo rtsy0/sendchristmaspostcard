@@ -131,7 +131,7 @@ export default async function LandingPage() {
             </h2>
             <p className={styles.sectionLead}>
               Order by 23:59 Polish time on the date for your recipient&apos;s country and the card will likely arrive
-              before Christmas. Later orders still go out, just in time for New Year.
+              before Christmas. Dates differ by destination because each card is printed by one supplier close to its recipient. Later orders still go out, just in time for New Year.
             </p>
             <CountdownChip tone="dark" />
           </div>
