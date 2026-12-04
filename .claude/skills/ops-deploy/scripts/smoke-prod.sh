@@ -23,7 +23,14 @@ if [ "$B" = https://sendchristmaspostcard.com ]; then
 fi
 echo "== MCP tools/list"
 curl -s -X POST "$B/mcp" -H 'content-type: application/json' -H 'accept: application/json, text/event-stream' \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | sed -n 's/^data: //p' | python3 -c '
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | python3 -c '
+# Streamable HTTP may answer as SSE ("data: {...}") or as plain JSON (e.g. when a gateway relays /mcp).
 import json,sys
-print(", ".join(t["name"] for t in json.load(sys.stdin)["result"]["tools"]))' || FAIL=1
+body = sys.stdin.read().strip()
+if not body.startswith("{"):
+    body = "\n".join(l[6:] for l in body.splitlines() if l.startswith("data: "))
+names = [t["name"] for t in json.loads(body)["result"]["tools"]]
+print(", ".join(names))
+missing = {"list_designs", "quote_postcard", "prepare_postcard", "get_order_status"} - set(names)
+sys.exit(f"missing tools: {sorted(missing)}" if missing else 0)' || FAIL=1
 [ $FAIL -eq 0 ] && echo "smoke: OK" || { echo "smoke: FAILED" >&2; exit 1; }
