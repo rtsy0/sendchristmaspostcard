@@ -353,6 +353,7 @@ export function createOrderService({
   }
 
   async function cancelOrder(ref: string, ctx: RequestContext) {
+    // waitIfBusy: a status read just before may have started a background Checkout reconcile holding the order.
     return withOrderOperation(ref, async (op) => {
       const { order } = op;
       if (order.status === "cancelled" || order.status === "refunded") return orderView(order, now());
@@ -384,7 +385,7 @@ export function createOrderService({
       } else throw notCancellable();
       await op.event(order.status, { surface: ctx.surface });
       return orderView(order, now());
-    });
+    }, { waitIfBusy: true });
   }
 
   async function adminDecide(ref: string, decision: "approve" | "reject") {

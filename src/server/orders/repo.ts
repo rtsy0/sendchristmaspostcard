@@ -4,7 +4,7 @@ import type { Mode, ProviderName } from "@/core/constants";
 import { isTerminalOrderStatus } from "@/core/order-state";
 import { missingOrder } from "@/core/input-errors";
 import { AppError } from "@/server/contracts";
-import { externalTimeout } from "@/server/http/deadline";
+import { externalTimeout, remainingTime } from "@/server/http/deadline";
 import { db } from "@/server/db/client";
 import type { ChargeRefund } from "@/server/payments/stripe";
 import { orderEvents, orders, recipients, type NewOrderRow, type NewRecipientRow, type OrderRow, type OrderSweepClass, type RecipientRow } from "@/server/db/schema";
@@ -95,15 +95,37 @@ export async function findProviderRecipient(provider: ProviderName, providerOrde
   return rows.length === 1 ? rows[0] : null;
 }
 
-export async function withOrderOperation<T>(ref: string, run: (operation: OrderOperation) => Promise<T>): Promise<T> {
+/**
+ * Backoff (ms) while another operation holds the order lease. A status read schedules a short background Checkout
+ * reconcile (one Stripe lookup); a customer action right after it should wait that out instead of failing with 409.
+ */
+export const BUSY_ORDER_RETRY_DELAYS_MS = [50, 100, 200, 400, 800, 1600] as const;
+
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export async function withOrderOperation<T>(
+  ref: string,
+  run: (operation: OrderOperation) => Promise<T>,
+  { waitIfBusy = false }: { waitIfBusy?: boolean } = {},
+): Promise<T> {
   const operationId = randomUUID();
-  const [claim] = await db.update(orders).set({ operationId, operationUntil: leaseUntil }).where(and(
-    eq(orders.ref, ref), or(isNull(orders.operationUntil), lt(orders.operationUntil, sql`now()`)),
-  )).returning({ id: orders.id });
-  if (!claim) {
-    if (!await readOrder(ref)) throw missingOrder();
-    throw operationBusy();
+  async function tryClaim() {
+    const [row] = await db.update(orders).set({ operationId, operationUntil: leaseUntil }).where(and(
+      eq(orders.ref, ref), or(isNull(orders.operationUntil), lt(orders.operationUntil, sql`now()`)),
+    )).returning({ id: orders.id });
+    return row;
   }
+  let claim = await tryClaim();
+  if (!claim && !await readOrder(ref)) throw missingOrder();
+  // Only the claim is retried: nothing has run yet, so waiting cannot repeat a side effect.
+  for (const delay of waitIfBusy ? BUSY_ORDER_RETRY_DELAYS_MS : []) {
+    if (claim) break;
+    const remaining = remainingTime();
+    if (remaining !== undefined && remaining <= delay) break;
+    await pause(delay);
+    claim = await tryClaim();
+  }
+  if (!claim) throw operationBusy();
   const identity = and(eq(orders.id, claim.id), eq(orders.operationId, operationId));
   try {
     const snapshot = await readOrder(ref);

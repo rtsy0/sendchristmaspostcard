@@ -406,6 +406,47 @@ describe.skipIf(!hasDb)("orders with Postgres and sandbox payments", () => {
     expect(provider.submit).toHaveBeenCalledTimes(2);
   });
 
+  it("cancels right after a status read while the background Checkout reconcile still holds the order", async () => {
+    const { service, ctx, payments, runDeferred } = setup();
+    const { order } = await service.prepareOrder(input, ctx);
+    refs.push(order.ref);
+    let finishLookup!: () => void;
+    const lookupStarted = new Promise<void>((started) => {
+      payments.readCheckout.mockImplementationOnce(() => {
+        started();
+        return new Promise((resolve) => { finishLookup = () => resolve({ status: "open" }); });
+      });
+    });
+    expect(await service.getOrderView(order.ref)).toMatchObject({ status: "awaiting_payment" });
+    const reconcile = runDeferred();
+    await lookupStarted;
+    const cancelled = service.cancelOrder(order.ref, ctx);
+    setTimeout(() => finishLookup(), 150);
+    await expect(cancelled).resolves.toMatchObject({ status: "cancelled" });
+    await reconcile;
+    expect(payments.expireCheckout).toHaveBeenCalledTimes(1);
+  });
+
+  it("still reports a busy order when another operation keeps holding it past the short wait", async () => {
+    const { service, ctx, payments, runDeferred } = setup();
+    const { order } = await service.prepareOrder(input, ctx);
+    refs.push(order.ref);
+    let finishLookup!: () => void;
+    const lookupStarted = new Promise<void>((started) => {
+      payments.readCheckout.mockImplementationOnce(() => {
+        started();
+        return new Promise((resolve) => { finishLookup = () => resolve({ status: "open" }); });
+      });
+    });
+    await service.getOrderView(order.ref);
+    const reconcile = runDeferred();
+    await lookupStarted;
+    await expect(service.cancelOrder(order.ref, ctx)).rejects.toMatchObject({ code: "idempotency_conflict", opts: { status: 409, retryable: true } });
+    finishLookup();
+    await reconcile;
+    expect(payments.expireCheckout).not.toHaveBeenCalled();
+  });
+
   it("records an existing live payment during shutdown and leaves it unsubmitted", async () => {
     const { service, ctx, payments, provider, runDeferred } = setup();
     vi.stubEnv("LIVE_MODE_ENABLED", "true");
