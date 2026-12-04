@@ -11,6 +11,7 @@ import { createLobProvider } from "./lob";
 import { createMockProvider, type MockProvider } from "./mock";
 import { createPrintOneProvider } from "./printone";
 import { createStannpProvider } from "./stannp";
+import { SITE_URL } from "@/lib/site";
 
 export { createMockProvider } from "./mock";
 export { createPrintOneProvider, createPrintoneWebhookHandler, printoneWebhookHandler, mapPrintOneStatus } from "./printone";
@@ -61,5 +62,6 @@ export function getFulfilmentProvider(mode: Mode, {
     readBlob,
     fetch: fetchImpl,
     campaignIds: printoneCampaignIds(env),
+    printFiles: { secret: env.PRINT_FILE_URL_SECRET, siteUrl: SITE_URL },
   });
 }

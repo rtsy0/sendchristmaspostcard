@@ -14,6 +14,7 @@ import {
   toPrintOneAddress,
   type PrintOneDeps,
 } from "./printone";
+import { servePrintFile } from "./print-files";
 import { fakeFetch, json, png, type RecordedCall } from "./test-helpers";
 
 const REF = "scp_live_abcdef0123456789abcdef0123456789";
@@ -21,6 +22,10 @@ const HASH = refHashFor(REF);
 const A6 = "cmp_a6";
 const SQ = "cmp_sq";
 const NOW = new Date("2026-12-10T12:00:00Z");
+const SECRET = "print-file-url-secret-for-tests-0123456789";
+const SITE = "https://sendchristmaspostcard.com";
+const FRONT_KEY = `live/print/${"f".repeat(32)}.png`;
+const BACK_KEYS = [`live/print/${"a".repeat(32)}.png`, `live/print/${"b".repeat(32)}.png`];
 
 function order(overrides: Partial<FulfilmentOrder> = {}): FulfilmentOrder {
   return {
@@ -33,14 +38,14 @@ function order(overrides: Partial<FulfilmentOrder> = {}): FulfilmentOrder {
       {
         recipientIndex: 0,
         address: { name: "Anna Kowalska", line1: "Kerkstraat 1", line2: "2nd floor", postalCode: "1234 AB", city: "Amsterdam", country: "NL" },
-        frontKey: "print/front.png",
-        backKey: "print/back-0.png",
+        frontKey: FRONT_KEY,
+        backKey: BACK_KEYS[0],
       },
       {
         recipientIndex: 1,
         address: { name: "John Smith", line1: "1 Main St", postalCode: "62701", city: "Springfield", state: "IL", country: "US" },
-        frontKey: "print/front.png",
-        backKey: "print/back-1.png",
+        frontKey: FRONT_KEY,
+        backKey: BACK_KEYS[1],
       },
     ],
     ...overrides,
@@ -51,9 +56,13 @@ function item(id: string, status = "order_created", extra: Record<string, unknow
   return { id, campaignId: A6, status, friendlyStatus: "Processing", draft: false, errors: [], warnings: [], mergeVariables: {}, ...extra };
 }
 
-/** An item that belongs to recipient `index` of `ref`, as identified by its back file name. */
+const fileUrl = (name: string) => `${SITE}/api/fulfilment/files/a6.live.${"c".repeat(32)}.1799999999.${"s".repeat(43)}/${name}`;
+
+/** An item that belongs to recipient `index` of `ref`, as identified by the file name in its back URL. */
 function ours(id: string, index: number, status = "order_created", ref = REF) {
-  return item(id, status, { mergeVariables: { front: `scp-${refHashFor(ref)}-${index}-front-aaaaaaaaaaaa.png`, back: `scp-${refHashFor(ref)}-${index}-back-bbbbbbbbbbbb.png` } });
+  return item(id, status, {
+    mergeVariables: { front: fileUrl(`scp-${refHashFor(ref)}-${index}-front-aaaaaaaaaaaa.png`), back: fileUrl(`scp-${refHashFor(ref)}-${index}-back-bbbbbbbbbbbb.png`) },
+  });
 }
 
 function page(data: unknown[], totalPages = data.length ? 1 : 0) {
@@ -70,25 +79,27 @@ async function blobs(map: Record<string, Buffer>) {
 
 async function a6Blobs() {
   return blobs({
-    "print/front.png": await png(1819, 1311),
-    "print/back-0.png": await png(1819, 1311, { r: 255, g: 255, b: 255 }),
-    "print/back-1.png": await png(1819, 1311, { r: 250, g: 250, b: 250 }),
+    [FRONT_KEY]: await png(1819, 1311),
+    [BACK_KEYS[0]]: await png(1819, 1311, { r: 255, g: 255, b: 255 }),
+    [BACK_KEYS[1]]: await png(1819, 1311, { r: 250, g: 250, b: 250 }),
   });
+}
+
+/** Fetch a merge-variable URL through our print-file route, as print.one would. */
+async function fetchPrintFile(url: string, readBlob: (key: string) => Promise<Buffer>) {
+  const parts = new URL(url).pathname.split("/");
+  const res = await servePrintFile(parts.at(-2)!, parts.at(-1)!, { secret: SECRET, readBlob, now: NOW });
+  expect(res.status).toBe(200);
+  return sharp(Buffer.from(await res.arrayBuffer())).metadata();
 }
 
 type Routes = Record<string, (c: RecordedCall) => Response | Promise<Response>>;
 
-/** Happy-path print.one double: no existing items, uploads echo their filename, item creates succeed. */
+/** Happy-path print.one double: no existing items, item creates succeed. */
 function happyRoutes(extra: Routes = {}): Routes {
   let n = 0;
-  let f = 0;
   return {
     "GET /v3/campaigns/*/items": () => page([]),
-    "POST /v3/custom-files": async (c: RecordedCall) => {
-      const file = (c.body as FormData).get("file") as File;
-      f += 1;
-      return json(201, { data: { id: `cf_${f}`, fileName: file.name, fileExtension: "png", size: file.size, metadata: {}, companyId: "c", createdAt: "" } });
-    },
     "POST /v3/campaigns/*/items": (c: RecordedCall) => {
       n += 1;
       return json(201, { data: item(`ord_${n}`, "order_created", { mergeVariables: (c.body as { mergeVariables: unknown }).mergeVariables }) });
@@ -104,19 +115,20 @@ function provider(fetch: typeof globalThis.fetch, overrides: Partial<PrintOneDep
     readBlob: async () => Buffer.alloc(0),
     fetch,
     campaignIds: { a6: A6, square: SQ },
+    printFiles: { secret: SECRET, siteUrl: SITE },
     now: () => NOW,
     ...overrides,
   });
 }
 
-const uploadsOf = (calls: RecordedCall[]) => calls.filter((c) => c.method === "POST" && c.url.pathname === "/v3/custom-files");
 const createsOf = (calls: RecordedCall[]) => calls.filter((c) => c.method === "POST" && /^\/v3\/campaigns\/[^/]+\/items$/.test(c.url.pathname));
-const fileOf = (c: RecordedCall) => (c.body as FormData).get("file") as File;
+const varsOf = (c: RecordedCall) => (c.body as { mergeVariables: Record<string, string> }).mergeVariables;
 
 describe("print.one v3 provider: submit", () => {
-  it("uploads each card's files, adds one campaign item per recipient and returns composite ids", async () => {
+  it("adds one campaign item per recipient with signed artwork URLs and returns composite ids", async () => {
     const { fetch, calls } = fakeFetch(happyRoutes());
-    const result = await provider(fetch, { readBlob: await a6Blobs() }).submit(order());
+    const readBlob = await a6Blobs();
+    const result = await provider(fetch, { readBlob }).submit(order());
 
     expect(result).toEqual([
       { recipientIndex: 0, providerOrderId: `${A6}:ord_1`, status: "submitted", raw: "order_created" },
@@ -127,6 +139,7 @@ describe("print.one v3 provider: submit", () => {
       expect(c.url.pathname.startsWith("/v3/")).toBe(true);
       expect(c.headers.get("x-api-key")).toBe("key_123");
     }
+    expect(calls.some((c) => c.url.pathname.includes("custom-files"))).toBe(false);
 
     // Duplicate check first: our non-draft items in the A6 campaign from the last 25 hours.
     const lookup = calls[0];
@@ -134,37 +147,40 @@ describe("print.one v3 provider: submit", () => {
     expect(lookup.url.searchParams.get("filter.draft")).toBe("$eq:false");
     expect(lookup.url.searchParams.get("filter.createdAt")).toBe(`$gte:${new Date(NOW.getTime() - 25 * 3_600_000).toISOString()}`);
 
-    // A front and a back per card, at print.one's exact A6 pixel size, named by hashed ref + index.
-    const uploads = uploadsOf(calls);
-    expect(uploads).toHaveLength(4);
-    for (const u of uploads) {
-      const file = fileOf(u);
-      const meta = await sharp(Buffer.from(await file.arrayBuffer())).metadata();
-      expect([meta.width, meta.height]).toEqual([1819, 1311]);
-      expect(file.name).toMatch(new RegExp(`^scp-${HASH}-[01]-(front|back)-[0-9a-f]{12}\\.(png|jpg)$`));
-      expect(file.name).not.toContain(REF);
-    }
-
     const creates = createsOf(calls);
     expect(creates.map((c) => c.url.pathname)).toEqual([`/v3/campaigns/${A6}/items`, `/v3/campaigns/${A6}/items`]);
     const body0 = creates[0].body as { recipient: unknown; mergeVariables: Record<string, string>; draft: boolean };
     expect(body0).toEqual({
       recipient: { name: "Anna Kowalska", address: "Kerkstraat 1", addressLine2: "2nd floor", postalCode: "1234 AB", city: "Amsterdam", country: "NL" },
-      mergeVariables: { front: fileOf(uploads[0]).name, back: fileOf(uploads[1]).name, scpFiles: "cf_1,cf_2" },
+      mergeVariables: { front: expect.any(String), back: expect.any(String) },
       draft: false,
     });
-    expect(body0.mergeVariables.back).toMatch(new RegExp(`^scp-${HASH}-0-back-`));
-    expect(JSON.stringify(creates.map((c) => c.body))).not.toContain(REF);
     expect((creates[1].body as { recipient: { city: string } }).recipient.city).toBe("Springfield IL");
+    expect(JSON.stringify(creates.map((c) => c.body))).not.toContain(REF);
+
+    // Absolute, path-only signed URLs (no & or =, so Handlebars escaping cannot change them),
+    // named by hashed ref + index, serving print.one's exact A6 pixel size.
+    for (const [index, c] of creates.entries()) {
+      for (const side of ["front", "back"] as const) {
+        const url = varsOf(c)[side];
+        expect(url).toMatch(new RegExp(`^${SITE}/api/fulfilment/files/a6\\.live\\.[0-9a-f]{32}\\.\\d+\\.[A-Za-z0-9_-]{43}/scp-${HASH}-${index}-${side}-[0-9a-f]{12}\\.(png|jpg)$`));
+        const meta = await fetchPrintFile(url, readBlob);
+        expect([meta.width, meta.height]).toEqual([1819, 1311]);
+      }
+    }
+    expect(varsOf(creates[0]).back).toContain(`.live.${"a".repeat(32)}.`); // recipient 0's own back render
+    expect(varsOf(creates[1]).back).toContain(`.live.${"b".repeat(32)}.`);
+    expect(itemIdentity({ mergeVariables: varsOf(creates[1]) })).toEqual({ refHash: HASH, index: 1 });
   });
 
   it("uses the square campaign for square cards at print.one's 1819×1819 SQ15 canvas", async () => {
     const { fetch, calls } = fakeFetch(happyRoutes());
-    const readBlob = await blobs({ "print/front.png": await png(1843, 1843), "print/back-0.png": await png(1843, 1843) });
+    const readBlob = await blobs({ [FRONT_KEY]: await png(1843, 1843), [BACK_KEYS[0]]: await png(1843, 1843) });
     await expect(provider(fetch, { readBlob }).submit(order({ format: "square", items: order().items.slice(0, 1) })))
       .resolves.toMatchObject([{ providerOrderId: `${SQ}:ord_1` }]);
-    for (const u of uploadsOf(calls)) {
-      const meta = await sharp(Buffer.from(await fileOf(u).arrayBuffer())).metadata();
+    for (const url of Object.values(varsOf(createsOf(calls)[0]))) {
+      expect(url).toContain("/api/fulfilment/files/square.live.");
+      const meta = await fetchPrintFile(url, readBlob);
       expect([meta.width, meta.height]).toEqual([1819, 1819]);
     }
     expect(createsOf(calls)[0].url.pathname).toBe(`/v3/campaigns/${SQ}/items`);
@@ -180,16 +196,27 @@ describe("print.one v3 provider: submit", () => {
     expect(calls).toHaveLength(0);
   });
 
+  it("fails closed, before contacting print.one, when PRINT_FILE_URL_SECRET is missing or too short", async () => {
+    for (const secret of [undefined, "", "short"]) {
+      const { fetch, calls } = fakeFetch(happyRoutes());
+      await expect(provider(fetch, { readBlob: await a6Blobs(), printFiles: { secret, siteUrl: SITE } }).submit(order())).rejects.toMatchObject({
+        code: "fulfilment_error",
+        opts: { retryable: true, hint: expect.stringContaining("PRINT_FILE_URL_SECRET") },
+      });
+      expect(calls).toHaveLength(0);
+    }
+  });
+
   it("calls beforeDispatch right before each item create", async () => {
     const { fetch, calls } = fakeFetch(happyRoutes());
     const seen: string[] = [];
     await provider(fetch, { readBlob: await a6Blobs() }).submit(order(), async (index) => {
-      seen.push(`${index}:${createsOf(calls).length}:${uploadsOf(calls).length}`);
+      seen.push(`${index}:${createsOf(calls).length}`);
     });
-    expect(seen).toEqual(["0:0:2", "1:1:4"]);
+    expect(seen).toEqual(["0:0", "1:1"]);
   });
 
-  it("re-submitting an already-created ref returns the existing ids without uploads or creates", async () => {
+  it("re-submitting an already-created ref returns the existing ids without creates", async () => {
     const { fetch, calls } = fakeFetch(happyRoutes({
       "GET /v3/campaigns/*/items": () => page([ours("ord_a", 0, "order_pdf_delivered"), ours("ord_b", 1), ours("ord_x", 0, "order_created", "scp_live_other")]),
     }));
@@ -197,7 +224,6 @@ describe("print.one v3 provider: submit", () => {
       { recipientIndex: 0, providerOrderId: `${A6}:ord_a`, status: "printed", raw: "order_pdf_delivered" },
       { recipientIndex: 1, providerOrderId: `${A6}:ord_b`, status: "submitted", raw: "order_created" },
     ]);
-    expect(uploadsOf(calls)).toHaveLength(0);
     expect(createsOf(calls)).toHaveLength(0);
   });
 
@@ -206,7 +232,7 @@ describe("print.one v3 provider: submit", () => {
     const result = await provider(fetch, { readBlob: await a6Blobs() }).submit(order());
     expect(result.map((r) => r.providerOrderId)).toEqual([`${A6}:ord_a`, `${A6}:ord_1`]);
     expect(createsOf(calls)).toHaveLength(1);
-    expect(uploadsOf(calls).map((u) => fileOf(u).name)).toEqual([expect.stringMatching(`-1-front-`), expect.stringMatching(`-1-back-`)]);
+    expect(varsOf(createsOf(calls)[0])).toEqual({ front: expect.stringMatching(`/scp-${HASH}-1-front-`), back: expect.stringMatching(`/scp-${HASH}-1-back-`) });
   });
 
   it("re-creates a recipient whose earlier print.one item failed", async () => {
@@ -245,39 +271,27 @@ describe("print.one v3 provider: submit", () => {
     expect(createsOf(calls)).toHaveLength(0);
   });
 
-  it("maps a v3 10004 error to address_invalid and deletes the unused files", async () => {
-    const { fetch, calls } = fakeFetch(happyRoutes({
+  it("maps a v3 10004 error to address_invalid", async () => {
+    const { fetch } = fakeFetch(happyRoutes({
       "POST /v3/campaigns/*/items": () => json(400, { status: 400, code: 10003, message: "Could not create order", uri: "", errors: [{ code: 10004, message: "Recipient's address is invalid" }] }),
-      "DELETE /v3/custom-files/*": () => json(200, { data: {} }),
     }));
     const err = await provider(fetch, { readBlob: await a6Blobs() }).submit(order()).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(AppError);
     expect(err).toMatchObject({ code: "address_invalid", opts: { field: "recipients.0.address", retryable: false } });
-    expect(calls.filter((c) => c.method === "DELETE").map((c) => c.url.pathname)).toEqual(["/v3/custom-files/cf_1", "/v3/custom-files/cf_2"]);
   });
 
-  it("keeps the files when the create response is lost (the item may exist)", async () => {
-    const { fetch, calls } = fakeFetch(happyRoutes({ "POST /v3/campaigns/*/items": () => json(502, { message: "Bad gateway" }) }));
+  it("treats a lost create response as retryable (the worker's lookup decides)", async () => {
+    const { fetch } = fakeFetch(happyRoutes({ "POST /v3/campaigns/*/items": () => json(502, { message: "Bad gateway" }) }));
     await expect(provider(fetch, { readBlob: await a6Blobs() }).submit(order())).rejects.toMatchObject({ code: "fulfilment_error", opts: { retryable: true } });
-    expect(calls.filter((c) => c.method === "DELETE")).toHaveLength(0);
   });
 
   it("maps other 4xx and 5xx errors to fulfilment_error (5xx and 429 retryable)", async () => {
     for (const [status, retryable] of [[422, false], [500, true], [429, true]] as const) {
       const { fetch } = fakeFetch(happyRoutes({
         "POST /v3/campaigns/*/items": () => json(status, { status, code: 10048, message: "Campaign was not started yet" }),
-        "DELETE /v3/custom-files/*": () => json(200, {}),
       }));
       await expect(provider(fetch, { readBlob: await a6Blobs() }).submit(order())).rejects.toMatchObject({ code: "fulfilment_error", opts: { retryable } });
     }
-  });
-
-  it("reuses an existing file on a 409 upload", async () => {
-    const { fetch, calls } = fakeFetch(happyRoutes({ "POST /v3/custom-files": () => json(409, { status: 409, message: "Custom file already exists" }) }));
-    await provider(fetch, { readBlob: await a6Blobs() }).submit(order({ items: order().items.slice(0, 1) }));
-    const vars = (createsOf(calls)[0].body as { mergeVariables: Record<string, string> }).mergeVariables;
-    expect(vars.back).toMatch(new RegExp(`^scp-${HASH}-0-back-`));
-    expect(vars.scpFiles).toBeUndefined();
   });
 
   it("refuses an order or key in test mode", async () => {
@@ -289,11 +303,10 @@ describe("print.one v3 provider: submit", () => {
 
   it("rotates a portrait A6 front to print.one's landscape canvas and rejects a portrait back", async () => {
     const { fetch, calls } = fakeFetch(happyRoutes());
-    const readBlob = await blobs({ "print/front.png": await png(1311, 1819), "print/back-0.png": await png(1819, 1311), "print/back-1.png": await png(1311, 1819) });
+    const readBlob = await blobs({ [FRONT_KEY]: await png(1311, 1819), [BACK_KEYS[0]]: await png(1819, 1311), [BACK_KEYS[1]]: await png(1311, 1819) });
     const p = provider(fetch, { readBlob });
     await p.submit(order({ orientation: "portrait", items: order().items.slice(0, 1) }));
-    const front = uploadsOf(calls).find((c) => fileOf(c).name.includes("-front-"))!;
-    const meta = await sharp(Buffer.from(await fileOf(front).arrayBuffer())).metadata();
+    const meta = await fetchPrintFile(varsOf(createsOf(calls)[0]).front, readBlob);
     expect([meta.width, meta.height]).toEqual([1819, 1311]);
     await expect(p.submit(order({ orientation: "portrait", items: order().items.slice(1) }))).rejects.toMatchObject({ code: "fulfilment_error" });
   });
@@ -303,7 +316,7 @@ describe("print.one v3 provider: lookupSubmission", () => {
   const dispatchedAt = new Date("2026-12-10T11:00:00Z");
   const lookup = (p: ReturnType<typeof provider>, index = 0) => p.lookupSubmission({ mode: "live", ref: REF, index, dispatchedAt, now: NOW });
 
-  it("finds a card after a lost response by its back file name, across campaigns", async () => {
+  it("finds a card after a lost response by the file name in its back URL, across campaigns", async () => {
     const { fetch, calls } = fakeFetch({
       [`GET /v3/campaigns/${A6}/items`]: () => page([]),
       [`GET /v3/campaigns/${SQ}/items`]: () => page([ours("ord_r", 0)]),
@@ -425,8 +438,12 @@ describe("print.one pure helpers", () => {
     });
   });
 
-  it("identifies our items by back file name and decodes provider ids", () => {
-    expect(itemIdentity({ mergeVariables: { back: `scp-${HASH}-3-back-abc.png` } })).toEqual({ refHash: HASH, index: 3 });
+  it("identifies our items by the file name in the back URL's path and decodes provider ids", () => {
+    expect(itemIdentity({ mergeVariables: { back: fileUrl(`scp-${HASH}-3-back-abcabcabcabc.png`) } })).toEqual({ refHash: HASH, index: 3 });
+    expect(itemIdentity({ mergeVariables: { back: `scp-${HASH}-3-back-abc.png` } })).toEqual({ refHash: HASH, index: 3 }); // bare name
+    expect(itemIdentity({ mergeVariables: { back: `https://example.com/scp-${HASH}-3-back-x.png?ref=scp-${HASH}-4-back-` } })).toEqual({ refHash: HASH, index: 3 });
+    expect(itemIdentity({ mergeVariables: { back: `https://example.com/x/holiday.png?n=scp-${HASH}-3-back-` } })).toBeNull();
+    expect(itemIdentity({ mergeVariables: { back: "https://sendchristmaspostcard.com/print-examples/a6-back.png" } })).toBeNull();
     expect(itemIdentity({ mergeVariables: { back: "holiday.png" } })).toBeNull();
     expect(itemIdentity({})).toBe("unknown");
     expect(decodeProviderOrderId("cmp_1:ord_2")).toEqual({ campaignId: "cmp_1", itemId: "ord_2" });
@@ -436,11 +453,12 @@ describe("print.one pure helpers", () => {
 
   it("builds a non-draft item request unless asked for a draft", () => {
     const address = { name: "N", line1: "L1", postalCode: "1", city: "C", country: "NL" };
-    expect(buildItemRequest({ address, front: { fileName: "f.png" }, back: { fileName: "b.png", id: "cf_b" }, draft: true })).toEqual({
+    expect(buildItemRequest({ address, frontUrl: "https://x/f.png", backUrl: "https://x/b.png", draft: true })).toEqual({
       recipient: { name: "N", address: "L1", postalCode: "1", city: "C", country: "NL" },
-      mergeVariables: { front: "f.png", back: "b.png", scpFiles: "cf_b" },
+      mergeVariables: { front: "https://x/f.png", back: "https://x/b.png" },
       draft: true,
     });
+    expect(buildItemRequest({ address, frontUrl: "f", backUrl: "b" }).draft).toBe(false);
   });
 });
 
@@ -479,29 +497,5 @@ describe("print.one webhooks", () => {
   it("fails closed when no secret is configured", async () => {
     const handler = createPrintoneWebhookHandler({ secret: undefined });
     await expect(handler(body, new Headers({ "x-webhook-hmac-sha256": sign(body) }))).rejects.toMatchObject({ code: "fulfilment_error" });
-  });
-});
-
-describe("print.one file cleanup", () => {
-  it("deletes the files of our finished items in the purge window only", async () => {
-    const done = (id: string, status: string, files: string) => ({ ...ours(id, 0, status), mergeVariables: { ...ours(id, 0).mergeVariables, scpFiles: files } });
-    const { fetch, calls } = fakeFetch({
-      [`GET /v3/campaigns/${A6}/items`]: () => page([
-        done("ord_p", "order_pdf_delivered", "cf_1,cf_2"),
-        done("ord_w", "order_created", "cf_3,cf_4"),
-        done("ord_c", "order_cancelled", "cf_5,../x"),
-        item("foreign", "order_pdf_delivered", { mergeVariables: { back: "logo.png", scpFiles: "cf_9" } }),
-      ]),
-      [`GET /v3/campaigns/${SQ}/items`]: () => page([]),
-      "DELETE /v3/custom-files/cf_2": () => json(404, { status: 404, message: "gone" }),
-      "DELETE /v3/custom-files/*": () => json(200, { data: {} }),
-    });
-    await expect(provider(fetch).purgeOldFiles()).resolves.toEqual({ deleted: 2 });
-    expect(calls.filter((c) => c.method === "DELETE").map((c) => c.url.pathname)).toEqual([
-      "/v3/custom-files/cf_1", "/v3/custom-files/cf_2", "/v3/custom-files/cf_5",
-    ]);
-    const to = new Date(NOW.getTime() - 96 * 3_600_000);
-    const from = new Date(to.getTime() - 30 * 60_000);
-    expect(calls[0].url.searchParams.get("filter.createdAt")).toBe(`$btw:${from.toISOString()},${to.toISOString()}`);
   });
 });

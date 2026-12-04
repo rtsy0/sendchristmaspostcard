@@ -55,6 +55,14 @@ describe("discovery proxy", () => {
     },
   );
 
+  it("lets the print partner reach signed print-file URLs", () => {
+    const path = `/api/fulfilment/files/a6.live.${"a".repeat(32)}.1799999999.${"s".repeat(43)}/scp-${"1".repeat(24)}-0-back-${"2".repeat(12)}.png`;
+    expect(isUnknownPage(path)).toBe(false);
+    const response = proxy(new NextRequest(origin + path, { headers: { Accept: "image/*" } }));
+    expect(response.status).not.toBe(404);
+    expect(response.headers.get("x-middleware-next")).toBe("1");
+  });
+
   it("serves the print example images but 404s unknown print-examples pages", () => {
     expect(isUnknownPage("/print-examples/a6-front.png")).toBe(false);
     expect(isUnknownPage("/print-examples/nope")).toBe(true);

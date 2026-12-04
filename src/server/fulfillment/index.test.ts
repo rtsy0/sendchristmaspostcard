@@ -13,7 +13,6 @@ describe("getFulfilmentProvider", () => {
   it("simulates submission in test mode even when every print.one variable is set", async () => {
     const { fetch, calls } = fakeFetch({
       "GET /v3/campaigns/*/items": () => json(200, { data: [], meta: { totalPages: 0 } }),
-      "POST /v3/custom-files": ({ body }) => json(201, { data: { id: "cf_1", fileName: ((body as FormData).get("file") as File).name } }),
       "POST /v3/campaigns/*/items": () => json(201, { data: { id: "unexpected_job", status: "order_created" } }),
     });
     const ref = "scp_test_mistyped_key";
@@ -24,6 +23,7 @@ describe("getFulfilmentProvider", () => {
     const image = await png(1819, 1311);
     const env = {
       LIVE_MODE_ENABLED: "true", PRINTONE_LIVE_API_KEY: "live_fixture", PRINTONE_TEST_API_KEY: "live_fixture", PRINTONE_CAMPAIGN_A6: "cmp_a6",
+      PRINT_FILE_URL_SECRET: "print-file-url-secret-for-tests-0123456789",
     };
     for (const legacyTestOrder of [false, true]) {
       const adapter = getFulfilmentProvider("test", { env, readBlob: async () => image, fetch, legacyTestOrder });
@@ -40,6 +40,31 @@ describe("getFulfilmentProvider", () => {
     await expect(adapter.status("ord_1")).resolves.toMatchObject({ status: "submitted" });
     expect(calls.map(({ url }) => url.pathname)).toEqual(["/v3/campaigns/cmp_a6/items/ord_1"]);
     expect(calls[0].headers.get("x-api-key")).toBe("live_fixture");
+  });
+
+  it("passes PRINT_FILE_URL_SECRET to the live print.one adapter and fails closed without it", async () => {
+    const order: FulfilmentOrder = {
+      ref: "scp_live_0123456789abcdef0123456789abcdef", mode: "live", format: "a6", orientation: "landscape", printProfile: "printone_a6",
+      items: [{ recipientIndex: 0, address: { name: "R", line1: "1 Road", city: "Berlin", postalCode: "10115", country: "DE" },
+        frontKey: `live/print/${"f".repeat(32)}.png`, backKey: `live/print/${"b".repeat(32)}.png` }],
+    };
+    const env = { LIVE_MODE_ENABLED: "true", PRINTONE_LIVE_API_KEY: "live_fixture", PRINTONE_CAMPAIGN_A6: "cmp_a6" };
+    const image = await png(1819, 1311);
+    const routes = {
+      "GET /v3/campaigns/*/items": () => json(200, { data: [], meta: { totalPages: 0 } }),
+      "POST /v3/campaigns/*/items": () => json(201, { data: { id: "ord_1", status: "order_created" } }),
+    };
+    const unset = fakeFetch(routes);
+    await expect(getFulfilmentProvider("live", { env, readBlob: async () => image, fetch: unset.fetch }).submit(order)).rejects.toMatchObject({
+      code: "fulfilment_error", opts: { retryable: true, hint: expect.stringContaining("PRINT_FILE_URL_SECRET") },
+    });
+    expect(unset.calls).toEqual([]);
+
+    const set = fakeFetch(routes);
+    const adapter = getFulfilmentProvider("live", { env: { ...env, PRINT_FILE_URL_SECRET: "print-file-url-secret-for-tests-0123456789" }, readBlob: async () => image, fetch: set.fetch });
+    await expect(adapter.submit(order)).resolves.toMatchObject([{ providerOrderId: "cmp_a6:ord_1" }]);
+    const vars = (set.calls.at(-1)!.body as { mergeVariables: Record<string, string> }).mergeVariables;
+    expect(vars.back).toMatch(/^https:\/\/[^/]+\/api\/fulfilment\/files\/a6\.live\.b{32}\./);
   });
 
   it("requires a blob reader for configured live printing", () => {

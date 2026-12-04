@@ -263,7 +263,6 @@ export async function runOrderSweep(now: Date, { storage, payments, worker, reco
       await db.delete(uploads).where(inArray(uploads.id, rows.map(({ id }) => id)));
       results.uploadsDeleted = rows.length;
     }
-    if (remainingTime() !== 0) await worker.purgeProviderFiles();
   }).catch(recordError);
 
   await Promise.all([reconcile, dispatch, refund, tracking, redaction, purgeUploads, purgeIdempotencyKeys()]);

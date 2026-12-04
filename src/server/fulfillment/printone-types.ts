@@ -94,17 +94,6 @@ export interface PrintOnePage<T> {
   links?: Record<string, string | null>;
 }
 
-/** POST /v3/custom-files `data` (CustomFileGenericResponseDto). */
-export interface PrintOneCustomFile {
-  id: string;
-  fileName: string;
-  fileExtension?: string;
-  size?: number;
-  metadata?: Record<string, unknown>;
-  companyId?: string;
-  createdAt?: string;
-}
-
 /** GET /v3/campaigns/{campaignId} `data` (GetCampaignResponseDto, abridged). */
 export interface PrintOneCampaign {
   id: string;

@@ -9,23 +9,23 @@
  * rotate portrait fronts onto it (the back is always landscape), exactly as before.
  *
  * HOW OUR ARTWORK REACHES THE PRINTER (decision, 2026-12-04; see docs/printone.md)
- * Every card has a unique front and back render. Per card we
- *   1. upload the front and the back PNG/JPEG to the account's custom-file storage (POST /v3/custom-files),
- *      normalised to print.one's exact canvas (A6 1819×1311 px, SQ15 1819×1819 px, sRGB, no alpha, ≤ 10 MB);
- *   2. add one item to the format's campaign (POST /v3/campaigns/{id}/items, draft: false) with the
- *      recipient and mergeVariables { front, back } = the uploaded file names. The campaign design's front
- *      page is `<img src="{{{file front}}}">` and its back page `<img src="{{{file back}}}">`, full bleed.
- * The alternative, an image URL in a merge variable, would need public unauthenticated URLs to our
- * private print files that stay valid until print.one renders the mailing (days later on a continuous
- * campaign); a failed fetch fails the render. Custom files keep the artwork inside print.one.
+ * Every card has a unique front and back render, kept in our private blob store. Per card we add one item
+ * to the format's campaign (POST /v3/campaigns/{id}/items, draft: false) with the recipient and
+ * mergeVariables { front, back } = absolute signed URLs to our print-file route (./print-files.ts):
+ *   https://sendchristmaspostcard.com/api/fulfilment/files/{token}/scp-{refHash}-{index}-{side}-{hash}.{ext}
+ * The campaign design's front page is `<img src="{{{front}}}">` and its back page `<img src="{{{back}}}">`,
+ * full bleed. print.one fetches both when it renders the mailing, which on a continuous campaign can be
+ * days later, so the URLs are valid for 30 days. The route serves the render normalised to print.one's
+ * exact canvas (prepareArtwork: A6 1819×1311 px, SQ15 1819×1819 px, sRGB, no alpha, ≤ 4 MB); submit runs
+ * the same normalisation first, so bad artwork fails here and not at print.one.
  * print.one overlays the delivery address, postage and barcodes on the reserved zone of the back
  * (see docs/printone.md for the exact zone), so our back render leaves that zone blank.
  *
  * IDEMPOTENCY. An item has no reference field we can set (billingId is campaign-wide), and items can
- * only be filtered by fields like createdAt. So our reference lives in the back file name, which is
- * also a merge variable the design needs: `scp-{sha256(ref)[0:24]}-{recipientIndex}-back-{hash}.png`
- * (never the raw ref, which is a bearer secret). Before creating, and when recovering a lost response,
- * we list the campaign's items created since the dispatch time and match on that name.
+ * only be filtered by fields like createdAt. So our reference lives in the back URL's file name, which
+ * the design needs anyway: `scp-{sha256(ref)[0:24]}-{recipientIndex}-back-{hash}.png` (never the raw ref,
+ * which is a bearer secret). Before creating, and when recovering a lost response, we list the
+ * campaign's items created since the dispatch time and match on that name.
  *
  * providerOrderId = `{campaignId}:{itemId}`, because every item endpoint needs both ids.
  *
@@ -33,18 +33,17 @@
  */
 import { externalTimeout } from "@/server/http/deadline";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
-import sharp, { type Metadata } from "sharp";
 import type { Format, Mode, RecipientStatus } from "@/core/constants";
 import type { Address } from "@/core/schemas";
 import { AppError, type FulfilmentItem, type FulfilmentOrder, type ProviderItemStatus } from "@/server/contracts";
 import type { TrackedFulfilmentProvider } from "./submission";
+import { prepareArtwork, type Artwork } from "./printone-artwork";
+import { assertPrintFileSecret, signPrintFileUrl } from "./print-files";
 import type {
   PrintOneAddItemRequest,
   PrintOneAddress,
-  PrintOneCustomFile,
   PrintOneEnvelope,
   PrintOneErrorBody,
-  PrintOneFormat,
   PrintOneItem,
   PrintOneMergeVariables,
   PrintOnePage,
@@ -53,12 +52,7 @@ import type {
 } from "./printone-types";
 
 export const PRINTONE_BASE_URL = "https://api.print.one";
-
-/** print.one canvas per product, bleed (35 px = 3 mm) included. help.print.one/designs/specifications */
-export const PRINTONE_CANVAS: Record<Format, { format: PrintOneFormat; width: number; height: number }> = {
-  a6: { format: "POSTCARD_A6", width: 1819, height: 1311 },
-  square: { format: "POSTCARD_SQ15", width: 1819, height: 1819 },
-};
+export { MAX_PRINT_FILE_BYTES, PRINTONE_CANVAS, prepareArtwork, type Artwork } from "./printone-artwork";
 
 /** Env var holding the portal campaign id for each card format. */
 export const PRINTONE_CAMPAIGN_ENV: Record<Format, string> = {
@@ -66,11 +60,8 @@ export const PRINTONE_CAMPAIGN_ENV: Record<Format, string> = {
   square: "PRINTONE_CAMPAIGN_SQUARE",
 };
 
-const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // help.print.one/designs/images
-const PNG_SOFT_LIMIT_BYTES = 4 * 1024 * 1024; // larger PNGs (photos) go up as high-quality JPEG to save account storage
-const ASPECT_TOLERANCE = 0.02;
 const TIMEOUT_MS = 20_000;
-const UPLOAD_TIMEOUT_MS = 60_000;
+const PREVIEW_TIMEOUT_MS = 60_000;
 const PAGE_SIZE = 200; // v3 list maximum
 const MAX_LOOKUP_PAGES = 10;
 /** Allowance for clock skew between us and print.one when filtering items by createdAt. */
@@ -85,6 +76,11 @@ export interface PrintOneDeps {
   readBlob(key: string): Promise<Buffer>;
   /** Portal campaign per card format (env PRINTONE_CAMPAIGN_A6 / PRINTONE_CAMPAIGN_SQUARE). */
   campaignIds: Partial<Record<Format, string>>;
+  /**
+   * Signing for the print-file URLs print.one fetches: env PRINT_FILE_URL_SECRET and the public site origin.
+   * Without a secret `submit` fails (retryable) before contacting print.one.
+   */
+  printFiles: { secret: string | undefined; siteUrl: string };
   fetch?: typeof fetch;
   baseUrl?: string;
   now?: () => Date;
@@ -93,13 +89,6 @@ export interface PrintOneDeps {
 export interface PrintOneProvider extends TrackedFulfilmentProvider {
   readonly name: "printone";
   validateAddress(address: Address): Promise<{ valid: boolean; reason?: string }>;
-  /**
-   * Delete the print files of our items that print.one has finished with (printed, cancelled or failed)
-   * and that were created between `olderThanHours + windowHours` and `olderThanHours` ago (default 96 h
-   * and 0.5 h). v3 cannot list custom files, so the file ids travel on the item (merge variable
-   * `scpFiles`). Runs from every sweep; the window keeps repeat deletes low.
-   */
-  purgeOldFiles(opts?: { olderThanHours?: number; windowHours?: number; maxDeletes?: number }): Promise<{ deleted: number }>;
 }
 
 /* ------------------------------------------------------------------ pure helpers */
@@ -109,7 +98,7 @@ export function refHashFor(ref: string): string {
   return sha256Hex(ref).slice(0, 24);
 }
 
-/** What an operator can search for in the portal: the start of the card's back file name (merge variable `back`). */
+/** What an operator can search for in the portal: the start of the file name in the card's back URL (merge variable `back`). */
 export function printoneReferenceFor(ref: string, index: number): string {
   return `scp-${refHashFor(ref)}-${index}-back-`;
 }
@@ -168,82 +157,34 @@ export function printFileName(refHash: string, index: number, side: "front" | "b
 
 const BACK_NAME_RE = /^scp-([0-9a-f]{24})-(\d+)-back-/;
 
-/** Which of our cards an item is: from its back file name. `unknown` when print.one omitted the variables. */
+/** The file name in a back URL's path (or a bare file name, as on items made before URLs). */
+function backFileName(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  if (!/^https?:\/\//i.test(value)) return value;
+  try {
+    return new URL(value).pathname.split("/").pop() ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Which of our cards an item is: from the file name in its back URL. `unknown` when print.one omitted the variables. */
 export function itemIdentity(item: Pick<PrintOneItem, "mergeVariables">): { refHash: string; index: number } | "unknown" | null {
   const vars = item.mergeVariables;
   if (!vars || typeof vars !== "object") return "unknown";
-  const m = typeof vars.back === "string" ? BACK_NAME_RE.exec(vars.back) : null;
+  const name = backFileName(vars.back);
+  const m = name ? BACK_NAME_RE.exec(name) : null;
   return m ? { refHash: m[1], index: Number(m[2]) } : null;
 }
 
 /** The item body we send. Shared with scripts/printone-v3-proof.ts so the proof tests exactly this. */
-export function buildItemRequest(input: {
-  address: Address;
-  front: { fileName: string; id?: string };
-  back: { fileName: string; id?: string };
-  draft?: boolean;
-}): PrintOneAddItemRequest {
-  const mergeVariables: PrintOneMergeVariables = { front: input.front.fileName, back: input.back.fileName };
-  const ids = [input.front.id, input.back.id].filter((id): id is string => Boolean(id));
-  if (ids.length) mergeVariables.scpFiles = ids.join(",");
+export function buildItemRequest(input: { address: Address; frontUrl: string; backUrl: string; draft?: boolean }): PrintOneAddItemRequest {
+  const mergeVariables: PrintOneMergeVariables = { front: input.frontUrl, back: input.backUrl };
   return { recipient: toPrintOneAddress(input.address), mergeVariables, draft: input.draft ?? false };
 }
 
 function sha256Hex(data: string | Buffer): string {
   return createHash("sha256").update(data).digest("hex");
-}
-
-/* ------------------------------------------------------------------ artwork */
-
-export interface Artwork {
-  data: Buffer;
-  ext: "png" | "jpg";
-  contentType: string;
-}
-
-/** Normalise one of our print PNGs to print.one's exact canvas. Fronts may be rotated; backs never. */
-export async function prepareArtwork(input: Buffer, format: Format, side: "front" | "back"): Promise<Artwork> {
-  const canvas = PRINTONE_CANVAS[format];
-  let meta: Metadata;
-  try {
-    meta = await sharp(input).metadata();
-  } catch {
-    throw new AppError("fulfilment_error", `Print file (${side}) is not a readable image.`, { retryable: false });
-  }
-  let w = meta.width ?? 0;
-  let h = meta.height ?? 0;
-  const rotate = canvas.width > canvas.height && h > w;
-  if (rotate && side === "back") {
-    throw new AppError("fulfilment_error", "Print back must be landscape: print.one's address zone is on the right of a landscape back.", {
-      retryable: false,
-      details: { width: w, height: h },
-    });
-  }
-  if (rotate) [w, h] = [h, w];
-  const want = canvas.width / canvas.height;
-  if (!w || !h || Math.abs(w / h - want) / want > ASPECT_TOLERANCE) {
-    throw new AppError("fulfilment_error", `Print file (${side}) has the wrong aspect ratio for ${canvas.format}.`, {
-      retryable: false,
-      details: { width: w, height: h, expected: [canvas.width, canvas.height] },
-    });
-  }
-
-  const exact = !rotate && w === canvas.width && h === canvas.height && meta.format === "png" && !meta.hasAlpha;
-  if (exact && input.length <= PNG_SOFT_LIMIT_BYTES) return { data: input, ext: "png", contentType: "image/png" };
-
-  let img = sharp(input);
-  if (rotate) img = img.rotate(90);
-  img = img
-    .resize(canvas.width, canvas.height, { fit: "fill" })
-    .flatten({ background: "#ffffff" })
-    .toColourspace("srgb");
-  const pngOut = await img.clone().png({ compressionLevel: 9 }).toBuffer();
-  if (pngOut.length <= PNG_SOFT_LIMIT_BYTES) return { data: pngOut, ext: "png", contentType: "image/png" };
-  const jpgOut = await img.jpeg({ quality: 92, chromaSubsampling: "4:4:4", mozjpeg: true }).toBuffer();
-  if (jpgOut.length > MAX_UPLOAD_BYTES) {
-    throw new AppError("fulfilment_error", `Print file (${side}) exceeds print.one's 10 MB limit.`, { retryable: false });
-  }
-  return { data: jpgOut, ext: "jpg", contentType: "image/jpeg" };
 }
 
 /* ------------------------------------------------------------------ http */
@@ -254,7 +195,7 @@ export interface CallResult<T> {
   body: T | PrintOneErrorBody | null;
 }
 
-type CallOptions = { query?: Record<string, string>; json?: unknown; form?: FormData; timeoutMs?: number };
+type CallOptions = { query?: Record<string, string>; json?: unknown; timeoutMs?: number };
 
 function errorMessages(body: PrintOneErrorBody | null): string[] {
   if (!body) return [];
@@ -326,8 +267,6 @@ export function createPrintOneClient(opts: { apiKey: string; fetch?: typeof fetc
     if (o.json !== undefined) {
       headers["content-type"] = "application/json";
       body = JSON.stringify(o.json);
-    } else if (o.form) {
-      body = o.form;
     }
     try {
       return await doFetch(url.toString(), { method, headers, body, signal: AbortSignal.timeout(externalTimeout(o.timeoutMs ?? TIMEOUT_MS)) });
@@ -356,12 +295,6 @@ export function createPrintOneClient(opts: { apiKey: string; fetch?: typeof fetc
   return {
     call,
     getCampaign: (campaignId: string) => call<unknown>("GET", `/v3/campaigns/${seg(campaignId)}`),
-    uploadFile(name: string, art: Artwork) {
-      const form = new FormData();
-      form.append("file", new Blob([new Uint8Array(art.data)], { type: art.contentType }), name);
-      return call<unknown>("POST", "/v3/custom-files", { form, timeoutMs: UPLOAD_TIMEOUT_MS });
-    },
-    deleteFile: (fileId: string) => call<unknown>("DELETE", `/v3/custom-files/${seg(fileId)}`),
     addItem: (campaignId: string, req: PrintOneAddItemRequest) =>
       call<unknown>("POST", `/v3/campaigns/${seg(campaignId)}/items`, { json: req }),
     listItems: (campaignId: string, query: Record<string, string>) =>
@@ -370,7 +303,7 @@ export function createPrintOneClient(opts: { apiKey: string; fetch?: typeof fetc
     cancelItem: (campaignId: string, itemId: string) => call<unknown>("POST", `${item(campaignId, itemId)}/cancel`),
     /** PDF bytes, or null with the HTTP status (404 while print.one is still rendering). */
     async previewItem(campaignId: string, itemId: string): Promise<{ status: number; pdf: Buffer | null }> {
-      const res = await raw("GET", `${item(campaignId, itemId)}/preview`, { query: { inline: "false" }, timeoutMs: UPLOAD_TIMEOUT_MS });
+      const res = await raw("GET", `${item(campaignId, itemId)}/preview`, { query: { inline: "false" }, timeoutMs: PREVIEW_TIMEOUT_MS });
       if (!res) return { status: 0, pdf: null };
       if (!res.ok) return { status: res.status, pdf: null };
       return { status: res.status, pdf: Buffer.from(await res.arrayBuffer()) };
@@ -380,18 +313,7 @@ export function createPrintOneClient(opts: { apiKey: string; fetch?: typeof fetc
 
 export type PrintOneClient = ReturnType<typeof createPrintOneClient>;
 
-/** Upload one print file. A 409 means a file with this content-hashed name already exists, so reuse it. */
-export async function uploadPrintFile(client: PrintOneClient, name: string, art: Artwork): Promise<{ fileName: string; id?: string }> {
-  const res = await client.uploadFile(name, art);
-  if (res.status === 409) return { fileName: name };
-  if (!res.ok) throw toAppError("file upload", res);
-  const file = unwrap<PrintOneCustomFile>(res.body);
-  return { fileName: file?.fileName || name, id: typeof file?.id === "string" ? file.id : undefined };
-}
-
 /* ------------------------------------------------------------------ provider */
-
-const FILE_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
 export function createPrintOneProvider(deps: PrintOneDeps): PrintOneProvider {
   const client = createPrintOneClient({ apiKey: deps.apiKey, fetch: deps.fetch, baseUrl: deps.baseUrl });
@@ -494,7 +416,15 @@ export function createPrintOneProvider(deps: PrintOneDeps): PrintOneProvider {
         throw new AppError("fulfilment_error", "The print.one adapter only submits live orders with the live configuration.", { retryable: false });
       }
       const campaignId = campaignFor(order.format);
+      assertPrintFileSecret(deps.printFiles.secret); // fail closed before contacting print.one
       const refHash = refHashFor(order.ref);
+      const artwork = new Map<string, Promise<Artwork>>(); // the front is shared by every recipient
+      const urlFor = async (key: string, index: number, side: "front" | "back") => {
+        if (!artwork.has(key)) artwork.set(key, readArtwork(key, order.format, side));
+        const art = await artwork.get(key)!;
+        const name = printFileName(refHash, index, side, art.data, art.ext);
+        return signPrintFileUrl({ name, blobKey: key, format: order.format }, { ...deps.printFiles, now: now() });
+      };
 
       // What print.one already has for this ref, per recipient index.
       const scan = await scanItems(campaignId, new Date(now().getTime() - SUBMIT_LOOKBACK_MS), refHash);
@@ -520,27 +450,11 @@ export function createPrintOneProvider(deps: PrintOneDeps): PrintOneProvider {
       }
 
       for (const item of todo) {
-        // One front per card: files are deleted per item once that item is done (purgeOldFiles).
-        const frontArt = await readArtwork(item.frontKey, order.format, "front");
-        const backArt = await readArtwork(item.backKey, order.format, "back");
-        const front = await uploadPrintFile(client, printFileName(refHash, item.recipientIndex, "front", frontArt.data, frontArt.ext), frontArt);
-        const back = await uploadPrintFile(client, printFileName(refHash, item.recipientIndex, "back", backArt.data, backArt.ext), backArt);
-        if (!BACK_NAME_RE.test(back.fileName)) {
-          throw new AppError("fulfilment_error", "print.one renamed the uploaded back file; the item could not be identified later.", {
-            status: 502,
-            retryable: false,
-          });
-        }
-
+        const frontUrl = await urlFor(item.frontKey, item.recipientIndex, "front");
+        const backUrl = await urlFor(item.backKey, item.recipientIndex, "back");
         await beforeDispatch?.(item.recipientIndex);
-        const res = await client.addItem(campaignId, buildItemRequest({ address: item.address, front, back }));
-        if (!res.ok) {
-          // A definite rejection created nothing, so the files are unused. After a lost response they may be in use.
-          if (res.status >= 400 && res.status < 500) {
-            for (const id of [front.id, back.id]) if (id) await client.deleteFile(id).catch(() => undefined);
-          }
-          throw toAppError("item create", res, item.recipientIndex);
-        }
+        const res = await client.addItem(campaignId, buildItemRequest({ address: item.address, frontUrl, backUrl }));
+        if (!res.ok) throw toAppError("item create", res, item.recipientIndex);
         const created = unwrap<PrintOneItem>(res.body);
         if (!created?.id) throw new AppError("fulfilment_error", "print.one created an item without an id.", { status: 502, retryable: true });
         results.push({ recipientIndex: item.recipientIndex, providerOrderId: encodeProviderOrderId(campaignId, created.id), ...itemStatus(created) });
@@ -574,35 +488,6 @@ export function createPrintOneProvider(deps: PrintOneDeps): PrintOneProvider {
       const err = data.error;
       const reason = typeof err === "string" ? err : err?.message ?? "address_invalid";
       return { valid: false, reason: String(reason).slice(0, 200) };
-    },
-
-    async purgeOldFiles(opts = {}) {
-      const to = now().getTime() - (opts.olderThanHours ?? 96) * 3_600_000;
-      const from = to - (opts.windowHours ?? 0.5) * 3_600_000;
-      const maxDeletes = opts.maxDeletes ?? 100; // print.one allows 150 requests / 10 min per endpoint
-      let deleted = 0;
-      for (const campaignId of campaigns()) {
-        const res = await client.listItems(campaignId, {
-          "filter.draft": "$eq:false",
-          "filter.createdAt": `$btw:${new Date(from).toISOString()},${new Date(to).toISOString()}`,
-          sortBy: "createdAt:ASC",
-          limit: String(PAGE_SIZE),
-        });
-        if (!res.ok) throw toAppError("item list", res);
-        for (const item of (res.body as PrintOnePage<PrintOneItem>).data ?? []) {
-          if (itemStatus(item).status === "submitted" || itemIdentity(item) === null) continue;
-          const files = item.mergeVariables?.scpFiles;
-          if (typeof files !== "string") continue;
-          for (const id of files.split(",")) {
-            if (deleted >= maxDeletes) return { deleted };
-            if (!FILE_ID_RE.test(id)) continue;
-            const del = await client.deleteFile(id);
-            if (del.ok) deleted += 1;
-            else if (del.status !== 404 && del.status !== 412) throw toAppError("file delete", del);
-          }
-        }
-      }
-      return { deleted };
     },
   };
   return provider;

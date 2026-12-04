@@ -1,4 +1,4 @@
-import { MODES, printProfileFor, type Mode, type ProviderName, type RecipientStatus } from "@/core/constants";
+import { printProfileFor, type Mode, type ProviderName, type RecipientStatus } from "@/core/constants";
 import { addressRequirements } from "@/core/countries";
 import { canTransition, transition } from "@/core/order-state";
 import { AppError, type BlobStore, type Moderator, type ProviderItemStatus, type RenderSpec, type ResolvedFront } from "@/server/contracts";
@@ -348,16 +348,5 @@ export function createFulfilmentWorker({ storage, payments, moderation, provider
     }
   }
 
-  async function purgeProviderFiles() {
-    for (const mode of MODES) {
-      if (mode === "live" && !dispatchAllowed(mode)) continue;
-      const adapter = provider(mode, "printone", readBlob);
-      if ("purgeOldFiles" in adapter && typeof adapter.purgeOldFiles === "function") {
-        externalTimeout(Infinity);
-        await adapter.purgeOldFiles();
-      }
-    }
-  }
-
-  return { adapterFor, refundRecipient, applyProviderStatus, cancelRecipient, adminRefund, adminRetry, submitPaid, purgeProviderFiles };
+  return { adapterFor, refundRecipient, applyProviderStatus, cancelRecipient, adminRefund, adminRetry, submitPaid };
 }
