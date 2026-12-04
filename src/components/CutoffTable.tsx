@@ -1,9 +1,8 @@
-import { cutoffRows, longDate, orderByInstant } from "@/lib/display";
+import { cutoffRows, longDate, orderByInstant, type CutoffRow } from "@/lib/display";
 import styles from "./Tables.module.css";
 
 /** Christmas order-by dates and delivery estimates per destination, each under the supplier that prints it. */
-export function CutoffTable({ caption }: { caption?: string }) {
-  const rows = cutoffRows();
+export function CutoffTable({ caption, rows = cutoffRows() }: { caption?: string; rows?: CutoffRow[] }) {
   return (
     <div className={styles.wrap}>
       <table className={styles.table}>

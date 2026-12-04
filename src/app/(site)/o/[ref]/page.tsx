@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Container } from "@/components/Container";
 import { PageHeader } from "@/components/PageHeader";
+import { PreviewImage } from "@/components/PreviewImage";
 import type { OrderStatus } from "@/core/constants";
 import { COUNTRY_NAMES } from "@/core/countries";
 import { AppError } from "@/server/contracts";
@@ -51,8 +51,8 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/o/
             <section aria-label="Postcard previews" className={styles.panel}>
               <h2>Postcard previews</h2>
               <div className={styles.previewGrid}>
-                <figure><Image unoptimized src={new URL(order.frontPreviewUrl).pathname} alt="Front preview" width={1200} height={850} /><figcaption>Front</figcaption></figure>
-                {query.paid !== "1" && backs.map((back, index) => back && <figure key={back}><Image unoptimized src={new URL(back).pathname} alt={`Back preview for recipient ${index + 1}`} width={1200} height={850} />
+                <figure><PreviewImage priority src={new URL(order.frontPreviewUrl).pathname} alt="Front preview" width={1200} height={850} /><figcaption>Front</figcaption></figure>
+                {query.paid !== "1" && backs.map((back, index) => back && <figure key={back}><PreviewImage src={new URL(back).pathname} alt={`Back preview for recipient ${index + 1}`} width={1200} height={850} />
                   <figcaption>Back · Recipient {index + 1}</figcaption></figure>)}
               </div>
             </section>

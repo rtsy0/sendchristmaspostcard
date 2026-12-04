@@ -103,7 +103,7 @@ const REST_LABELS = {
 
 const REST_NOTES = {
   "europe-rest": "Every other EU and EEA country, plus the rest of geographic Europe",
-  "world-rest": "Canada, Australia, New Zealand and everywhere else we deliver",
+  "world-rest": "Canada, Australia, New Zealand and every other destination not listed above",
 } as const;
 
 export const PRINTED_IN: Record<ProviderName, string> = {
@@ -122,6 +122,27 @@ export function cutoffRows(): CutoffRow[] {
     const names = countries.map((c) => countryName(c));
     return { key: `${provider}-${countries.join("-")}`, label: joinNames(names), countries: names, ...common };
   });
+}
+
+/**
+ * The rows the homepage dates section shows. Today that is every row; if it is ever shortened it must stay a
+ * subset of `cutoffRows()` (same labels and dates) and link to /pricing, which tests/discovery checks.
+ */
+export function homepageCutoffRows(): CutoffRow[] {
+  return cutoffRows();
+}
+
+/** Why the dates differ by destination. One sentence, shared by every agent-facing text. */
+export const CUTOFF_EXPLANATION =
+  "Each destination is printed by one supplier, so order-by dates differ by destination: the United States in the US (Lob, USPS First-Class), the United Kingdom in the UK (Stannp), everything else in the Netherlands (print.one, PostNL).";
+
+/** The order-by table as Markdown, identical in pricing.md, llms.txt, the agent guide and SKILL.md. */
+export function cutoffMarkdownTable(): string {
+  const body = cutoffRows().map(({ label, countries, key, printedIn, orderBy, deliveryDays }) => {
+    const destination = key.endsWith("-rest") ? `${label} (${countries[0]})` : label;
+    return `| ${destination} | ${orderBy} | ${deliveryDays.join("–")} | ${printedIn} |`;
+  });
+  return ["| Destination | Order by | Delivery estimate (working days) | Printed in |", "| --- | --- | --- | --- |", ...body].join("\n");
 }
 
 /** The order-by day (YYYY-MM-DD, Europe/Warsaw) for `code` on its planned supplier. */

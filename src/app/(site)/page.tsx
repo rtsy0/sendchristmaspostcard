@@ -16,7 +16,7 @@ import { faq } from "@/content/faq";
 import { languageAlternates } from "@/content/i18n/routes";
 import { agentSurfaces, hero, steps } from "@/content/site";
 import { designs } from "@/designs/registry";
-import { englishLanguageName, FROM_PRICE, nativeLanguageName } from "@/lib/display";
+import { englishLanguageName, FROM_PRICE, HEADLINE_CUTOFF, homepageCutoffRows, nativeLanguageName, shortDate } from "@/lib/display";
 import { pageMetadata, SITE_URL } from "@/lib/site";
 import { productJsonLd, serviceJsonLd } from "@/server/seo/jsonld";
 import styles from "./page.module.css";
@@ -131,11 +131,11 @@ export default async function LandingPage() {
             </h2>
             <p className={styles.sectionLead}>
               Order by 23:59 Polish time on the date for your recipient&apos;s country and the card will likely arrive
-              before Christmas. Later orders still go out, just in time for New Year.
+              before Christmas. Dates differ by destination because a card is printed in the US, the UK or the Netherlands, depending on where it is going. Later orders still go out, just in time for New Year.
             </p>
             <CountdownChip tone="dark" />
           </div>
-          <CutoffTable />
+          <CutoffTable rows={homepageCutoffRows()} />
         </div>
       </Section>
 
@@ -184,7 +184,7 @@ export default async function LandingPage() {
             <ol className={styles.chat}>
               <li className={styles.you}>Send Oma in Munich a Christmas card from all of us.</li>
               <li className={styles.tool}>
-                <code>quote_postcard</code> Germany: {FROM_PRICE}, order by Dec 16
+                <code>quote_postcard</code> Germany: {FROM_PRICE}, order by {shortDate(HEADLINE_CUTOFF.orderBy)}
               </li>
               <li className={styles.tool}>
                 <code>prepare_postcard</code> front and back previews ready

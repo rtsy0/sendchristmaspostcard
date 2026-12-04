@@ -3,6 +3,7 @@
  * Fenced code blocks must not contain blank lines (the renderer splits blocks on them).
  */
 import { BRAND, LIMITS } from "@/core/constants";
+import { CUTOFF_EXPLANATION, cutoffMarkdownTable } from "@/lib/display";
 import { SITE_URL } from "@/lib/site";
 
 export const agentsIntro = `${BRAND} is built so an AI agent can finish a real order in about two minutes: no account, no CAPTCHA, no billing-country lock. Every surface talks to the same order system, so prices, dates and errors are identical everywhere.`;
@@ -36,6 +37,12 @@ curl -s ${SITE_URL}/api/v1/quotes \\
   -H 'content-type: application/json' \\
   -d '{"countries":["DE","US"],"currency":"EUR"}'
 \`\`\`
+
+## Order-by dates
+
+Order by 23:59 Europe/Warsaw on the listed date for likely delivery before Christmas. ${CUTOFF_EXPLANATION}
+
+${cutoffMarkdownTable()}
 
 ## On this website
 

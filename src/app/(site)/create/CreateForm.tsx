@@ -6,6 +6,9 @@ import { CURRENCIES, LIMITS, type Currency, type Lang, type Mode } from "@/core/
 import type { GalleryDesign } from "@/content/designs";
 import { designThumbnail } from "@/content/designs";
 import { prepareFromForm } from "./actions";
+import {
+  addRecipient, blankRecipient, canAddRecipient, recipientCountMessage, recipientFieldName, removeRecipient, updateRecipient, type RecipientDraft, type RecipientField,
+} from "./recipients";
 import styles from "./order.module.css";
 
 type Choice = { id: string; name: string };
@@ -28,31 +31,40 @@ const addressFields = [
   ["state", "State or region", "address-level1", 60], ["postalCode", "Postal or ZIP code", "postal-code", 20],
 ] as const;
 
-function RecipientFields({ index, countries }: { index: number; countries: Choice[] }) {
-  const name = (field: string) => `recipient.${index}.${field}`;
+type RecipientProps = {
+  index: number; countries: Choice[]; values: RecipientDraft["values"]; removable: boolean;
+  onChange: (field: RecipientField, value: string) => void; onRemove: () => void;
+};
+
+function RecipientFields({ index, countries, values, removable, onChange, onRemove }: RecipientProps) {
+  const name = (field: RecipientField) => recipientFieldName(index, field);
   return (
-    <fieldset className={styles.recipient}>
-      <legend>{index === 0 ? "First recipient" : `Recipient ${index + 1}`}</legend>
+    <fieldset className={styles.recipient} data-recipient={index + 1}>
+      <legend>Recipient {index + 1}</legend>
       <div className={styles.fields}>
         {addressFields.map(([key, label, completion, maxLength]) => (
           <label key={key} htmlFor={name(key)}>
             {label}
             <input id={name(key)} name={name(key)} maxLength={maxLength} autoComplete={`section-recipient-${index + 1} shipping ${completion}`}
+              value={values[key]} onChange={(event) => onChange(key, event.target.value)}
               required={index === 0 && (key === "name" || key === "line1" || key === "city")} />
           </label>
         ))}
         <label htmlFor={name("country")}>
           Country
-          <select id={name("country")} name={name("country")} autoComplete={`section-recipient-${index + 1} shipping country`} required={index === 0}>
+          <select id={name("country")} name={name("country")} autoComplete={`section-recipient-${index + 1} shipping country`} required={index === 0}
+            value={values.country} onChange={(event) => onChange("country", event.target.value)}>
             <option value="">Select a country</option>
             {countries.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
           </select>
         </label>
         <label htmlFor={name("message")}>
           Personal message override (optional)
-          <textarea id={name("message")} name={name("message")} maxLength={LIMITS.maxMessageChars} rows={2} />
+          <textarea id={name("message")} name={name("message")} maxLength={LIMITS.maxMessageChars} rows={2}
+            value={values.message} onChange={(event) => onChange("message", event.target.value)} />
         </label>
       </div>
+      {removable && <button type="button" className={styles.secondary} onClick={onRemove} aria-label={`Remove recipient ${index + 1}`}>Remove</button>}
     </fieldset>
   );
 }
@@ -68,6 +80,30 @@ export function CreateForm({ designs, frames, countries, languages, design, lang
   const [mode, setMode] = useState<Mode>(testEnabled ? "test" : "live");
   const [upload, setUpload] = useState<{ id?: string; busy?: boolean; note?: string }>({});
   const uploadController = useRef<AbortController | null>(null);
+  const [recipients, setRecipients] = useState<RecipientDraft[]>(() => [blankRecipient()]);
+  const [recipientNote, setRecipientNote] = useState("");
+  const recipientsRef = useRef<HTMLDivElement>(null);
+  const focusRecipient = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (focusRecipient.current === null) return;
+    const block = recipientsRef.current?.querySelector<HTMLElement>(`[data-recipient="${focusRecipient.current + 1}"] input`);
+    focusRecipient.current = null;
+    block?.focus();
+  }, [recipients]);
+
+  function addAnotherRecipient() {
+    if (!canAddRecipient(recipients)) return;
+    focusRecipient.current = recipients.length;
+    setRecipientNote(recipientCountMessage(recipients.length + 1));
+    setRecipients(addRecipient(recipients));
+  }
+
+  function removeRecipientAt(index: number) {
+    focusRecipient.current = index - 1;
+    setRecipientNote(`Recipient ${index + 1} removed. ${recipientCountMessage(recipients.length - 1)}`);
+    setRecipients(removeRecipient(recipients, index));
+  }
 
   useEffect(() => {
     if (!message) return;
@@ -166,13 +202,14 @@ export function CreateForm({ designs, frames, countries, languages, design, lang
       </fieldset>
       <fieldset className={styles.panel}>
         <legend>Postal addresses</legend>
-        <RecipientFields index={0} countries={countries} />
-        <details>
-          <summary>Add recipients (up to {LIMITS.maxRecipients} total)</summary>
-          {Array.from({ length: LIMITS.maxRecipients - 1 }, (_, index) => (
-            <details key={index}><summary>Recipient {index + 2}</summary><RecipientFields index={index + 1} countries={countries} /></details>
+        <div ref={recipientsRef}>
+          {recipients.map((recipient, index) => (
+            <RecipientFields key={recipient.key} index={index} countries={countries} values={recipient.values} removable={index > 0}
+              onChange={(field, value) => setRecipients((list) => updateRecipient(list, index, field, value))} onRemove={() => removeRecipientAt(index)} />
           ))}
-        </details>
+        </div>
+        {canAddRecipient(recipients) && <button type="button" className={styles.secondary} onClick={addAnotherRecipient}>Add another recipient</button>}
+        <p className={styles.hint} role="status" aria-live="polite">{recipientNote || recipientCountMessage(recipients.length)}</p>
       </fieldset>
       <fieldset className={styles.panel}>
         <legend>Checkout details</legend>
