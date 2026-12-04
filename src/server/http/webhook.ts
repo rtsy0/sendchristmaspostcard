@@ -1,29 +1,11 @@
 import { AppError } from "@/server/contracts";
+import { boundedBody } from "./route";
 
 const MAX_WEBHOOK_BYTES = 2 * 1024 * 1024;
 
 export async function readWebhookBody(request: Request) {
-  if (Number(request.headers.get("content-length")) > MAX_WEBHOOK_BYTES) {
-    throw new AppError("validation_failed", "Webhook body is too large.", { status: 413 });
-  }
-  if (!request.body) return "";
-  const reader = request.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let length = 0;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) return Buffer.concat(chunks, length).toString("utf8");
-      length += value.length;
-      if (length > MAX_WEBHOOK_BYTES) {
-        await reader.cancel();
-        throw new AppError("validation_failed", "Webhook body is too large.", { status: 413 });
-      }
-      chunks.push(value);
-    }
-  } finally {
-    reader.releaseLock();
-  }
+  const error = new AppError("validation_failed", "Webhook body is too large.", { status: 413 });
+  return (await boundedBody(request, MAX_WEBHOOK_BYTES, error)).toString("utf8");
 }
 
 export function webhookResponse(status: number) {
