@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
-import { handleAgentFront } from "./agent-front";
+import { handleAgentFront, KNOWN_PAGES, reportAgentFront } from "./agent-front";
 import { languageForPath, localizedPath, LOCALIZED_ROUTES } from "@/content/i18n/routes";
 import { getMarkdownPage, MARKDOWN_PAGES } from "@/server/seo/content";
 import { localizedMarkdown, localizedRouteFor, localizedTwinPath } from "@/server/seo/localized";
@@ -137,11 +137,25 @@ const fallbackEvent = {
   },
 } as NextFetchEvent;
 
+/**
+ * This app's own public content: every page, its markdown twin, the agent and discovery files, and the MCP server.
+ * ora Agent Front reports these requests but never answers them, so agents always get the current version rather
+ * than a copy ora made earlier, and MCP clients reach our server directly. ora still answers its own paths
+ * (/ask, /.well-known/poppy.json, /__ora/status).
+ */
+function isOwnContent(pathname: string) {
+  return KNOWN_PAGES.has(pathname) || pathname === "/mcp" || pathname === "/mcp/" || pathname.endsWith(".md");
+}
+
 export async function proxy(request: NextRequest, event?: NextFetchEvent) {
   const { pathname } = request.nextUrl;
   if (!isPrivateOrInternal(pathname)) {
-    const answer = await handleAgentFront(request, event ?? fallbackEvent);
-    if (answer) return withSecurityHeaders(answer, pathname);
+    if (isOwnContent(pathname)) {
+      reportAgentFront(request, event ?? fallbackEvent);
+    } else {
+      const answer = await handleAgentFront(request, event ?? fallbackEvent);
+      if (answer) return withSecurityHeaders(answer, pathname);
+    }
   }
   const accept = request.headers.get("accept") ?? "";
   const isRead = request.method === "GET" || request.method === "HEAD";
