@@ -138,11 +138,16 @@ export function sitemapXml() {
   const pages = [...translated, "/faq", "/pricing", "/agents", "/docs/api", "/docs/mcp", "/auth", "/contact", "/legal/terms", "/legal/privacy", "/legal/imprint"];
   const links = Object.entries(languageAlternates()).map(([lang, path]) =>
     `<xhtml:link rel="alternate" hreflang="${lang}" href="${publicUrl(path)}"/>`).join("");
-  const urls = pages.map((path) => `  <url><loc>${publicUrl(path)}</loc>${translated.includes(path) ? links : ""}</url>`).join("\n");
+  const urls = [
+    ...pages.map((path) => `  <url><loc>${publicUrl(path)}</loc>${translated.includes(path) ? links : ""}</url>`),
+    // Guides carry the day their facts were last checked, so lastmod only moves when the content does.
+    ...allGuides().map((guide) => `  <url><loc>${publicUrl(guide.path)}</loc><lastmod>${guide.updated}</lastmod></url>`),
+  ].join("\n");
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
 ${urls}
 </urlset>
 `;
 }
+import { allGuides } from "@/content/guides";
 import { languageAlternates, localizedPath, LOCALIZED_ROUTES } from "@/content/i18n/routes";

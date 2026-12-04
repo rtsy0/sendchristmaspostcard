@@ -76,11 +76,11 @@ export function serviceJsonLd() {
   };
 }
 
-export function faqJsonLd(entries: readonly FaqEntry[]) {
+export function faqJsonLd(entries: readonly FaqEntry[], path = "/faq") {
   return {
     "@context": context,
     "@type": "FAQPage",
-    "@id": publicUrl("/faq#faq"),
+    "@id": publicUrl(`${path}#faq`),
     mainEntity: entries.map(({ question, answer }) => ({
       "@type": "Question",
       name: question,
@@ -154,4 +154,41 @@ export function productJsonLd(design: SeoDesign) {
       },
     },
   };
+}
+
+/** Markdown links and emphasis to plain text, for JSON-LD answers. */
+function plainText(markdown: string) {
+  return markdown.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/\*\*([^*]+)\*\*/g, "$1").replace(/`([^`]+)`/g, "$1");
+}
+
+/** A guide page: the page itself with its dates, its breadcrumb trail and, when it has one, its FAQ. */
+export function guideJsonLd(guide: {
+  path: string; title: string; description: string; updated: string;
+  faq?: readonly (readonly [string, string])[];
+  crumbs: readonly { name: string; path: string }[];
+}) {
+  const url = publicUrl(guide.path);
+  const graph: object[] = [
+    {
+      "@type": "WebPage",
+      "@id": `${url}#page`,
+      url,
+      name: guide.title,
+      description: guide.description,
+      dateModified: guide.updated,
+      inLanguage: "en",
+      isPartOf: { "@id": websiteId },
+      publisher: { "@id": organizationId },
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": `${url}#breadcrumbs`,
+      itemListElement: guide.crumbs.map((crumb, i) => ({ "@type": "ListItem", position: i + 1, name: crumb.name, item: publicUrl(crumb.path) })),
+    },
+  ];
+  if (guide.faq?.length) {
+    const { "@context": _context, ...faq } = faqJsonLd(guide.faq.map(([question, answer]) => ({ question, answer: plainText(answer) })), guide.path);
+    graph.push(faq);
+  }
+  return { "@context": context, "@graph": graph };
 }

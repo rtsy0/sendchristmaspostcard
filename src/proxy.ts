@@ -2,7 +2,9 @@ import { randomBytes } from "node:crypto";
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { handleAgentFront, KNOWN_PAGES, reportAgentFront } from "./agent-front";
 import { languageForPath, localizedPath, LOCALIZED_ROUTES } from "@/content/i18n/routes";
+import { guideRouteFor, guideTwinPath } from "@/content/guides";
 import { getMarkdownPage, MARKDOWN_PAGES } from "@/server/seo/content";
+import { guideMarkdown } from "@/server/seo/guides";
 import { localizedMarkdown, localizedRouteFor, localizedTwinPath } from "@/server/seo/localized";
 import { markdownResponse, textResponse } from "@/server/seo/responses";
 import { DISCOVERY_PATHS as PATHS, publicUrl } from "@/server/seo/site";
@@ -77,6 +79,7 @@ const KNOWN_WELL_KNOWN = new Set(["agent-card.json", "ai-catalog.json", "api-cat
 /** True for paths no page serves. Deeper paths are left to the framework, which 404s them properly. */
 export function isUnknownPage(pathname: string) {
   const path = pathname.length > 1 ? pathname.replace(/\/$/, "") : pathname;
+  if (guideRouteFor(path)) return false;
   const one = /^\/([^/.]+)$/.exec(path);
   if (one) return !KNOWN_ONE_SEGMENT.has(one[1]) && !one[1].startsWith("_");
   const two = /^\/([^/]+)\/([^/]+)$/.exec(path);
@@ -144,7 +147,8 @@ const fallbackEvent = {
  * (/ask, /.well-known/poppy.json, /__ora/status).
  */
 function isOwnContent(pathname: string) {
-  return KNOWN_PAGES.has(pathname) || pathname === "/mcp" || pathname === "/mcp/" || pathname.endsWith(".md");
+  return KNOWN_PAGES.has(pathname) || Boolean(guideRouteFor(pathname))
+    || pathname === "/mcp" || pathname === "/mcp/" || pathname.endsWith(".md");
 }
 
 export async function proxy(request: NextRequest, event?: NextFetchEvent) {
@@ -190,6 +194,16 @@ export async function proxy(request: NextRequest, event?: NextFetchEvent) {
       },
     }), pathname);
   }
+  const guide = unknown ? undefined : guideRouteFor(pathname);
+  if (guide && isRead && (guide.twin || wantsMarkdown)) {
+    return withSecurityHeaders(textResponse(request.method === "HEAD" ? null : guideMarkdown(guide.guide), "text/markdown", {
+      headers: {
+        Vary: "Accept, User-Agent",
+        Link: `<${publicUrl(guide.guide.path)}>; rel="canonical"`,
+        "Cache-Control": "public, max-age=0, must-revalidate",
+      },
+    }), pathname);
+  }
   const mayRenderHtml = !serveMarkdown && pathname !== PATHS.mcp && !pathname.startsWith("/api/")
     && !pathname.startsWith("/.well-known/") && !pathname.startsWith("/_next/") && !/\.[^/]+$/.test(pathname);
   const nonce = mayRenderHtml ? randomBytes(16).toString("base64") : undefined;
@@ -214,13 +228,17 @@ export async function proxy(request: NextRequest, event?: NextFetchEvent) {
     response.headers.append("Link", `<${localizedTwinPath(localized.route)}>; rel="alternate"; type="text/markdown"`);
     response.headers.append("Vary", "Accept, User-Agent");
   }
+  if (guide) {
+    response.headers.append("Link", `<${guideTwinPath(guide.guide)}>; rel="alternate"; type="text/markdown"`);
+    response.headers.append("Vary", "Accept, User-Agent");
+  }
   if (page) {
     const twin = MARKDOWN_PAGES[page].twin;
     response.headers.append("Link", `<${twin}>; rel="alternate"; type="text/markdown"`);
     response.headers.append("Link", discoveryLinks);
     if (!serveMarkdown) response.headers.append("Vary", "Accept, User-Agent");
   }
-  if (page || localized || nonce) {
+  if (page || localized || guide || nonce) {
     // The App Router can replace Vary on HTML, and a response nonce must stay request-specific.
     response.headers.set("Cache-Control", "private, no-store");
   }

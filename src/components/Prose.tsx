@@ -1,11 +1,13 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { parseMarkdownTable } from "./markdown-table";
 import styles from "./Prose.module.css";
+import tableStyles from "./Tables.module.css";
 
 /**
  * Renders the small Markdown subset used in src/content: #/##/### headings, paragraphs
  * (single newlines become line breaks), "- " lists, fenced code blocks (no blank lines inside),
- * **bold**, `code` and [links](href).
+ * pipe tables, **bold**, `code` and [links](href).
  * Content is our own, never user input.
  */
 export function Prose({ markdown, className }: { markdown: string; className?: string }) {
@@ -21,6 +23,31 @@ export function renderBlocks(markdown: string): ReactNode[] {
         <pre key={i}>
           <code>{lines.slice(1, -1).join("\n")}</code>
         </pre>
+      );
+    }
+    const table = parseMarkdownTable(block);
+    if (table) {
+      return (
+        <div key={i} className={tableStyles.wrap}>
+          <table className={tableStyles.table}>
+            <thead>
+              <tr>
+                {table.header.map((cell, j) => (
+                  <th key={j} scope="col" className={table.align[j] === "right" ? tableStyles.num : undefined}>{inline(cell, `${i}-h${j}`)}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {table.rows.map((row, r) => (
+                <tr key={r}>
+                  {row.map((cell, j) => j === 0
+                    ? <th key={j} scope="row">{inline(cell, `${i}-${r}-${j}`)}</th>
+                    : <td key={j} className={table.align[j] === "right" ? tableStyles.num : undefined}>{inline(cell, `${i}-${r}-${j}`)}</td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       );
     }
     const heading = /^(#{1,3})\s+(.*)$/.exec(lines[0]);
