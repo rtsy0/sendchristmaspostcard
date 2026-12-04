@@ -1,17 +1,17 @@
-import type { Currency, Lang } from "@/core/constants";
+import type { Lang } from "@/core/constants";
 
 export const LOCALIZED_ROUTES = [
-  { lang: "fr", slug: "cartes-de-noel", country: "FR", locale: "fr-FR", currency: "EUR" },
-  { lang: "de", slug: "weihnachtskarten-verschicken", country: "DE", locale: "de-DE", currency: "EUR" },
-  { lang: "nl", slug: "kerstkaarten-versturen", country: "NL", locale: "nl-NL", currency: "EUR" },
-  { lang: "pl", slug: "kartki-swiateczne", country: "PL", locale: "pl-PL", currency: "PLN" },
-  { lang: "cs", slug: "vanocni-prani-pohlednice", country: "CZ", locale: "cs-CZ", currency: "CZK" },
-  { lang: "es", slug: "postales-de-navidad", country: "ES", locale: "es-ES", currency: "EUR" },
-  { lang: "pt", slug: "postais-de-natal", country: "PT", locale: "pt-PT", currency: "EUR" },
-  { lang: "da", slug: "julekort", country: "DK", locale: "da-DK", currency: "DKK" },
-  { lang: "sv", slug: "julkort", country: "SE", locale: "sv-SE", currency: "SEK" },
-  { lang: "it", slug: "cartoline-di-natale", country: "IT", locale: "it-IT", currency: "EUR" },
-] as const satisfies readonly { lang: Exclude<Lang, "en">; slug: string; country: string; locale: string; currency: Currency }[];
+  { lang: "fr", slug: "cartes-de-noel", country: "FR", locale: "fr-FR" },
+  { lang: "de", slug: "weihnachtskarten-verschicken", country: "DE", locale: "de-DE" },
+  { lang: "nl", slug: "kerstkaarten-versturen", country: "NL", locale: "nl-NL" },
+  { lang: "pl", slug: "kartki-swiateczne", country: "PL", locale: "pl-PL" },
+  { lang: "cs", slug: "vanocni-prani-pohlednice", country: "CZ", locale: "cs-CZ" },
+  { lang: "es", slug: "postales-de-navidad", country: "ES", locale: "es-ES" },
+  { lang: "pt", slug: "postais-de-natal", country: "PT", locale: "pt-PT" },
+  { lang: "da", slug: "julekort", country: "DK", locale: "da-DK" },
+  { lang: "sv", slug: "julkort", country: "SE", locale: "sv-SE" },
+  { lang: "it", slug: "cartoline-di-natale", country: "IT", locale: "it-IT" },
+] as const satisfies readonly { lang: Exclude<Lang, "en">; slug: string; country: string; locale: string }[];
 
 export function localizedPath(lang: Lang) {
   const route = LOCALIZED_ROUTES.find((entry) => entry.lang === lang);

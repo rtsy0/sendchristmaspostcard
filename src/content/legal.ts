@@ -30,7 +30,7 @@ We print the postcards you design and post them to the addresses you give us. Pr
 
 ## 2. Prices and payment
 
-Prices are per card, in the currency shown when you prepare the order, and include VAT and postage. Payment is handled by Stripe. The total you confirm is the total you are charged.
+Prices are per card and include VAT and postage. An order is priced in US dollars if every card goes to the US, in pounds sterling if every card goes to the UK, and in euros otherwise; the prepared order shows its currency and total. Payment is handled by Stripe. Stripe may offer to show and charge the total in your own currency at an exchange rate Stripe sets, which includes its conversion fee; you can choose to pay in the order's currency instead. The total you confirm is the total you are charged.
 
 **Test mode.** Orders in test mode are never printed or posted and no real payment is taken. Only live orders are binding.
 

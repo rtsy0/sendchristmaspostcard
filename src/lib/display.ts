@@ -5,13 +5,15 @@
  */
 import {
   BLOCKED_COUNTRIES,
-  CURRENCIES,
   PRICES,
   type Currency,
   type Lang,
+  type OfferedCurrency,
   type ProviderName,
   type Zone,
 } from "@/core/constants";
+import { zoneFor } from "@/core/countries";
+import { orderCurrency } from "@/core/currency";
 import { christmasCutoffs, cutoffFor, plannedProvider } from "@/core/cutoffs";
 
 const CURRENCY_LOCALE: Record<Currency, string> = {
@@ -43,7 +45,29 @@ export function priceFor(currency: Currency, zone: Zone): string {
 /** The headline price: cheapest EUR card. */
 export const FROM_PRICE = priceFor("EUR", "europe");
 
-export const CURRENCY_LIST = CURRENCIES;
+/** The currency rule for people, with what Stripe shows at checkout. Agents get CURRENCY_RULE (core/currency). */
+export const CURRENCY_NOTE = "If every card goes to the US you pay in US dollars, and if every card goes to the UK in pounds; any other order is in euros, and at checkout Stripe can show you the total in your own currency.";
+
+export type DestinationPrice = { key: string; label: string; note: string; currency: OfferedCurrency; price: string };
+
+/** The price of a card to `country` in an order whose cards all go there, optionally formatted for `locale`. */
+export function cardPriceTo(country: string, locale?: string) {
+  const currency = orderCurrency([country]);
+  return { currency, price: formatPrice(PRICES[currency][zoneFor(country)], currency, locale) };
+}
+
+/** In an order with cards to several countries everything is in EUR at the card's zone price. */
+function mixedNote(country: string) {
+  return `${priceFor("EUR", zoneFor(country))} in an order that also has cards to other countries`;
+}
+
+/** Per-card price for each kind of destination, in the currency an order to it alone is charged in. */
+export const DESTINATION_PRICES: DestinationPrice[] = [
+  { key: "US", label: "United States", note: mixedNote("US"), ...cardPriceTo("US") },
+  { key: "GB", label: "United Kingdom", note: mixedNote("GB"), ...cardPriceTo("GB") },
+  { key: "europe", label: "Europe", note: "EU, EEA, Switzerland and the rest of Europe", currency: "EUR", price: priceFor("EUR", "europe") },
+  { key: "world", label: "Rest of the world", note: "Canada, Australia and everywhere else we deliver", currency: "EUR", price: priceFor("EUR", "world") },
+];
 
 const regionNames = new Intl.DisplayNames(["en"], { type: "region" });
 
