@@ -1,5 +1,7 @@
 /** Every guide page, by path. The HTML routes, markdown twins, sitemap, proxy and llms.txt all read this list. */
 import { COUNTRY_PAGES, countryGuide, countryHubGuide } from "./countries";
+import { countryDeadlineGuide, deadlinesHubGuide } from "./deadlines";
+import { CARRIER_DEADLINES } from "./posting-deadlines";
 import type { Guide, GuideKind } from "./types";
 
 export type { Guide, GuideKind, GuideSource } from "./types";
@@ -8,7 +10,10 @@ let cache: Map<string, Guide> | undefined;
 
 function registry(): Map<string, Guide> {
   if (!cache) {
-    const guides: Guide[] = [countryHubGuide(), ...COUNTRY_PAGES.map(countryGuide)];
+    const guides: Guide[] = [
+      deadlinesHubGuide(), ...CARRIER_DEADLINES.map(countryDeadlineGuide),
+      countryHubGuide(), ...COUNTRY_PAGES.map(countryGuide),
+    ];
     cache = new Map(guides.map((guide) => [guide.path, guide]));
     if (cache.size !== guides.length) throw new Error("Two guides share a path");
   }

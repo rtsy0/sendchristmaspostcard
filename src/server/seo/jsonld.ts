@@ -187,7 +187,8 @@ export function guideJsonLd(guide: {
     },
   ];
   if (guide.faq?.length) {
-    const { "@context": _context, ...faq } = faqJsonLd(guide.faq.map(([question, answer]) => ({ question, answer: plainText(answer) })), guide.path);
+    const faq: Record<string, unknown> = faqJsonLd(guide.faq.map(([question, answer]) => ({ question, answer: plainText(answer) })), guide.path);
+    delete faq["@context"];
     graph.push(faq);
   }
   return { "@context": context, "@graph": graph };

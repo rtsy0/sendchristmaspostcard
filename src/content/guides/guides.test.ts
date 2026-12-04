@@ -69,3 +69,46 @@ describe("country guides", () => {
     for (const guide of allGuides()) expect(guideMarkdown(guide)).not.toMatch(/test mode|free trial/i);
   });
 });
+
+describe("deadlines hub", () => {
+  it("leads with every order-by date from the cutoff tables", async () => {
+    const { christmasCutoffs } = await import("@/core/cutoffs");
+    const { longDate } = await import("@/lib/display");
+    const guide = guideFor("/christmas-mailing-deadlines")!;
+    for (const { orderBy } of christmasCutoffs()) {
+      expect(guide.lead).toContain(longDate(orderBy).replace(/^\w+ /, ""));
+      expect(guide.body).toContain(longDate(orderBy));
+    }
+    expect(guide.lead).toMatch(/^To get a printed Christmas postcard there before 25 December, order by \*\*20 December\*\* for the Netherlands/);
+  });
+
+  it("links countries that have their own page", () => {
+    expect(guideFor("/christmas-mailing-deadlines")!.body).toContain("[Germany](/send-christmas-postcard-to/germany)");
+  });
+});
+
+describe("carrier deadline pages", () => {
+  it("has a page for every carrier with published card dates, each sourced", async () => {
+    const { CARRIER_DEADLINES } = await import("./posting-deadlines");
+    for (const carrier of CARRIER_DEADLINES) {
+      const guide = allGuides().find((g) => g.kind === "deadlines" && g.path !== "/christmas-mailing-deadlines" && g.sources?.[0]?.url === carrier.source.url);
+      expect(guide, carrier.operator).toBeDefined();
+      expect(guide!.lead).toContain(carrier.operator);
+    }
+  });
+
+  it("compares Deutsche Post's dates abroad with ours", () => {
+    const md = guideMarkdown(guideFor("/christmas-mailing-deadlines/germany")!);
+    expect(md).toContain("| Outside Europe | Wednesday 25 November (Briefe und Postkarten) | 8 December (11 December to the US) |");
+    expect(md).toContain("| Europe | Wednesday 9 December (Briefe und Postkarten) | 15–20 December, by country |");
+  });
+
+  it("says 'before' where the operator does", () => {
+    expect(guideFor("/christmas-mailing-deadlines/spain")!.body).toContain("Before Monday 14 December");
+  });
+
+  it("links every carrier page from the hub", () => {
+    const hub = guideFor("/christmas-mailing-deadlines")!;
+    for (const guide of allGuides().filter((g) => g.kind === "deadlines" && g.path !== hub.path)) expect(hub.body).toContain(`(${guide.path})`);
+  });
+});
