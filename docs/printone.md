@@ -4,45 +4,70 @@ Send Christmas Postcard prints and mails cards through [print.one](https://print
 every working day at 06:00 (Europe/Amsterdam) and hands the cards to PostNL. The code lives in
 `src/server/fulfillment/`.
 
-## How a card reaches print.one
+## How a card reaches print.one (API v3)
 
-print.one has no "upload a finished PDF" order type. Each order points at an HTML **template**, and
-merge variables personalise it. We render our own full-bleed front and back images and pass them
-in like this:
+Our account can only use print.one's v3 API; every v2 call answers 403 "Legacy API access not allowed".
+v3 is **campaign based**, and campaigns can only be created in the portal. A campaign has one product,
+finish and design per destination (`NETHERLANDS`, `GERMANY`, `INTERNATIONAL`), so we use one campaign
+per print.one product: `PRINTONE_CAMPAIGN_A6` (`POSTCARD_A6`) and `PRINTONE_CAMPAIGN_SQUARE`
+(`POSTCARD_SQ15`). Portrait A6 cards share the A6 campaign: the adapter rotates their front onto
+print.one's landscape canvas.
 
-1. **Template (once per format).** On first use the adapter looks for a template named
-   `scp-fullbleed-a6-v1` (or `scp-fullbleed-square-v1`) and creates it if it is missing. The front
-   page is `<img src="{{{file front}}}">` and the back page is `<img src="{{{file back}}}">`. Both
-   are stretched to the full page, bleed included. To pin a template you made yourself, set
-   `PRINTONE_TEMPLATE_A6` / `PRINTONE_TEMPLATE_SQ15`.
-2. **Files (per order).** The shared front and one back per recipient go to
-   `POST /v2/customfiles`, normalised to print.one's exact canvas (see below). PNGs larger than 4 MB
-   are sent as JPEG (quality 92, 4:4:4) to save account storage.
-3. **Orders (one per recipient).** `POST /v2/orders` sends `templateId`, `finish`, the recipient
-   address, `mergeVariables: { front, back }` and
-   `billingId = scp-{mode}-{sha256(ref)[0:24]}`. The billing id is a hash, so the raw order
-   reference never leaves our servers.
+Each campaign's design is a fixed full-bleed frame. Its front page is
+`<img src="{{{file front}}}">` and its back page is `<img src="{{{file back}}}">`, both stretched to the
+full page, bleed included. For every card the adapter:
 
-**Idempotency.** Before creating anything, the adapter looks up existing orders with
-`GET /v2/orders?filter.billingId=$eq:<billingId>` and reuses them per recipient. Each create also
-sends an `Idempotency-Key` header, which print.one honours for 24 h. If an earlier print.one order
-failed, the adapter retries it with a fresh key. A cancelled order is never resubmitted.
+1. **Uploads the files.** The card's own front and back go to `POST /v3/custom-files`, normalised to
+   print.one's exact canvas (see below). PNGs larger than 4 MB are sent as JPEG (quality 92, 4:4:4) to
+   save account storage. Names are `scp-{sha256(ref)[0:24]}-{index}-{front|back}-{contentHash}.{ext}`,
+   so the raw order reference never leaves our servers.
+2. **Adds a campaign item.** `POST /v3/campaigns/{campaignId}/items` with the recipient,
+   `draft: false` and `mergeVariables: { front, back, scpFiles }`. `front` and `back` are the uploaded
+   file names; `scpFiles` lists the two file ids so that they can be deleted later (v3 cannot list
+   custom files). The item then waits for the campaign's next send date.
+
+We store `providerOrderId = {campaignId}:{itemId}`, because every item endpoint needs both ids.
+
+**Why custom files and not image URLs.** A merge variable could also carry an image URL that print.one
+fetches while rendering. Our print files are private, and print.one renders a continuous campaign's
+mailing days after the item is added. A URL would have to be public, long-lived and always reachable,
+and a failed fetch fails the render. Custom files keep the artwork inside print.one.
+
+**Idempotency.** An item has no reference field we can set (`billingId` is campaign wide) and the item
+list can only be filtered by fields like `createdAt`. The reference is therefore the back file name,
+which is a merge variable the design needs anyway. Before creating, the adapter lists the campaign's
+non-draft items created in the last 25 hours and reuses any item whose back file name carries this
+order's hash and recipient index. When a create response is lost, `lookupSubmission` does the same in
+every configured campaign, from 10 minutes before the dispatch checkpoint. The order worker never calls
+`submit` again after a dispatch checkpoint, so this lookup is the main guarantee and the pre-create
+check is a backstop. An item that `failed` may be recreated; a cancelled one is never resubmitted. If
+the list is longer than 10 pages of 200 or comes back without merge variables, the adapter does not
+guess: `submit` refuses (retryable) and `lookupSubmission` reports "inconclusive".
+
+**Status without webhooks.** Webhooks are a premium feature. The order sweep (every 10 minutes) polls
+`GET /v3/campaigns/{campaignId}/items/{itemId}` for every submitted or printed card, capped at
+60 print.one polls per run because of the rate limit.
 
 ## Endpoints used
 
 | Purpose | Endpoint |
 |---|---|
-| Find or create the template | `GET /v2/templates?filter.name=$eq:…`, `POST /v2/templates` |
-| Upload print files | `POST /v2/customfiles` (multipart field `file`, max 10 MB) |
-| Find existing orders | `GET /v2/orders?filter.billingId=$eq:…` |
-| Create an order | `POST /v2/orders` |
-| Order status | `GET /v2/orders/{id}` |
-| Cancel before printing | `POST /v2/orders/{id}/cancel` (412 = too late) |
-| Address check | `POST /v3/address/validate` (fails open if unavailable) |
-| Clean up old uploads | `GET /v2/customfiles`, `DELETE /v2/customfiles/{id}` |
+| Upload print files | `POST /v3/custom-files` (multipart field `file`, max 10 MB) |
+| Find existing items | `GET /v3/campaigns/{id}/items?filter.draft=$eq:false&filter.createdAt=$gte:…` |
+| Add an item | `POST /v3/campaigns/{id}/items` |
+| Item status | `GET /v3/campaigns/{id}/items/{itemId}` |
+| Cancel before printing | `POST /v3/campaigns/{id}/items/{itemId}/cancel` (412 = not cancellable) |
+| Address check | `POST /v3/address/validate` (premium; fails open if unavailable) |
+| Clean up print files | `GET /v3/campaigns/{id}/items?filter.createdAt=$btw:…`, `DELETE /v3/custom-files/{fileId}` |
 
 Authentication uses the `x-api-key` header. Rate limit: 150 requests per 10 minutes per endpoint.
-Order creation has no limit.
+
+**File cleanup.** Every sweep lists the items created between 96 and 96.5 hours ago. For each one that
+is printed, cancelled or failed, it deletes the files named in `scpFiles` (404 counts as already gone).
+An item that is still in progress at that age keeps its files.
+
+**Proof.** `scripts/printone-v3-proof.ts` creates one draft item with sample artwork through the same
+code, saves its PDF preview, then cancels it and deletes its files. See the header of the script.
 
 ## Artwork requirements (print.one)
 
@@ -63,24 +88,27 @@ Order creation has no limit.
 
 ## Statuses
 
-| print.one `status` | Our status |
+| print.one `status` (or `friendlyStatus`) | Our status |
 |---|---|
-| `order_created`, `order_pdf_queued`, `order_pdf_created`, `order_scheduled` | `submitted` |
-| `order_pdf_delivered` | `printed` (posted the same working day) |
-| `order_cancelled` | `cancelled` |
-| `order_failed` | `failed` |
+| `order_created`, `order_pdf_queued`, `order_pdf_created`, `order_scheduled`, anything unknown | `submitted` |
+| `order_pdf_delivered` (or `Sent`) | `printed` (posted the same working day) |
+| `order_cancelled` (or `Cancelled`) | `cancelled` |
+| `order_failed` (or `Failed`) | `failed` |
 
-print.one does not report delivery, so `mailed` has to be inferred by time.
+The v3 spec only names `order_created`, `order_cancelled` and `order_failed`; the others come from
+print.one's SDK. print.one does not report delivery, so the sweep turns `printed` into `mailed` after
+the next print run.
 
 ## Configuration
 
 | Env var | Meaning |
 |---|---|
-| `PRINTONE_TEST_API_KEY` | Optional legacy key for tracking or cancelling previously dispatched test orders. New test submissions use the mock provider. |
-| `PRINTONE_LIVE_API_KEY` | Live key. Used only when `LIVE_MODE_ENABLED=true`. |
-| `PRINTONE_WEBHOOK_SECRET` | Webhook signing secret, from portal → Integrate → Webhooks. |
-| `PRINTONE_TEMPLATE_A6`, `PRINTONE_TEMPLATE_SQ15` | Optional fixed template ids. |
-| `PRINTONE_FINISH` | `GLOSSY` (default) or `MATTE`. |
+| `PRINTONE_LIVE_API_KEY` | Live key. Used only when `LIVE_MODE_ENABLED=true`. Test mode always uses the mock provider. |
+| `PRINTONE_CAMPAIGN_A6` | Portal campaign id (`cmp_…`) for A6 cards, landscape and portrait. |
+| `PRINTONE_CAMPAIGN_SQUARE` | Portal campaign id for square cards. |
+| `PRINTONE_WEBHOOK_SECRET` | Optional webhook signing secret (webhooks are a premium feature). |
+
+The finish (gloss or matte) is now a campaign setting in the portal.
 
 ## Webhook
 
@@ -90,4 +118,6 @@ In the print.one portal, go to **Integrate → Webhooks → Create webhook**. Se
 
 print.one signs every call with the header `x-webhook-hmac-sha256`, which is
 `base64(HMAC-SHA256(raw body, webhook secret))`. `printoneWebhookHandler(rawBody, headers)` checks
-it in constant time and returns only `{ providerOrderId, status }` pairs.
+it in constant time and returns only `{ providerOrderId, status, mode }` entries. The v3
+`order_status_update` body carries the item, so the id is rebuilt as `{campaignId}:{id}`; drafts are
+ignored. Webhooks are optional: without them the sweep's polling keeps statuses current.

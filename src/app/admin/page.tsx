@@ -10,7 +10,7 @@ import { formatMoney } from "@/core/money";
 import { db } from "@/server/db/client";
 import { orders, recipients } from "@/server/db/schema";
 import { providerReference } from "@/server/fulfillment/local-common";
-import { billingIdFor } from "@/server/fulfillment/printone";
+import { printoneReferenceFor } from "@/server/fulfillment/printone";
 import { isAdmin } from "@/server/security/admin";
 import { applyAdminDecision } from "./actions";
 import styles from "../(site)/create/order.module.css";
@@ -75,7 +75,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
               {affected.filter((item) => item.orderId === id).map((item) => {
                 const refundPending = item.refundRequestedAt && !item.refundedAt;
                 const ambiguous = item.dispatchedAt || (item.startedAt && item.attempts === 0);
-                const reference = item.providerId ?? (item.provider === "printone" ? billingIdFor(mode, ref)
+                const reference = item.providerId ?? (item.provider === "printone" ? printoneReferenceFor(ref, item.index)
                   : item.provider === "lob" ? providerReference(ref, "lob")
                     : item.provider === "stannp" ? providerReference(ref, "stannp", item.index) : null);
                 return (

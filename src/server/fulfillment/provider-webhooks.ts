@@ -41,14 +41,7 @@ const StannpEvent = z.object({
 });
 
 export async function parseProviderWebhook(provider: ProviderName, raw: string, headers: Headers, now = new Date()): Promise<ProviderUpdate[]> {
-  if (provider === "printone") {
-    const updates = await printoneWebhookHandler(raw, headers);
-    if (!updates.length) return [];
-    const parsed = z.object({ data: z.object({ isBillable: z.boolean().optional() }) }).safeParse(parseJson(raw));
-    const billable = parsed.success ? parsed.data.data.isBillable : undefined;
-    const mode = billable === undefined ? undefined : billable ? "live" : "test";
-    return updates.map((update) => ({ ...update, mode }));
-  }
+  if (provider === "printone") return printoneWebhookHandler(raw, headers);
   if (provider === "lob") {
     const timestamp = headers.get("lob-signature-timestamp");
     if (!timestamp || !/^\d{10}$/.test(timestamp) || Math.abs(now.getTime() / 1000 - Number(timestamp)) > 300) throw unauthorized();

@@ -10,11 +10,11 @@ describe("getFulfilmentProvider", () => {
     expect(getFulfilmentProvider("test", { env: {} }).name).toBe("mock");
   });
 
-  it("simulates submission even when a live print.one credential is copied into the test slot", async () => {
+  it("simulates submission in test mode even when every print.one variable is set", async () => {
     const { fetch, calls } = fakeFetch({
-      "GET /v2/orders": () => json(200, { data: [] }),
-      "POST /v2/customfiles": ({ body }) => json(201, { fileName: ((body as FormData).get("file") as File).name }),
-      "POST /v2/orders": () => json(201, { id: "unexpected_job", status: "order_created" }),
+      "GET /v3/campaigns/*/items": () => json(200, { data: [], meta: { totalPages: 0 } }),
+      "POST /v3/custom-files": ({ body }) => json(201, { data: { id: "cf_1", fileName: ((body as FormData).get("file") as File).name } }),
+      "POST /v3/campaigns/*/items": () => json(201, { data: { id: "unexpected_job", status: "order_created" } }),
     });
     const ref = "scp_test_mistyped_key";
     const order: FulfilmentOrder = {
@@ -22,11 +22,24 @@ describe("getFulfilmentProvider", () => {
       items: [{ recipientIndex: 0, address: { name: "Recipient", line1: "1 Example Road", city: "Berlin", postalCode: "10115", country: "DE" }, frontKey: "front", backKey: "back" }],
     };
     const image = await png(1819, 1311);
-    const env = { LIVE_MODE_ENABLED: "true", PRINTONE_LIVE_API_KEY: "live_fixture", PRINTONE_TEST_API_KEY: "live_fixture", PRINTONE_TEMPLATE_A6: "template" };
-    const adapter = getFulfilmentProvider("test", { env, readBlob: async () => image, fetch });
-    const submitted = await adapter.submit(order);
-    expect(calls.map(({ method, url }) => `${method} ${url.pathname}`)).toEqual([]);
-    expect(submitted).toMatchObject([{ providerOrderId: `mock_${ref}_0`, status: "submitted" }]);
+    const env = {
+      LIVE_MODE_ENABLED: "true", PRINTONE_LIVE_API_KEY: "live_fixture", PRINTONE_TEST_API_KEY: "live_fixture", PRINTONE_CAMPAIGN_A6: "cmp_a6",
+    };
+    for (const legacyTestOrder of [false, true]) {
+      const adapter = getFulfilmentProvider("test", { env, readBlob: async () => image, fetch, legacyTestOrder });
+      expect(adapter.name).toBe("mock");
+      await expect(adapter.submit(order)).resolves.toMatchObject([{ providerOrderId: `mock_${ref}_0`, status: "submitted" }]);
+    }
+    expect(calls).toEqual([]);
+  });
+
+  it("passes the per-format campaign ids to the live print.one adapter", async () => {
+    const { fetch, calls } = fakeFetch({ "GET /v3/campaigns/*/items/*": () => json(200, { data: { id: "ord_1", status: "order_created" } }) });
+    const env = { LIVE_MODE_ENABLED: "true", PRINTONE_LIVE_API_KEY: "live_fixture", PRINTONE_CAMPAIGN_A6: " cmp_a6 ", PRINTONE_CAMPAIGN_SQUARE: "cmp_sq" };
+    const adapter = getFulfilmentProvider("live", { env, readBlob, fetch });
+    await expect(adapter.status("ord_1")).resolves.toMatchObject({ status: "submitted" });
+    expect(calls.map(({ url }) => url.pathname)).toEqual(["/v3/campaigns/cmp_a6/items/ord_1"]);
+    expect(calls[0].headers.get("x-api-key")).toBe("live_fixture");
   });
 
   it("requires a blob reader for configured live printing", () => {

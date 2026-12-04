@@ -29,3 +29,15 @@ it("verifies a signed Stannp mailpiece payload without exposing personal fields"
   headers.set("X-Stannp-Signature", hmac(`${body} `));
   await expect(parseProviderWebhook("stannp", body, headers, now)).rejects.toMatchObject({ opts: { status: 401 } });
 });
+
+it("passes print.one item updates through with composite ids and live mode", async () => {
+  vi.stubEnv("PRINTONE_WEBHOOK_SECRET", secret);
+  const body = JSON.stringify({
+    event: "order_status_update",
+    data: { id: "ord_1", campaignId: "cmp_1", status: "order_cancelled", friendlyStatus: "Cancelled", draft: false, recipient: { name: "Private" } },
+  });
+  const headers = new Headers({ "x-webhook-hmac-sha256": createHmac("sha256", secret).update(body).digest("base64") });
+  await expect(parseProviderWebhook("printone", body, headers, now)).resolves.toEqual([
+    { providerOrderId: "cmp_1:ord_1", status: "cancelled", mode: "live" },
+  ]);
+});

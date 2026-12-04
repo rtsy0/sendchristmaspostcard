@@ -1,7 +1,7 @@
 /**
- * Hand-written subset of the print.one API types we use.
- * Source: https://api.print.one/docs/v2/swagger.json and /docs/v3/swagger.json (fetched 2026-12-03),
- * plus the order status enum from @print-one/print-one-js 1.5.0 (lib/enums/Status.js).
+ * Hand-written subset of the print.one v3 API types we use.
+ * Source: https://api.print.one/docs/v3/swagger.json (fetched 2026-12-04), checked against read-only
+ * GET responses from the live account. The v2 API is closed to our account ("Legacy API access not allowed").
  */
 
 export type PrintOneFormat =
@@ -16,8 +16,14 @@ export type PrintOneFormat =
 
 export type PrintOneFinish = "GLOSSY" | "MATTE";
 
-/** `status` of an order. print.one may add values; treat unknown ones as in-progress. */
-export type PrintOneOrderStatus =
+/** print.one routes every item to one of these campaign destinations by recipient country. */
+export type PrintOneDestination = "NETHERLANDS" | "GERMANY" | "INTERNATIONAL";
+
+/**
+ * `status` of an item. The v3 spec only names order_created, order_cancelled and order_failed; the
+ * rest come from @print-one/print-one-js (lib/enums/Status.js). Treat unknown values as in progress.
+ */
+export type PrintOneItemStatus =
   | "order_created"
   | "order_pdf_queued"
   | "order_pdf_created"
@@ -28,7 +34,7 @@ export type PrintOneOrderStatus =
 
 export type PrintOneFriendlyStatus = "Processing" | "Success" | "Scheduled" | "Sent" | "Cancelled" | "Failed";
 
-/** AddressDto (v2 + v3). `country` accepts ISO 3166-1 alpha-2. There is no state/province field. */
+/** AddressDto. `country` accepts ISO 3166-1 alpha-2. There is no state/province field. */
 export interface PrintOneAddress {
   name: string;
   address: string;
@@ -38,21 +44,22 @@ export interface PrintOneAddress {
   country: string;
 }
 
-/** POST /v2/orders body (CreateOrderRequest). */
-export interface PrintOneCreateOrderRequest {
+export type PrintOneMergeVariables = Record<string, string | number | boolean>;
+
+/** POST /v3/campaigns/{campaignId}/items body (AddCampaignItemRequestDto). There is no per-item reference field. */
+export interface PrintOneAddItemRequest {
   recipient: PrintOneAddress;
-  sender?: PrintOneAddress;
-  templateId: string;
-  finish: PrintOneFinish;
-  mergeVariables: Record<string, string>;
-  billingId?: string;
+  mergeVariables?: PrintOneMergeVariables;
+  /** A draft is never delivered until POST …/items/{itemId}/send. */
+  draft?: boolean;
+  /** Continuous campaigns only. Left out, the item goes with the destination's next send date. */
   sendDate?: string;
-  stampId?: string;
 }
 
-/** CreateOrderResponse (also returned by GET /v2/orders/{id}, cancel, list, and order_status_update webhooks). */
-export interface PrintOneOrder {
+/** AddCampaignItemResponseDto: item create/get/list/cancel/send, and the order_status_update webhook `data`. */
+export interface PrintOneItem {
   id: string;
+  campaignId?: string;
   companyId?: string;
   templateId?: string;
   templateVersion?: number;
@@ -61,13 +68,13 @@ export interface PrintOneOrder {
   mergeVariables?: Record<string, unknown>;
   recipient?: Partial<PrintOneAddress>;
   definitiveCountryId?: string;
-  region?: string;
-  deliverySpeed?: "FAST" | "SLOW";
-  billingId?: string;
-  isBillable?: boolean;
-  status: PrintOneOrderStatus | (string & {});
+  destination?: PrintOneDestination;
+  /** Campaign-level billing id (shows on the invoice), not per item. */
+  billingId?: string | null;
+  status: PrintOneItemStatus | (string & {});
   friendlyStatus?: PrintOneFriendlyStatus | (string & {});
-  errors?: string[];
+  draft?: boolean;
+  errors?: Array<{ code?: number; message?: string }>;
   warnings?: string[];
   sendDate?: string;
   createdAt?: string;
@@ -75,38 +82,45 @@ export interface PrintOneOrder {
   anonymizedAt?: string | null;
 }
 
-export interface PrintOnePaginated<T> {
+/** `{ data }` envelope used by single-resource v3 responses. */
+export interface PrintOneEnvelope<T> {
+  data: T;
+}
+
+/** nestjs-paginate list shape used by v3 list endpoints. */
+export interface PrintOnePage<T> {
   data: T[];
-  total?: number;
-  page?: number;
-  pageSize?: number;
-  pages?: number;
+  meta?: { itemsPerPage?: number; totalItems?: number; currentPage?: number; totalPages?: number };
+  links?: Record<string, string | null>;
 }
 
-/** POST /v2/templates body (CreateTemplateV2RequestDto). Pages are HTML with Handlebars-style merge variables. */
-export interface PrintOneCreateTemplateRequest {
-  name: string;
-  format: PrintOneFormat;
-  labels: string[];
-  pages: Array<{ content: string }>;
-}
-
-export interface PrintOneTemplate {
-  id: string;
-  name: string;
-  format: PrintOneFormat;
-  mergeVariables?: string[];
-  version?: number;
-}
-
-/** POST /v2/customfiles response (CustomFileGenericResponseDto). */
+/** POST /v3/custom-files `data` (CustomFileGenericResponseDto). */
 export interface PrintOneCustomFile {
   id: string;
   fileName: string;
-  fileExtension: string;
-  size: number;
+  fileExtension?: string;
+  size?: number;
   metadata?: Record<string, unknown>;
-  createdAt: string;
+  companyId?: string;
+  createdAt?: string;
+}
+
+/** GET /v3/campaigns/{campaignId} `data` (GetCampaignResponseDto, abridged). */
+export interface PrintOneCampaign {
+  id: string;
+  name: string;
+  scheduleType: "continuous" | "one-off";
+  status: "created" | "running" | "paused" | "completed" | "archived" | (string & {});
+  mergeVariables: string[];
+  destinations: Array<{
+    destination: PrintOneDestination | PrintOneDestination[];
+    product: PrintOneFormat;
+    finish: PrintOneFinish;
+    threshold: number;
+    designId?: string;
+    enabled?: boolean;
+    nextSendDate?: string;
+  }>;
 }
 
 /** POST /v3/address/validate */
@@ -119,23 +133,27 @@ export interface PrintOneValidateAddressRequest {
 export interface PrintOneValidateAddressResponse {
   data: {
     valid: boolean;
-    address: (Omit<PrintOneAddress, "name"> & { destination: "NETHERLANDS" | "GERMANY" | "INTERNATIONAL" }) | null;
+    address: (Omit<PrintOneAddress, "name"> & { destination: PrintOneDestination }) | null;
     error: { message?: string } | string | null;
   };
 }
 
-/** v2 error body: `{ statusCode, message: string[] }`. v3 error body: `{ status, message, code: "100xx", uri }`. */
+/**
+ * Error bodies. v3: `{ status, message, code: "100xx", uri, errors?: [{ code, message }] }`.
+ * Some v3 routes still answer in the older `{ statusCode, message: string[] }` shape.
+ */
 export interface PrintOneErrorBody {
   statusCode?: number;
   status?: number;
   message?: string | string[];
   code?: string | number;
   uri?: string;
+  errors?: Array<{ code?: string | number; message?: string }>;
 }
 
 /** Webhook body. Header `x-webhook-hmac-sha256` = base64(HMAC-SHA256(rawBody, webhookSecret)). */
 export interface PrintOneWebhookPayload {
-  event: "order_status_update" | "template_preview_rendered" | "batch_status_update" | "coupon_code_used" | "qr_code_scanned" | (string & {});
-  data: PrintOneOrder | Record<string, unknown>;
+  event: "order_status_update" | "template_preview_rendered" | "coupon_code_used" | "qr_code_scanned" | "mailing_sent" | (string & {});
+  data: (PrintOneItem & { isBillable?: boolean }) | Record<string, unknown>;
   created_at?: string;
 }
