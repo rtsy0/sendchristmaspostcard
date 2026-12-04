@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
-import { languageForPath } from "@/content/i18n/routes";
+import { languageForPath, LOCALIZED_ROUTES } from "@/content/i18n/routes";
 import { getMarkdownPage, MARKDOWN_PAGES } from "@/server/seo/content";
 import { markdownResponse } from "@/server/seo/responses";
 import { DISCOVERY_PATHS as PATHS } from "@/server/seo/site";
@@ -56,8 +56,22 @@ function contentSecurityPolicy(nonce?: string) {
   ].join("; ");
 }
 
+const LOCALIZED_PATHS = new Set(LOCALIZED_ROUTES.map(({ lang, slug }) => `/${lang}/${slug}`));
+
+/** `/xx/anything` is reserved for the localized landings; unknown pairs are real 404s (cacheComponents streams soft 404s). */
+function isUnknownLocalizedPath(pathname: string) {
+  const match = /^\/([a-z]{2})\/([^/]+)\/?$/.exec(pathname);
+  return Boolean(match) && !LOCALIZED_PATHS.has(`/${match![1]}/${match![2]}`);
+}
+
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  if (isUnknownLocalizedPath(pathname)) {
+    return new Response("# Not found\n\nThis page does not exist. Start at https://sendchristmaspostcard.com/ or read /llms.txt.\n", {
+      status: 404,
+      headers: { "Content-Type": "text/markdown; charset=utf-8", "Cache-Control": "no-store" },
+    });
+  }
   if (pathname.startsWith("/o/") && !/^\/o\/scp_(test|live)_[a-f0-9]{32}$/.test(pathname)) {
     return new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
   }
