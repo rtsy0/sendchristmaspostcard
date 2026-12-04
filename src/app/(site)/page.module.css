@@ -1,0 +1,450 @@
+/* ---------- hero ---------- */
+
+.hero {
+  position: relative;
+  background:
+    radial-gradient(120% 90% at 85% 40%, rgb(197 154 62 / 0.1), transparent 60%),
+    var(--pine);
+  color: var(--on-pine);
+  overflow: hidden;
+}
+
+.hero::after {
+  /* faint snow on the pine */
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(1.2px 1.2px at 12% 18%, rgb(255 255 255 / 0.35), transparent),
+    radial-gradient(1px 1px at 28% 72%, rgb(255 255 255 / 0.25), transparent),
+    radial-gradient(1.4px 1.4px at 46% 34%, rgb(255 255 255 / 0.22), transparent),
+    radial-gradient(1px 1px at 64% 82%, rgb(255 255 255 / 0.3), transparent),
+    radial-gradient(1.3px 1.3px at 78% 12%, rgb(255 255 255 / 0.3), transparent),
+    radial-gradient(1px 1px at 92% 58%, rgb(255 255 255 / 0.25), transparent);
+  background-size: 340px 300px;
+}
+
+.heroGrid {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  align-items: center;
+  gap: 3rem;
+  padding-block: clamp(3rem, 2rem + 5vw, 6.5rem) clamp(4rem, 3rem + 5vw, 7rem);
+}
+
+.heroCopy {
+  display: grid;
+  justify-items: start;
+  gap: 1.4rem;
+}
+
+.heroTitle {
+  font-size: var(--step-5);
+  line-height: 1.02;
+  letter-spacing: -0.02em;
+  max-width: 13ch;
+  color: #fbf6ea;
+}
+
+.heroLead {
+  max-width: 34rem;
+  font-size: var(--step-1);
+  line-height: 1.5;
+  color: var(--on-pine-soft);
+}
+
+.heroPrice {
+  font-family: var(--font-display);
+  font-size: var(--step-2);
+  color: var(--gold-soft);
+  line-height: 1.2;
+}
+
+.heroActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 0.25rem;
+}
+
+/* the card stage: three postcards dealt onto the table, plus the postmark */
+.stage {
+  position: relative;
+  aspect-ratio: 1.12;
+  width: 100%;
+  max-width: 40rem;
+  justify-self: end;
+}
+
+.deal {
+  position: absolute;
+  width: 64%;
+}
+
+.dealBack {
+  top: 2%;
+  left: 2%;
+  rotate: -9deg;
+  animation: deal-back 900ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.dealSide {
+  top: 10%;
+  right: 0;
+  width: 54%;
+  rotate: 7deg;
+  animation: deal-side 900ms 120ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.dealFront {
+  bottom: 8%;
+  left: 14%;
+  width: 70%;
+  rotate: -1.5deg;
+  z-index: 2;
+  animation: deal-front 900ms 240ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.flipHint {
+  position: absolute;
+  top: calc(100% + 0.9rem);
+  left: 0;
+  font-size: 0.85rem;
+  color: var(--on-pine-soft);
+}
+
+.postmark {
+  position: absolute;
+  z-index: 3;
+  right: -2%;
+  bottom: 0;
+  width: 46%;
+  height: auto;
+  rotate: -10deg;
+  opacity: 0.95;
+  pointer-events: none;
+  animation: stamp 500ms 1050ms cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+
+@keyframes deal-back {
+  from {
+    opacity: 0;
+    transform: translate(-30px, 40px) rotate(-6deg);
+  }
+}
+
+@keyframes deal-side {
+  from {
+    opacity: 0;
+    transform: translate(40px, 50px) rotate(6deg);
+  }
+}
+
+@keyframes deal-front {
+  from {
+    opacity: 0;
+    transform: translate(0, 70px) rotate(-4deg);
+  }
+}
+
+@keyframes stamp {
+  from {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+
+/* ---------- shared section type ---------- */
+
+.h2 {
+  font-size: var(--step-4);
+  color: var(--pine-deep);
+  max-width: 20ch;
+}
+
+.agents .h2 {
+  color: #fbf6ea;
+}
+
+.sectionHead {
+  display: grid;
+  gap: 1rem;
+  margin-bottom: 2.75rem;
+}
+
+.sectionLead {
+  max-width: 38rem;
+  font-size: var(--step-1);
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+
+.agents .sectionLead {
+  color: var(--on-pine-soft);
+}
+
+/* ---------- how it works ---------- */
+
+.steps {
+  list-style: none;
+  margin: 3rem 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2.5rem;
+  position: relative;
+}
+
+.steps::before {
+  /* the route a card travels: a dashed airmail line through the numbers */
+  content: "";
+  position: absolute;
+  top: 1.75rem;
+  left: 3.5rem;
+  right: 8%;
+  border-top: 2px dashed rgb(163 22 47 / 0.35);
+}
+
+.step {
+  position: relative;
+  display: grid;
+  gap: 0.6rem;
+  align-content: start;
+}
+
+.stepNum {
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 50%;
+  background: var(--paper);
+  border: 1.5px solid var(--cranberry);
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  color: var(--cranberry);
+  margin-bottom: 0.6rem;
+  position: relative;
+}
+
+.stepTitle {
+  font-size: var(--step-2);
+  color: var(--pine-deep);
+}
+
+.stepBody {
+  color: var(--ink-soft);
+  max-width: 22rem;
+}
+
+/* ---------- dates ---------- */
+
+.dates {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  gap: 3rem;
+  align-items: start;
+}
+
+.datesCopy {
+  display: grid;
+  gap: 1.25rem;
+  justify-items: start;
+}
+
+/* ---------- agents ---------- */
+
+.agentsGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.95fr);
+  gap: 4rem;
+  align-items: center;
+}
+
+.agentsGrid > div {
+  display: grid;
+  gap: 1.5rem;
+  justify-items: start;
+}
+
+.surfaces {
+  list-style: none;
+  margin: 0.5rem 0 0.5rem;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.75rem 2rem;
+}
+
+.surfaces li {
+  display: grid;
+  gap: 0.3rem;
+  align-content: start;
+  padding-top: 1rem;
+  border-top: 1px solid rgb(243 239 228 / 0.18);
+}
+
+.surfaceName {
+  font-size: 1.35rem;
+  color: #fbf6ea;
+}
+
+.surfacePath {
+  justify-self: start;
+  font-size: 0.85rem;
+  color: var(--gold-soft);
+}
+
+.surfaces p {
+  font-size: 0.95rem;
+  color: var(--on-pine-soft);
+}
+
+.transcript {
+  margin: 0;
+  background-color: var(--paper-bright);
+  background-image: var(--paper-grain);
+  color: var(--ink);
+  border-radius: 4px;
+  padding: 1.75rem;
+  box-shadow: var(--shadow-card);
+  rotate: 1.2deg;
+  position: relative;
+}
+
+.transcript::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 7px;
+  background: var(--airmail);
+  border-radius: 4px 4px 0 0;
+}
+
+.transcriptCaption {
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+}
+
+.cmd {
+  margin: 0.6rem 0 1.4rem;
+  padding: 0.85rem 1rem;
+  background: var(--pine-deep);
+  color: var(--on-pine);
+  border-radius: 6px;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.chat {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+  font-size: 0.95rem;
+}
+
+.chat li {
+  max-width: 92%;
+  padding: 0.6rem 0.85rem;
+  border-radius: 10px;
+  line-height: 1.45;
+}
+
+.you {
+  justify-self: end;
+  background: var(--pine);
+  color: var(--on-pine);
+  border-bottom-right-radius: 3px;
+}
+
+.tool {
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+  border: 1px dashed var(--line-strong);
+}
+
+.tool code {
+  color: var(--cranberry-deep);
+  margin-right: 0.35rem;
+}
+
+.agent {
+  background: var(--pine-mist);
+  border-bottom-left-radius: 3px;
+}
+
+/* ---------- faq ---------- */
+
+.faqGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr);
+  gap: 3rem;
+}
+
+.faqHead {
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+}
+
+.faqHead a {
+  color: var(--cranberry-deep);
+  white-space: nowrap;
+}
+
+/* ---------- responsive ---------- */
+
+@media (max-width: 960px) {
+  .heroGrid,
+  .dates,
+  .agentsGrid,
+  .faqGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .stage {
+    justify-self: center;
+    max-width: 34rem;
+    margin-top: 1rem;
+  }
+  .agentsGrid {
+    gap: 3rem;
+  }
+}
+
+@media (max-width: 720px) {
+  .steps {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2rem;
+  }
+  .steps::before {
+    top: 1.75rem;
+    bottom: 2rem;
+    left: 1.75rem;
+    right: auto;
+    border-top: 0;
+    border-left: 2px dashed rgb(163 22 47 / 0.35);
+  }
+  .step {
+    grid-template-columns: 3.5rem 1fr;
+    column-gap: 1.1rem;
+  }
+  .stepNum {
+    grid-row: span 2;
+    margin-bottom: 0;
+  }
+  .surfaces {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .transcript {
+    rotate: 0deg;
+    padding: 1.25rem;
+  }
+}

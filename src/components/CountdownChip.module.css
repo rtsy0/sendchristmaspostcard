@@ -1,0 +1,60 @@
+.chip {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.75rem;
+  padding: 0.5rem 0.95rem 0.5rem 0.8rem;
+  border-radius: 999px;
+  font-size: 0.95rem;
+  line-height: 1.3;
+}
+
+.light {
+  background: rgb(243 239 228 / 0.08);
+  border: 1px solid rgb(243 239 228 / 0.22);
+  color: var(--on-pine);
+}
+
+.dark {
+  background: var(--paper-bright);
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+
+.dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow: 0 0 0 0 rgb(197 154 62 / 0.6);
+  animation: pulse 2.4s ease-out infinite;
+}
+
+.left {
+  font-weight: 600;
+  color: var(--gold-soft);
+}
+
+.dark .left {
+  color: var(--cranberry);
+}
+
+.more {
+  color: inherit;
+  opacity: 0.75;
+  font-size: 0.875rem;
+}
+
+.more:hover {
+  opacity: 1;
+}
+
+@keyframes pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgb(197 154 62 / 0.55);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 8px rgb(197 154 62 / 0);
+  }
+}

@@ -1,0 +1,214 @@
+import Link from "next/link";
+import { GREETINGS, LANGS } from "@/core/constants";
+import { Button } from "@/components/Button";
+import { CardPreview } from "@/components/CardPreview";
+import { Container } from "@/components/Container";
+import { CountdownChip } from "@/components/CountdownChip";
+import { CutoffTable } from "@/components/CutoffTable";
+import { DesignGallery, type GalleryLang } from "@/components/DesignGallery";
+import { FaqList } from "@/components/FaqList";
+import { Postmark } from "@/components/Postmark";
+import { Section } from "@/components/Section";
+import { createHref, designThumbnail, FEATURED_DESIGN_ID, galleryDesigns } from "@/content/designs";
+import { faq } from "@/content/faq";
+import { agentSurfaces, hero, steps } from "@/content/site";
+import { englishLanguageName, FROM_PRICE, nativeLanguageName } from "@/lib/display";
+import { pageMetadata, SITE_URL } from "@/lib/site";
+import styles from "./page.module.css";
+
+export const metadata = pageMetadata({
+  title: "Send Christmas Postcard: real postcards, printed and posted worldwide",
+  description: `Send real printed Christmas postcards anywhere in the world from ${FROM_PRICE}, postage included. Original designs, greetings in 11 languages, no account. Built for people and AI agents.`,
+  path: "/",
+  absoluteTitle: true,
+});
+
+const galleryLangs: GalleryLang[] = LANGS.map((code) => ({
+  code,
+  name: nativeLanguageName(code),
+  englishName: englishLanguageName(code),
+  greeting: GREETINGS[code].short,
+}));
+
+const thumbnails = Object.fromEntries(galleryDesigns.map((d) => [d.id, designThumbnail(d.id)]));
+const byId = Object.fromEntries(galleryDesigns.map((d) => [d.id, d]));
+const featured = byId[FEATURED_DESIGN_ID];
+const second = byId["village-dusk"] ?? galleryDesigns[1];
+const third = byId["robin"] ?? galleryDesigns[2];
+
+const FAQ_ON_LANDING = [0, 1, 3, 4, 5, 7].map((i) => faq[i]).filter(Boolean);
+
+export default function LandingPage() {
+  return (
+    <>
+      <section className={styles.hero} aria-labelledby="hero-title">
+        <Container width="wide" className={styles.heroGrid}>
+          <div className={styles.heroCopy}>
+            <h1 id="hero-title" className={styles.heroTitle}>
+              {hero.title}
+            </h1>
+            <p className={styles.heroLead}>{hero.lead}</p>
+            <p className={styles.heroPrice}>{hero.price}</p>
+            <div className={styles.heroActions}>
+              <Button href={createHref(featured.id, "en")} size="lg">
+                Start a card
+              </Button>
+              <Button href="#designs" variant="secondary" onDark size="lg">
+                See all designs
+              </Button>
+            </div>
+            <CountdownChip />
+          </div>
+
+          <div className={styles.stage}>
+            <div className={`${styles.deal} ${styles.dealBack}`}>
+              <CardPreview
+                src={designThumbnail(second.id)}
+                alt={`${second.name} postcard design`}
+                motif={second.motif}
+                greeting={GREETINGS.de.short}
+                greetingLang="de"
+                priority
+              />
+            </div>
+            <div className={`${styles.deal} ${styles.dealSide}`}>
+              <CardPreview
+                src={designThumbnail(third.id)}
+                alt={`${third.name} postcard design`}
+                motif={third.motif}
+                greeting={GREETINGS.pl.short}
+                greetingLang="pl"
+              />
+            </div>
+            <div className={`${styles.deal} ${styles.dealFront}`}>
+              <CardPreview
+                flip
+                src={designThumbnail(featured.id)}
+                alt={`${featured.name} postcard design, front`}
+                motif={featured.motif}
+                greeting={GREETINGS.en.short}
+                greetingLang="en"
+                priority
+              />
+              <p className={styles.flipHint}>Hover or tap to turn it over</p>
+            </div>
+            <Postmark
+              className={styles.postmark}
+              ring="SEND CHRISTMAS POSTCARD ✶ WORLDWIDE ✶ "
+              lines={["from", FROM_PRICE, "postage included"]}
+              color="#e7cf95"
+              size={150}
+            />
+          </div>
+        </Container>
+      </section>
+
+      <Section labelledBy="how-title" className={styles.how}>
+        <h2 id="how-title" className={styles.h2}>
+          Three steps, about two minutes
+        </h2>
+        <ol className={styles.steps}>
+          {steps.map((s, i) => (
+            <li key={s.title} className={styles.step}>
+              <span className={styles.stepNum} aria-hidden="true">
+                {i + 1}
+              </span>
+              <h3 className={styles.stepTitle}>{s.title}</h3>
+              <p className={styles.stepBody}>{s.body}</p>
+            </li>
+          ))}
+        </ol>
+      </Section>
+
+      <Section tone="mist" labelledBy="dates-title" airmail>
+        <div className={styles.dates}>
+          <div className={styles.datesCopy}>
+            <h2 id="dates-title" className={styles.h2}>
+              Post it in time for Christmas
+            </h2>
+            <p className={styles.sectionLead}>
+              Order by 23:59 Polish time on the date for your recipient&apos;s country and the card will likely arrive
+              before Christmas. Later orders still go out, just in time for New Year.
+            </p>
+            <CountdownChip tone="dark" />
+          </div>
+          <CutoffTable />
+        </div>
+      </Section>
+
+      <Section id="designs" tone="bright" labelledBy="designs-title" width="wide">
+        <div className={styles.sectionHead}>
+          <h2 id="designs-title" className={styles.h2}>
+            Twelve designs, eleven languages
+          </h2>
+          <p className={styles.sectionLead}>
+            Every design is drawn by us and printed on thick card. Choose the greeting language, then pick a front. You
+            can also use your own photo.
+          </p>
+        </div>
+        <DesignGallery designs={galleryDesigns} langs={galleryLangs} thumbnails={thumbnails} />
+      </Section>
+
+      <Section tone="pine" labelledBy="agents-title" className={styles.agents}>
+        <div className={styles.agentsGrid}>
+          <div>
+            <h2 id="agents-title" className={styles.h2}>
+              Built for AI agents
+            </h2>
+            <p className={styles.sectionLead}>
+              Ask your assistant to send a card and it can do the whole order: pick a design, check the price and
+              delivery date, show you both sides, then hand you a payment link. Nothing is paid without your
+              confirmation.
+            </p>
+            <ul className={styles.surfaces}>
+              {agentSurfaces.map((s) => (
+                <li key={s.name}>
+                  <h3 className={styles.surfaceName}>{s.name}</h3>
+                  <code className={styles.surfacePath}>{s.path}</code>
+                  <p>{s.body}</p>
+                </li>
+              ))}
+            </ul>
+            <Button href="/agents" variant="secondary" onDark>
+              Read the agent guide
+            </Button>
+          </div>
+          <figure className={styles.transcript}>
+            <figcaption className={styles.transcriptCaption}>Connect an MCP client</figcaption>
+            <pre className={styles.cmd}>
+              <code>claude mcp add --transport http postcards {SITE_URL}/mcp</code>
+            </pre>
+            <ol className={styles.chat}>
+              <li className={styles.you}>Send Oma in Munich a Christmas card from all of us.</li>
+              <li className={styles.tool}>
+                <code>quote_postcard</code> Germany: {FROM_PRICE}, order by Dec 16
+              </li>
+              <li className={styles.tool}>
+                <code>prepare_postcard</code> front and back previews ready
+              </li>
+              <li className={styles.agent}>
+                Here are both sides. It costs {FROM_PRICE} and will likely arrive before Christmas. Shall I open the
+                payment page?
+              </li>
+            </ol>
+          </figure>
+        </div>
+      </Section>
+
+      <Section id="faq" labelledBy="faq-title">
+        <div className={styles.faqGrid}>
+          <div className={styles.faqHead}>
+            <h2 id="faq-title" className={styles.h2}>
+              Questions
+            </h2>
+            <p className={styles.sectionLead}>
+              Prices, dates, refunds and what happens to your data.{" "}
+              <Link href="/faq">See all questions</Link>
+            </p>
+          </div>
+          <FaqList items={FAQ_ON_LANDING} />
+        </div>
+      </Section>
+    </>
+  );
+}

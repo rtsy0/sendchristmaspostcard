@@ -1,0 +1,66 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  font-family: var(--font-body);
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  border-radius: 6px;
+  border: 1.5px solid transparent;
+  transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
+  white-space: nowrap;
+}
+
+.md {
+  padding: 0.7rem 1.15rem;
+  font-size: 1rem;
+}
+
+.lg {
+  padding: 0.95rem 1.5rem;
+  font-size: 1.0625rem;
+}
+
+.primary {
+  background: var(--cranberry);
+  color: #fff8ee;
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.18) inset, 0 6px 16px -8px rgb(124 15 34 / 0.8);
+}
+
+.primary:hover {
+  background: var(--cranberry-deep);
+  text-decoration: none;
+}
+
+.primary:active {
+  transform: translateY(1px);
+}
+
+.secondary {
+  border-color: currentColor;
+  color: var(--pine);
+}
+
+.secondary:hover {
+  background: rgb(18 59 47 / 0.06);
+}
+
+.secondary.onDark {
+  color: var(--on-pine);
+  border-color: rgb(243 239 228 / 0.55);
+}
+
+.secondary.onDark:hover {
+  background: rgb(243 239 228 / 0.08);
+  border-color: var(--on-pine);
+}
+
+.quiet {
+  padding-inline: 0.2rem;
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+}
