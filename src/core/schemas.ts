@@ -117,7 +117,8 @@ export const QuoteLineSchema = z.object({
   zone: z.enum(ZONES),
   unitPrice: MoneySchema,
   orderBy: z.string().describe("ISO datetime: order before this for likely delivery before Christmas."),
-  estimatedDeliveryDays: z.tuple([z.number(), z.number()]).describe("Business days after the print run."),
+  // Two-item array, not z.tuple: tuple JSON Schema (prefixItems + items:false) fails draft-07 validators such as the MCP SDK's.
+  estimatedDeliveryDays: z.array(z.number().int()).length(2).describe("[min, max] business days after the print run."),
   likelyArrivesBeforeChristmas: z.boolean(),
 });
 export const QuoteSchema = z.object({

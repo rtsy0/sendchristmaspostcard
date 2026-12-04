@@ -1,6 +1,7 @@
 import { hasDb } from "@/server/test-support/env";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { AjvJsonSchemaValidator } from "@modelcontextprotocol/sdk/validation/ajv";
 import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { afterEach, expect, it, vi } from "vitest";
@@ -63,6 +64,24 @@ it("lists eight annotated tools through Streamable HTTP within the schema budget
     expect(JSON.stringify(tools).length).toBeLessThan(28000);
     const app = await client.readResource({ uri: "ui://postcard-preview" });
     expect(app.contents[0]).toMatchObject({ mimeType: "text/html;profile=mcp-app", text: expect.stringContaining("ui/notifications/tool-result") });
+  } finally { await client.close(); }
+});
+
+it("advertises output schemas the default SDK validator accepts for real results", async () => {
+  const client = await connected();
+  try {
+    const { tools } = await client.listTools();
+    const validator = new AjvJsonSchemaValidator();
+    const line = {
+      country: "CH", zone: "europe", unitPrice: { amount: 325, currency: "CHF", formatted: "CHF 3.25" },
+      orderBy: "2026-12-15T22:59:00.000Z", estimatedDeliveryDays: [2, 4], likelyArrivesBeforeChristmas: true,
+    };
+    const quote = { lines: [line], total: line.unitPrice, taxIncluded: true, nextPrintRun: "2026-12-07T05:00:00.000Z", notes: [] };
+    const schema = tools.find(({ name }) => name === "quote_postcard")!.outputSchema!;
+    const result = validator.getValidator(schema)(quote);
+    expect(result.errorMessage ?? "").toBe("");
+    expect(result.valid).toBe(true);
+    expect(validator.getValidator(schema)({ ...quote, lines: [{ ...line, estimatedDeliveryDays: [2, 4, 6] }] }).valid).toBe(false);
   } finally { await client.close(); }
 });
 

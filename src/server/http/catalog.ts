@@ -8,7 +8,7 @@ import { SITE_URL } from "@/lib/site";
 export const PricesResultSchema = z.object({ taxIncluded: z.literal(true), prices: z.array(z.object({
   currency: CurrencySchema, europe: MoneySchema, world: MoneySchema,
 })) });
-const cutoffFields = { orderBy: z.string().date(), deliveryDays: z.tuple([z.number(), z.number()]) };
+const cutoffFields = { orderBy: z.string().date(), deliveryDays: z.array(z.number().int()).length(2).describe("[min, max] business days after the print run.") };
 export const CutoffsResultSchema = z.object({
   timeZone: z.literal("Europe/Warsaw"),
   cutoffs: z.array(z.object({ countries: z.union([z.array(z.string()), z.enum(["europe-rest", "world-rest"])]), ...cutoffFields })),

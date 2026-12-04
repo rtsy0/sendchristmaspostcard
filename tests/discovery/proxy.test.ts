@@ -36,7 +36,7 @@ describe("discovery proxy", () => {
     expect(response.headers.get("link")).toContain('</.well-known/api-catalog>; rel="api-catalog"');
   });
 
-  it.each(["/legal/nope", "/designs/nope", "/docs/nope", "/mcp/nope", "/pricing/x", "/fr/wrong-slug"])(
+  it.each(["/legal/nope", "/designs/nope", "/docs/nope", "/mcp/nope", "/pricing/x", "/fr/wrong-slug", "/.well-known/mcp.json", "/.well-known/ai-plugin.json", "/fr/x.png"])(
     "returns a real 404 for unknown two-segment page %s",
     (path) => {
       const response = proxy(new NextRequest(origin + path, { headers: { Accept: "application/json" } }));
@@ -46,7 +46,7 @@ describe("discovery proxy", () => {
     },
   );
 
-  it.each(["/legal/terms", "/docs/mcp", "/fr/cartes-de-noel", "/legal/terms.md", "/create/measure", "/api/v1/prices", "/.well-known/ard.json"])(
+  it.each(["/legal/terms", "/docs/mcp", "/fr/cartes-de-noel", "/legal/terms.md", "/create/measure", "/api/v1/prices", "/.well-known/ard.json", "/.well-known/api-catalog", "/designs/robin.png", "/llms.txt", "/favicon.ico", "/og-image.jpg"])(
     "does not 404 known path %s",
     (path) => {
       const response = proxy(new NextRequest(origin + path));

@@ -69,14 +69,21 @@ const KNOWN_TWO_SEGMENT = new Set([
 /** First segments whose two-segment paths are served by route handlers or have their own guard. */
 const TWO_SEGMENT_PASSTHROUGH = new Set(["api", "o", "admin", "create"]);
 
-/** True for paths no page serves. Files (other than .md twins) and deeper paths are left to the framework. */
+/** Two-segment /.well-known documents (deeper ones such as mcp/server-card.json have no catch-all to fall into). */
+const KNOWN_WELL_KNOWN = new Set(["agent-card.json", "ai-catalog.json", "api-catalog", "ard.json", "mcp-registry-auth"]);
+
+/** True for paths no page serves. Deeper paths are left to the framework, which 404s them properly. */
 export function isUnknownPage(pathname: string) {
   const path = pathname.length > 1 ? pathname.replace(/\/$/, "") : pathname;
   const one = /^\/([^/.]+)$/.exec(path);
   if (one) return !KNOWN_ONE_SEGMENT.has(one[1]) && !one[1].startsWith("_");
-  const two = /^\/([^/.]+)\/([^/.]+(?:\.md)?)$/.exec(path);
+  const two = /^\/([^/]+)\/([^/]+)$/.exec(path);
   if (!two || two[1].startsWith("_")) return false;
-  if (TWO_SEGMENT_PASSTHROUGH.has(two[1]) && !two[2].endsWith(".md")) return false;
+  const [, first, second] = two;
+  // Otherwise `/.well-known/x` and `/xx/file.ext` fall into the `[lang]/[slug]` catch and stream a soft 404 (200).
+  if (first === ".well-known") return !KNOWN_WELL_KNOWN.has(second);
+  if (first === "designs") return !second.includes("."); // public thumbnails live at /designs/<id>.png
+  if (TWO_SEGMENT_PASSTHROUGH.has(first) && !second.endsWith(".md")) return false;
   return !KNOWN_TWO_SEGMENT.has(path);
 }
 
