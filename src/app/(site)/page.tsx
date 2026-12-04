@@ -13,6 +13,7 @@ import { Postmark } from "@/components/Postmark";
 import { Section } from "@/components/Section";
 import { createHref, designThumbnail, FEATURED_DESIGN_ID } from "@/content/designs";
 import { faq } from "@/content/faq";
+import { languageAlternates } from "@/content/i18n/routes";
 import { agentSurfaces, hero, steps } from "@/content/site";
 import { designs } from "@/designs/registry";
 import { englishLanguageName, FROM_PRICE, nativeLanguageName } from "@/lib/display";
@@ -20,12 +21,13 @@ import { pageMetadata, SITE_URL } from "@/lib/site";
 import { productJsonLd, serviceJsonLd } from "@/server/seo/jsonld";
 import styles from "./page.module.css";
 
-export const metadata = pageMetadata({
+const homeMetadata = pageMetadata({
   title: "Send Christmas Postcard: real postcards, printed and posted worldwide",
   description: `Send real printed Christmas postcards anywhere in the world from ${FROM_PRICE}, postage included. Original designs, greetings in 11 languages, no account. Built for people and AI agents.`,
   path: "/",
   absoluteTitle: true,
 });
+export const metadata = { ...homeMetadata, alternates: { ...homeMetadata.alternates, languages: languageAlternates() } };
 
 const galleryLangs: GalleryLang[] = LANGS.map((code) => ({
   code,

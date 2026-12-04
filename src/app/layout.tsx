@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Familjen_Grotesk, Gloock } from "next/font/google";
 import { headers } from "next/headers";
 import { JsonLd } from "@/components/JsonLd";
+import { LangSchema } from "@/core/schemas";
 import { BRAND } from "@/core/constants";
 import { FROM_PRICE } from "@/lib/display";
 import { SITE_URL } from "@/lib/site";
@@ -38,9 +39,11 @@ export const viewport: Viewport = {
 export const instant = false;
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
-  const nonce = (await headers()).get("x-nonce") ?? undefined;
+  const request = await headers();
+  const nonce = request.get("x-nonce") ?? undefined;
+  const language = LangSchema.safeParse(request.get("x-site-lang"));
   return (
-    <html lang="en" className={`${gloock.variable} ${familjen.variable}`}>
+    <html lang={language.success ? language.data : "en"} className={`${gloock.variable} ${familjen.variable}`}>
       <body>
         <JsonLd data={organizationJsonLd()} nonce={nonce} />
         <JsonLd data={websiteJsonLd()} nonce={nonce} />

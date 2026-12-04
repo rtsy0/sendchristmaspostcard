@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Image from "next/image";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { desc, eq } from "drizzle-orm";
 import { Container } from "@/components/Container";
@@ -28,7 +29,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
       <PageHeader title="Postcard administration" lead="Recent orders and moderation review." />
       <Container width="wide">
         <div className={styles.flow}>
-          <nav aria-label="Order filters" className={styles.inline}><a href="/admin">All orders</a><a href="/admin?status=held_for_review">Awaiting review</a></nav>
+          <nav aria-label="Order filters" className={styles.inline}><Link href="/admin">All orders</Link><Link href="/admin?status=held_for_review">Awaiting review</Link></nav>
           {query.error && <p className={styles.error} role="alert">That order action could not be completed.</p>}
           {!entries.length && <p>No orders match this filter.</p>}
           {entries.map(({ ref, mode, status, total, currency, paymentIntent, photoKey, createdAt }) => (

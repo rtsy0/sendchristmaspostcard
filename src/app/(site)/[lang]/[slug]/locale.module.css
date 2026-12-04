@@ -1,0 +1,6 @@
+.designs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 1.1rem; margin-block: 1.25rem 1.5rem; }
+.designs a { display: block; }
+.cutoff { border-inline-start: .2rem solid var(--gold); padding-inline-start: .85rem; }
+.questions details { border-bottom: 1px solid var(--line); padding-block: .85rem; }
+.questions summary { font-weight: 600; cursor: pointer; }
+.questions p { margin: .55rem 0 0; }

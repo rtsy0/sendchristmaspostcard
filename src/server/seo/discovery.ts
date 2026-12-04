@@ -128,11 +128,15 @@ Agentmap: ${publicUrl(PATHS.ard)}
 }
 
 export function sitemapXml() {
-  const pages = ["/", "/faq", "/pricing", "/agents", "/docs/api", "/docs/mcp", "/contact", "/legal/terms", "/legal/privacy", "/legal/imprint"];
-  const urls = pages.map((path) => `  <url><loc>${publicUrl(path)}</loc></url>`).join("\n");
+  const translated = ["/", ...LOCALIZED_ROUTES.map(({ lang }) => localizedPath(lang))];
+  const pages = [...translated, "/faq", "/pricing", "/agents", "/docs/api", "/docs/mcp", "/auth", "/contact", "/legal/terms", "/legal/privacy", "/legal/imprint"];
+  const links = Object.entries(languageAlternates()).map(([lang, path]) =>
+    `<xhtml:link rel="alternate" hreflang="${lang}" href="${publicUrl(path)}"/>`).join("");
+  const urls = pages.map((path) => `  <url><loc>${publicUrl(path)}</loc>${translated.includes(path) ? links : ""}</url>`).join("\n");
   return `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
 ${urls}
 </urlset>
 `;
 }
+import { languageAlternates, localizedPath, LOCALIZED_ROUTES } from "@/content/i18n/routes";
