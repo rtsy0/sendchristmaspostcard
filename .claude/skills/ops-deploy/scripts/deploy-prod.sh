@@ -32,5 +32,17 @@ set +e
 STATUS=$?
 set -e
 grep -v -i token "$LOG" | grep -E "Production|Error|error|ready" || true
-[ $STATUS -eq 0 ] || { echo "deploy failed (exit $STATUS); last lines:" >&2; grep -v -i token "$LOG" | tail -15 >&2; }
-exit $STATUS
+if [ "$STATUS" -ne 0 ]; then
+  echo "deploy failed (exit $STATUS); last lines:" >&2
+  grep -v -i token "$LOG" | tail -15 >&2 || true
+  exit "$STATUS"
+fi
+
+# An older rollback target may predate IndexNow. Every release that supports it
+# submits after Vercel has promoted the canonical domain.
+if [ -f "$W/scripts/indexnow.py" ]; then
+  (cd "$W" && python3 scripts/indexnow.py) || {
+    echo "Production deployed. Retry the IndexNow notification from commit $SHA with: python3 scripts/indexnow.py" >&2
+    exit 1
+  }
+fi

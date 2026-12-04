@@ -19,7 +19,7 @@ The main checkout (`/srv/projects/sendchristmaspostcard`) is shared by several a
    Done when `git rev-parse origin/main` is your commit.
 4. **Migrate, only if `drizzle/` changed:** run `.claude/skills/ops-deploy/scripts/migrate-prod.sh`. Old code keeps serving until the deploy finishes, so a migration must work with both versions (add, don't rename or drop).
 5. **Deploy:** run `.claude/skills/ops-deploy/scripts/deploy-prod.sh [commit]` (default `origin/main`). Use `DRY_RUN=1` to check the token, link and commit without deploying.
-   Done when it prints `Production https://…` and the alias line ends `ready`.
+   Done when the alias is ready and IndexNow reports HTTP 200, HTTP 202, or no changed URLs. If IndexNow fails after promotion, production is already live. Retry with `python3 scripts/indexnow.py` from the deployed commit. The deploy machine keeps the last accepted page fingerprints in the shared Git directory.
 6. **Verify live:** run `.claude/skills/ops-deploy/scripts/smoke-prod.sh`. It checks key pages and discovery files, routes quotes by supplier and lists the MCP tools. Then curl the specific thing you changed.
    Done when smoke prints `smoke: OK` **and** your change is visible on `https://sendchristmaspostcard.com`.
 
