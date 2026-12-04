@@ -62,7 +62,6 @@ export function CreateForm({ designs, frames, countries, languages, design, lang
   const [message, setMessage] = useState("");
   const [from, setFrom] = useState("");
   const [font, setFont] = useState("handwritten");
-  const [format, setFormat] = useState("a6");
   const [orientation, setOrientation] = useState("landscape");
   const [fit, setFit] = useState<{ fits: boolean; lines: number; maxLines: number } | null>(null);
   const [mode, setMode] = useState<Mode>("test");
@@ -76,7 +75,7 @@ export function CreateForm({ designs, frames, countries, languages, design, lang
       try {
         const response = await fetch("/create/measure", {
           method: "POST", headers: { "Content-Type": "application/json" }, signal: request.signal,
-          body: JSON.stringify({ message, from, font, format, orientation }),
+          body: JSON.stringify({ message, from, font, orientation }),
         });
         if (response.ok) {
           const result = await response.json();
@@ -85,7 +84,7 @@ export function CreateForm({ designs, frames, countries, languages, design, lang
       } catch { /* The full order still checks the message geometry at preparation. */ }
     }, 350);
     return () => { clearTimeout(timer); request.abort(); };
-  }, [message, from, font, format, orientation]);
+  }, [message, from, font, orientation]);
 
   function changeMode(value: Mode) {
     uploadController.current?.abort();
@@ -146,7 +145,6 @@ export function CreateForm({ designs, frames, countries, languages, design, lang
           <label htmlFor="photoFit">Photo fit<select id="photoFit" name="photoFit" defaultValue="frame"><option value="frame">Festive frame</option><option value="cover">Fill the card</option><option value="full">Fit entire photo</option></select></label>
           <label htmlFor="frameDesignId">Photo frame<select id="frameDesignId" name="frameDesignId">{frames.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}</select></label>
           <label htmlFor="greetingLang">Greeting language<select id="greetingLang" name="greetingLang" defaultValue={language}>{languages.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}</select></label>
-          <label htmlFor="format">Card size<select id="format" name="format" value={format} onChange={(event) => { setFit(null); setFormat(event.target.value); }}><option value="a6">Classic A6</option><option value="square">Square</option></select></label>
           <label htmlFor="orientation">Orientation<select id="orientation" name="orientation" value={orientation} onChange={(event) => { setFit(null); setOrientation(event.target.value); }}><option value="landscape">Landscape</option><option value="portrait">Portrait</option></select></label>
         </div>
         {upload.note && <p className={styles.hint} role="status">{upload.note}</p>}

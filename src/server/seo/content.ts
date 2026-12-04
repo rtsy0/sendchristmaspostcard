@@ -5,7 +5,6 @@ import {
   CHRISTMAS_YEAR,
   CURRENCIES,
   CUTOFF_RULES,
-  FORMATS,
   LIMITS,
   LOCAL_CUTOFF_RULES,
   LOCAL_ROUTES,
@@ -76,10 +75,7 @@ function priceAndCutoffTables() {
   ].join("\n\n");
 }
 
-const formatSummary = FORMATS.map((format) => {
-  const label = format === "a6" ? "Classic A6 (landscape or portrait)" : "Square";
-  return `${label}: ${PRINT_SPECS[format].trimMm.join(" × ")} mm`;
-}).join(". ");
+const formatSummary = `Classic A6 postcard, landscape or portrait: ${PRINT_SPECS.a6.trimMm.join(" × ")} mm. It is the only size we print`;
 
 const sizesAndLimits = `## Sizes and limits
 

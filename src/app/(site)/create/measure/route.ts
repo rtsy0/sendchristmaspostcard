@@ -7,7 +7,7 @@ import { renderer } from "@/server/render";
 
 const Input = z.object({
   message: z.string().max(LIMITS.maxMessageChars), from: z.string().max(LIMITS.maxFromChars).optional(),
-  font: FontIdSchema, format: FormatSchema, orientation: OrientationSchema.default("landscape"),
+  font: FontIdSchema, format: FormatSchema.default("a6"), orientation: OrientationSchema.default("landscape"),
 });
 
 export function POST(request: Request) {

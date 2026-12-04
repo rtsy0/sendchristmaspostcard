@@ -93,4 +93,6 @@ test("pricing lists cutoffs with country names", async ({ page }) => {
   await expect(page.locator("body")).toContainText("Germany");
   await expect(page.locator("body")).toContainText("Netherlands");
   await expect(page.locator("body")).toContainText("zł");
+  await expect(page.locator("body")).toContainText("148 × 105 mm");
+  await expect(page.locator("body")).not.toContainText(/square/i);
 });

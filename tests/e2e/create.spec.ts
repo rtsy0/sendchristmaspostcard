@@ -8,6 +8,9 @@ test("renders an addressable postcard form without JavaScript", async ({ browser
   await expect(page.locator("form")).toHaveAttribute("method", /post/i);
   await expect(page.locator('input[name="designId"][value="gilded-greeting"]')).toBeChecked();
   await expect(page.getByLabel("Greeting language")).toHaveValue("pl");
+  await expect(page.getByLabel("Orientation")).toBeVisible();
+  await expect(page.locator('[name="format"]')).toHaveCount(0); // A6 only: no size picker
+  await expect(page.locator("body")).not.toContainText(/square/i);
   await expect(page.getByLabel("Recipient name", { exact: true }).first()).toHaveAttribute("autocomplete", /name$/);
   await expect(page.getByRole("button", { name: "Prepare previews" })).toBeVisible();
   await context.close();

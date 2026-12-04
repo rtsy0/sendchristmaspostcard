@@ -30,7 +30,7 @@ export default function PricingPage() {
             </h2>
             <ul className={styles.points}>
               <li>No shipping fee, no subscription, no minimum order.</li>
-              <li>The same price for the A6 and the square card.</li>
+              <li>Every card is a classic A6 postcard (148 × 105 mm), landscape or portrait.</li>
               <li>Up to {LIMITS.maxRecipients} recipients in one order.</li>
               <li>You choose the currency when you prepare the order, and that&apos;s exactly what you pay.</li>
             </ul>
