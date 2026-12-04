@@ -33,9 +33,9 @@ describe("getFulfilmentProvider", () => {
     expect(calls).toEqual([]);
   });
 
-  it("passes the per-format campaign ids to the live print.one adapter", async () => {
+  it("passes the A6 campaign id to the live print.one adapter", async () => {
     const { fetch, calls } = fakeFetch({ "GET /v3/campaigns/*/items/*": () => json(200, { data: { id: "ord_1", status: "order_created" } }) });
-    const env = { LIVE_MODE_ENABLED: "true", PRINTONE_LIVE_API_KEY: "live_fixture", PRINTONE_CAMPAIGN_A6: " cmp_a6 ", PRINTONE_CAMPAIGN_SQUARE: "cmp_sq" };
+    const env = { LIVE_MODE_ENABLED: "true", PRINTONE_LIVE_API_KEY: "live_fixture", PRINTONE_CAMPAIGN_A6: " cmp_a6 " };
     const adapter = getFulfilmentProvider("live", { env, readBlob, fetch });
     await expect(adapter.status("ord_1")).resolves.toMatchObject({ status: "submitted" });
     expect(calls.map(({ url }) => url.pathname)).toEqual(["/v3/campaigns/cmp_a6/items/ord_1"]);

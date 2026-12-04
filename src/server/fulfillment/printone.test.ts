@@ -20,7 +20,6 @@ import { fakeFetch, json, png, type RecordedCall } from "./test-helpers";
 const REF = "scp_live_abcdef0123456789abcdef0123456789";
 const HASH = refHashFor(REF);
 const A6 = "cmp_a6";
-const SQ = "cmp_sq";
 const NOW = new Date("2026-12-10T12:00:00Z");
 const SECRET = "print-file-url-secret-for-tests-0123456789";
 const SITE = "https://sendchristmaspostcard.com";
@@ -114,7 +113,7 @@ function provider(fetch: typeof globalThis.fetch, overrides: Partial<PrintOneDep
     mode: "live",
     readBlob: async () => Buffer.alloc(0),
     fetch,
-    campaignIds: { a6: A6, square: SQ },
+    campaignIds: { a6: A6 },
     printFiles: { secret: SECRET, siteUrl: SITE },
     now: () => NOW,
     ...overrides,
@@ -173,25 +172,12 @@ describe("print.one v3 provider: submit", () => {
     expect(itemIdentity({ mergeVariables: varsOf(creates[1]) })).toEqual({ refHash: HASH, index: 1 });
   });
 
-  it("uses the square campaign for square cards at print.one's 1819×1819 SQ15 canvas", async () => {
-    const { fetch, calls } = fakeFetch(happyRoutes());
-    const readBlob = await blobs({ [FRONT_KEY]: await png(1843, 1843), [BACK_KEYS[0]]: await png(1843, 1843) });
-    await expect(provider(fetch, { readBlob }).submit(order({ format: "square", items: order().items.slice(0, 1) })))
-      .resolves.toMatchObject([{ providerOrderId: `${SQ}:ord_1` }]);
-    for (const url of Object.values(varsOf(createsOf(calls)[0]))) {
-      expect(url).toContain("/api/fulfilment/files/square.live.");
-      const meta = await fetchPrintFile(url, readBlob);
-      expect([meta.width, meta.height]).toEqual([1819, 1819]);
-    }
-    expect(createsOf(calls)[0].url.pathname).toBe(`/v3/campaigns/${SQ}/items`);
-  });
-
   it("refuses a format without a configured campaign before touching print.one", async () => {
     const { fetch, calls } = fakeFetch(happyRoutes());
-    const p = provider(fetch, { readBlob: await a6Blobs(), campaignIds: { a6: A6 } });
-    await expect(p.submit(order({ format: "square" }))).rejects.toMatchObject({
+    const p = provider(fetch, { readBlob: await a6Blobs(), campaignIds: {} });
+    await expect(p.submit(order())).rejects.toMatchObject({
       code: "fulfilment_error",
-      opts: { retryable: true, hint: expect.stringContaining("PRINTONE_CAMPAIGN_SQUARE") },
+      opts: { retryable: true, hint: expect.stringContaining("PRINTONE_CAMPAIGN_A6") },
     });
     expect(calls).toHaveLength(0);
   });
@@ -316,12 +302,11 @@ describe("print.one v3 provider: lookupSubmission", () => {
   const dispatchedAt = new Date("2026-12-10T11:00:00Z");
   const lookup = (p: ReturnType<typeof provider>, index = 0) => p.lookupSubmission({ mode: "live", ref: REF, index, dispatchedAt, now: NOW });
 
-  it("finds a card after a lost response by the file name in its back URL, across campaigns", async () => {
+  it("finds a card after a lost response by the file name in its back URL", async () => {
     const { fetch, calls } = fakeFetch({
-      [`GET /v3/campaigns/${A6}/items`]: () => page([]),
-      [`GET /v3/campaigns/${SQ}/items`]: () => page([ours("ord_r", 0)]),
+      [`GET /v3/campaigns/${A6}/items`]: () => page([ours("ord_r", 0)]),
     });
-    await expect(lookup(provider(fetch))).resolves.toEqual({ recipientIndex: 0, providerOrderId: `${SQ}:ord_r`, status: "submitted", raw: "order_created" });
+    await expect(lookup(provider(fetch))).resolves.toEqual({ recipientIndex: 0, providerOrderId: `${A6}:ord_r`, status: "submitted", raw: "order_created" });
     expect(calls[0].url.searchParams.get("filter.createdAt")).toBe(`$gte:${new Date(dispatchedAt.getTime() - 10 * 60_000).toISOString()}`);
     expect(calls[0].url.searchParams.get("filter.draft")).toBe("$eq:false");
   });
@@ -371,13 +356,12 @@ describe("print.one v3 provider: status, cancel, validateAddress", () => {
     expect(calls[0].url.pathname).toBe(`/v3/campaigns/${A6}/items/ord_9`);
   });
 
-  it("status() of a bare (pre-v3) id tries each campaign", async () => {
+  it("status() of a bare (pre-v3) id tries the configured campaign", async () => {
     const { fetch, calls } = fakeFetch({
-      [`GET /v3/campaigns/${A6}/items/ord_9`]: () => json(404, { status: 404, message: "Not found" }),
-      [`GET /v3/campaigns/${SQ}/items/ord_9`]: () => json(200, { data: item("ord_9") }),
+      [`GET /v3/campaigns/${A6}/items/ord_9`]: () => json(200, { data: item("ord_9") }),
     });
     await expect(provider(fetch).status("ord_9")).resolves.toEqual({ status: "submitted", raw: "order_created" });
-    expect(calls).toHaveLength(2);
+    expect(calls).toHaveLength(1);
   });
 
   it("status() of an unknown item is a fulfilment_error", async () => {

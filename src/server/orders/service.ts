@@ -219,7 +219,7 @@ export function createOrderService({
   function messageTooLong(index: number, shared: boolean, printProfile: PrintProfile, measure: { lines: number; maxLines: number }) {
     const field = shared ? "card.message" : `recipients.${index}.message`;
     const room = `it needs ${measure.lines} lines, ${measure.maxLines} fit`;
-    const germany = printProfile === "printone_a6_de" || printProfile === "printone_square_de";
+    const germany = printProfile === "printone_a6_de";
     const hint = germany
       ? `Cards to Germany have less room for the message: shorten it to fit (${room})${shared ? `, or give recipients.${index} its own shorter message` : ""}.`
       : `Shorten ${field} (${room}) or choose a more compact font.`;

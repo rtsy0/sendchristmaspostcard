@@ -1,5 +1,6 @@
 import { frontProfileOf, printProfileFor, type Mode, type ProviderName, type RecipientStatus } from "@/core/constants";
 import { addressRequirements } from "@/core/countries";
+import { hasOfferedFormat } from "@/core/schemas";
 import { canTransition, transition } from "@/core/order-state";
 import { AppError, type BlobStore, type Moderator, type ProviderItemStatus, type RenderSpec, type ResolvedFront } from "@/server/contracts";
 import type { RecipientRow } from "@/server/db/schema";
@@ -245,6 +246,12 @@ export function createFulfilmentWorker({ storage, payments, moderation, provider
           continue;
         }
         if (!dispatchAllowed(order.mode)) continue;
+        if (!hasOfferedFormat(order.card)) {
+          // A row from before A6-only (e.g. format "square"): we no longer print it, so refund the card.
+          await refundRecipient(op, item, "rejected");
+          await op.event("recipient_retired_format_refunded", { index: item.index, format: order.card.format });
+          continue;
+        }
         const attempts = item.submitAttempts + 1;
         const delay = Math.min(MAX_RETRY_MS, FIRST_RETRY_MS * 2 ** (attempts - 1));
         await op.updateRecipient(item.index, {

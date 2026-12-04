@@ -9,11 +9,6 @@ describe("routeFor", () => {
     expect(routeFor("US", "a6", "live", all)).toBe("lob");
   });
 
-  it("square always → printone", () => {
-    expect(routeFor("US", "square", "live", all)).toBe("printone");
-    expect(routeFor("GB", "square", "test", all)).toBe("printone");
-  });
-
   it("falls back to printone when the local provider is not configured", () => {
     expect(routeFor("US", "a6", "live", onlyPrintone)).toBe("printone");
     expect(routeFor("GB", "a6", "live", onlyPrintone)).toBe("printone");
@@ -47,6 +42,5 @@ describe("routeFor", () => {
 describe("routeOrder", () => {
   it("returns one provider per country, in input order", () => {
     expect(routeOrder(["US", "DE", "GB", "US"], "a6", "live", all)).toEqual(["lob", "printone", "stannp", "lob"]);
-    expect(routeOrder(["US", "GB"], "square", "live", all)).toEqual(["printone", "printone"]);
   });
 });

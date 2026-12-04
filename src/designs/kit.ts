@@ -46,7 +46,7 @@ export interface Canvas {
   bleed: number;
   /** Comfortable inset for text and key art (bleed + ~5 mm). */
   safe: number;
-  shape: "landscape" | "portrait" | "square";
+  shape: "landscape" | "portrait";
   cx: number;
   cy: number;
   open(defs?: string): string;
@@ -58,8 +58,7 @@ export function canvas(width: number, height: number, bleedPx = BLEED_PX): Canva
   const W = (width / s) * 1000;
   const H = (height / s) * 1000;
   const bleed = (bleedPx / s) * 1000;
-  const ratio = W / H;
-  const shape = ratio > 1.08 ? "landscape" : ratio < 0.92 ? "portrait" : "square";
+  const shape = W >= H ? "landscape" : "portrait";
   return {
     W,
     H,
@@ -96,7 +95,7 @@ export function greeting(lang: Lang, form: "short" | "long"): string {
 }
 
 /** Pick a value by card shape. */
-export function by<T>(c: Canvas, v: { landscape: T; portrait: T; square: T }): T {
+export function by<T>(c: Canvas, v: { landscape: T; portrait: T }): T {
   return v[c.shape];
 }
 

@@ -39,7 +39,7 @@ export const parAvion: Design = {
       <rect x="55" y="55" width="${c.W - 110}" height="${c.H - 110}" fill="#f6eddc"/>
       <polygon points="${border}" fill="none" stroke="#bba682" stroke-width="2"/>
       ${stamp}${cancellation}${label.svg}
-      <path d="M${n(by(c, { landscape: c.W * 0.28, portrait: c.cx, square: c.cx }) - 50)} ${n(c.H * (vertical ? 0.9 : 0.74))}h100" stroke="#ad3d35" stroke-width="5"/>
+      <path d="M${n(by(c, { landscape: c.W * 0.28, portrait: c.cx }) - 50)} ${n(c.H * (vertical ? 0.9 : 0.74))}h100" stroke="#ad3d35" stroke-width="5"/>
       ${c.close}`;
   },
 };

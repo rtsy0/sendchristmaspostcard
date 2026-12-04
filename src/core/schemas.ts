@@ -16,14 +16,19 @@ import {
   PHOTO_FITS,
   RECIPIENT_STATUSES,
   ZONES,
+  type RetiredFormat,
 } from "./constants";
 
 export const ModeSchema = z
   .enum(MODES)
   .describe('"test" = free sandbox (never printed, Stripe test card 4242 4242 4242 4242). "live" = real card, printed and mailed. Always explicit.');
 export const CurrencySchema = z.enum(CURRENCIES).describe("Buyer currency. Fixed at prepare time; checkout charges exactly this.");
-export const FormatSchema = z.enum(FORMATS).describe('"a6" = classic 148×105 mm postcard (default). "square" = 148×148 mm.');
-export const OrientationSchema = z.enum(ORIENTATIONS).describe("A6 only. Default landscape.");
+/** Shown when a client asks for a format we do not sell (e.g. the retired "square"). */
+export const FORMAT_ONLY_A6 = "Only A6 (148×105 mm) postcards are offered.";
+export const FormatSchema = z
+  .enum(FORMATS, { error: FORMAT_ONLY_A6 })
+  .describe('Card size. Only "a6" = classic 148×105 mm postcard (the default; omit it). Use orientation for landscape or portrait.');
+export const OrientationSchema = z.enum(ORIENTATIONS).describe("Front orientation. Default landscape.");
 export const FontIdSchema = z.enum(FONT_IDS).describe("Font for the message on the back.");
 export const LangSchema = z.enum(LANGS).describe("Language of the printed greeting on designs that have one.");
 export const CountrySchema = z
@@ -86,6 +91,11 @@ export const CardSchema = z.object({
   font: FontIdSchema.default("handwritten"),
 });
 export type Card = z.infer<typeof CardSchema>;
+/** A card as read back from an order row. Rows written before A6-only may still hold a retired format. */
+export type StoredCard = Omit<Card, "format"> & { format: Card["format"] | RetiredFormat };
+export function hasOfferedFormat(card: StoredCard): card is Card {
+  return (FORMATS as readonly string[]).includes(card.format);
+}
 
 export const QuoteInputSchema = z.object({
   countries: z.array(CountrySchema).min(1).max(LIMITS.maxRecipients).describe("One entry per card (recipient country)."),

@@ -17,7 +17,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import type { Currency, Mode, OrderStatus, PrintProfile, RecipientStatus, Zone } from "@/core/constants";
-import type { Address, Card, Quote } from "@/core/schemas";
+import type { Address, Quote, StoredCard } from "@/core/schemas";
 import type { ModerationVerdict, StoredRecipient } from "@/server/contracts";
 
 const tstz = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
@@ -36,7 +36,8 @@ export const orders = pgTable(
     status: text("status").$type<OrderStatus>().notNull(),
     currency: text("currency").$type<Currency>().notNull(),
     totalAmount: integer("total_amount").notNull(),
-    card: jsonb("card").$type<Card>().notNull(),
+    /** Loosely typed: rows from before A6-only may hold format "square" (see RETIRED_FORMATS). */
+    card: jsonb("card").$type<StoredCard>().notNull(),
     buyerEmail: text("buyer_email"),
     payloadHash: text("payload_hash").notNull(),
     frontPreviewKey: text("front_preview_key"),

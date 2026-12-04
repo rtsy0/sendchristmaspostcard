@@ -4,8 +4,8 @@
  *
  * CAMPAIGNS. v3 is campaign based and campaigns can only be made in the portal. A campaign carries
  * one product + finish + design per destination (NETHERLANDS, GERMANY, INTERNATIONAL), so we need one
- * campaign per print.one product: env PRINTONE_CAMPAIGN_A6 (POSTCARD_A6) and PRINTONE_CAMPAIGN_SQUARE
- * (POSTCARD_SQ15). Portrait A6 cards need no campaign of their own: the A6 canvas is landscape and we
+ * campaign per print.one product. We sell A6 only, so that is env PRINTONE_CAMPAIGN_A6 (POSTCARD_A6).
+ * Portrait A6 cards need no campaign of their own: the A6 canvas is landscape and we
  * rotate portrait fronts onto it (the back is always landscape), exactly as before.
  *
  * HOW OUR ARTWORK REACHES THE PRINTER (decision, 2026-12-04; see docs/printone.md)
@@ -16,7 +16,7 @@
  * The campaign design's front page is `<img src="{{{front}}}">` and its back page `<img src="{{{back}}}">`,
  * full bleed. print.one fetches both when it renders the mailing, which on a continuous campaign can be
  * days later, so the URLs are valid for 30 days. The route serves the render normalised to print.one's
- * exact canvas (prepareArtwork: A6 1819×1311 px, SQ15 1819×1819 px, sRGB, no alpha, ≤ 4 MB); submit runs
+ * exact canvas (prepareArtwork: A6 1819×1311 px, sRGB, no alpha, ≤ 4 MB); submit runs
  * the same normalisation first, so bad artwork fails here and not at print.one.
  * print.one overlays the delivery address, postage and barcodes on the reserved zone of the back
  * (see docs/printone.md for the exact zone), so our back render leaves that zone blank.
@@ -57,7 +57,6 @@ export { MAX_PRINT_FILE_BYTES, PRINTONE_CANVAS, prepareArtwork, type Artwork } f
 /** Env var holding the portal campaign id for each card format. */
 export const PRINTONE_CAMPAIGN_ENV: Record<Format, string> = {
   a6: "PRINTONE_CAMPAIGN_A6",
-  square: "PRINTONE_CAMPAIGN_SQUARE",
 };
 
 const TIMEOUT_MS = 20_000;
@@ -74,7 +73,7 @@ export interface PrintOneDeps {
   /** Which kind of key this is. Orders of the other mode are refused. */
   mode: Mode;
   readBlob(key: string): Promise<Buffer>;
-  /** Portal campaign per card format (env PRINTONE_CAMPAIGN_A6 / PRINTONE_CAMPAIGN_SQUARE). */
+  /** Portal campaign per card format (env PRINTONE_CAMPAIGN_A6). */
   campaignIds: Partial<Record<Format, string>>;
   /**
    * Signing for the print-file URLs print.one fetches: env PRINT_FILE_URL_SECRET and the public site origin.

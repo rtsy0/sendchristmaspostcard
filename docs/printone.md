@@ -9,8 +9,8 @@ every working day at 06:00 (Europe/Amsterdam) and hands the cards to PostNL. The
 Our account can only use print.one's v3 API; every v2 call answers 403 "Legacy API access not allowed".
 v3 is **campaign based**, and campaigns can only be created in the portal. A campaign has one product,
 finish and design per destination (`NETHERLANDS`, `GERMANY`, `INTERNATIONAL`), so we use one campaign
-per print.one product: `PRINTONE_CAMPAIGN_A6` (`POSTCARD_A6`) and `PRINTONE_CAMPAIGN_SQUARE`
-(`POSTCARD_SQ15`). Portrait A6 cards share the A6 campaign: the adapter rotates their front onto
+per print.one product. We sell A6 only, so that is `PRINTONE_CAMPAIGN_A6` (`POSTCARD_A6`). Portrait A6
+cards share the A6 campaign: the adapter rotates their front onto
 print.one's landscape canvas.
 
 Each campaign's design is a fixed full-bleed frame whose two pages show an image URL from the item's
@@ -98,7 +98,6 @@ saves its PDF preview, then cancels it. See the header of the script.
 | Product | Canvas incl. 3 mm bleed (35 px) | Trim |
 |---|---|---|
 | A6 postcard (`POSTCARD_A6`) | 1819 × 1311 px, landscape | 148 × 105 mm |
-| Square postcard (`POSTCARD_SQ15`) | 1819 × 1819 px | ~148 × 148 mm (print.one also says 146 mm) |
 
 - Use RGB/sRGB, never CMYK. Use 300 dpi and any browser image format (we serve PNG or JPEG, ≤ 4 MB).
 - **Back, reserved zone:** print.one prints the postage, delivery address, return address and
@@ -106,7 +105,6 @@ saves its PDF preview, then cancels it. See the header of the script.
   bleed canvas:
   - A6: everything right of x = 1053 px at full height, **plus** a bottom strip y ≥ 1041 px from
     x = 131 px.
-  - SQ15: everything right of x = 1051 px, **plus** a bottom strip y ≥ 1556 px from x = 95 px.
 - A6 is always landscape at print.one. The adapter rotates portrait fronts 90° clockwise. Portrait
   backs are rejected, because the back must be laid out in landscape.
 
@@ -129,7 +127,6 @@ the next print run.
 |---|---|
 | `PRINTONE_LIVE_API_KEY` | Live key. Used only when `LIVE_MODE_ENABLED=true`. Test mode always uses the mock provider. |
 | `PRINTONE_CAMPAIGN_A6` | Portal campaign id (`cmp_…`) for A6 cards, landscape and portrait. |
-| `PRINTONE_CAMPAIGN_SQUARE` | Portal campaign id for square cards. |
 | `PRINTONE_WEBHOOK_SECRET` | Optional webhook signing secret (webhooks are a premium feature). |
 | `PRINT_FILE_URL_SECRET` | **Required for live.** HMAC key for the print-file URLs, at least 32 random characters (`openssl rand -base64 48`). Rotating it breaks the URLs of cards not yet printed. |
 

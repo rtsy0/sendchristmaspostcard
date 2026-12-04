@@ -10,7 +10,6 @@ import { BACK_MARGINS, backGeometry } from "./layout";
 const FORMATS: Array<[Format, Orientation]> = [
   ["a6", "landscape"],
   ["a6", "portrait"],
-  ["square", "landscape"],
 ];
 
 const recipient = {
@@ -212,10 +211,8 @@ describe("measureMessage", () => {
     const words = "Dear friends, thank you for a wonderful year full of long walks, good food and laughter. ";
     const message = words.repeat(10).slice(0, 500);
     for (const font of ["handwritten", "script", "serif", "print"] as const) {
-      for (const [format, printProfile] of [["a6", "printone_a6_de"], ["square", "printone_square_de"]] as const) {
-        const r = renderer.measureMessage({ message, from: "With love from all of us at number 12", font, format, orientation: "landscape", printProfile });
-        expect(r.fits, `${font} ${printProfile}`).toBe(true);
-      }
+      const r = renderer.measureMessage({ message, from: "With love from all of us at number 12", font, format: "a6", orientation: "landscape", printProfile: "printone_a6_de" });
+      expect(r.fits, font).toBe(true);
     }
   });
 
@@ -241,9 +238,7 @@ describe("renderBack", () => {
   // Clear-zone edges are measured from the provider guides, in full-bleed pixels at 300 dpi.
   const profiles = [
     { printProfile: "printone_a6", format: "a6", width: 1819, height: 1311, right: 1053, bottom: 1041, bottomLeft: 131 },
-    { printProfile: "printone_square", format: "square", width: 1819, height: 1819, right: 1051, bottom: 1556, bottomLeft: 95 },
     { printProfile: "printone_a6_de", format: "a6", width: 1819, height: 1311, right: 765, bottom: 1041, bottomLeft: 131 },
-    { printProfile: "printone_square_de", format: "square", width: 1819, height: 1819, right: 765, bottom: 1556, bottomLeft: 95 },
     { printProfile: "lob_4x6", format: "a6", width: 1875, height: 1275, right: 807 },
     { printProfile: "stannp_a6", format: "a6", width: 1819, height: 1311, right: 907 },
   ] as const;
@@ -276,7 +271,6 @@ describe("renderBack", () => {
     const g = backGeometry("printone_a6_de");
     expect(g.message.x + g.message.w).toBeLessThanOrEqual(64.8 - 6 + 1e-9);
     expect(g.zoneX - BACK_MARGINS.gutter / 2).toBeLessThanOrEqual(64.8 - 3 + 1e-9);
-    expect(backGeometry("printone_square_de").message.w).toBeCloseTo(g.message.w, 6);
     expect(backGeometry("printone_a6").message.w).toBeGreaterThan(g.message.w);
   });
 

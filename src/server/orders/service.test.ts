@@ -226,6 +226,22 @@ describe.skipIf(!hasDb)("orders with Postgres and sandbox payments", () => {
     expect(Object.keys((await readOrder(order.ref))!.profileFrontKeys)).toEqual(["printone_a6"]);
   });
 
+  it("reads a stored order in the retired square format and refunds its cards instead of printing them", async () => {
+    const { service, ctx, payments, provider, signPaid } = setup();
+    const { order } = await service.prepareOrder(input, ctx);
+    refs.push(order.ref);
+    const stored = (await readOrder(order.ref))!;
+    await db.update(orders).set({ card: { ...stored.card, format: "square" } }).where(eq(orders.ref, order.ref));
+    expect((await readOrder(order.ref))?.card.format).toBe("square");
+    await expect(service.getOrderView(order.ref)).resolves.toMatchObject({ ref: order.ref });
+    const { id } = await payments.createCheckout.mock.results[0].value;
+    const { body, signature } = signPaid(order.ref, id);
+    await service.handleStripeEvent("test", body, signature);
+    expect(provider.submit).not.toHaveBeenCalled();
+    expect(payments.refund).toHaveBeenCalled();
+    expect((await readOrder(order.ref))?.recipients.map(({ status }) => status)).toEqual(["rejected", "rejected"]);
+  });
+
   it("remembers a refund webhook received before its payment webhook", async () => {
     const { service, ctx, payments, provider, signPaid, signRefund } = setup();
     const { order } = await service.prepareOrder(input, ctx);

@@ -75,6 +75,8 @@ it("lists the finished artwork and links to the OpenAPI contract", async () => {
   expect(document.openapi).toBe("3.1.0");
   expect(document.paths["/api/v1/orders"].post.operationId).toBe("prepare_postcard");
   expect(document.paths["/api/v1/orders/{ref}/pay"].post["x-payment-info"].offers).not.toHaveLength(0);
+  expect(JSON.stringify(document)).toContain('"enum":["a6"]');
+  expect(JSON.stringify(document)).not.toMatch(/square/i);
 });
 
 it("documents the mounted print.one webhook path", async () => {
@@ -108,6 +110,12 @@ describe.skipIf(!hasDb)("REST endpoints with the local rate-limit store", () => 
     expect(invalid.status).toBe(400);
     expect(invalid.headers.get("content-type")).toContain("application/problem+json");
     expect(await invalid.json()).toMatchObject({ code: "validation_failed", field: "countries" });
+    const square = await quote(post("/api/v1/quotes", { countries: ["DE"], format: "square" }, addr));
+    expect(square.status).toBe(400);
+    expect(await square.json()).toMatchObject({
+      code: "validation_failed", field: "format", message: "Only A6 (148×105 mm) postcards are offered.", retryable: false,
+      hint: 'Omit format or set it to "a6". Use orientation ("landscape" or "portrait") to turn the card.',
+    });
   });
 
   it("returns order_not_found without exposing the capability in the problem response", async () => {

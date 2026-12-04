@@ -12,8 +12,14 @@ export type Mode = (typeof MODES)[number];
 export const CURRENCIES = ["EUR", "USD", "GBP", "PLN", "CHF", "CZK", "DKK", "SEK"] as const;
 export type Currency = (typeof CURRENCIES)[number];
 
-export const FORMATS = ["a6", "square"] as const;
+export const FORMATS = ["a6"] as const;
 export type Format = (typeof FORMATS)[number];
+/**
+ * Formats we used to sell and no longer produce (owner decision 2026-12-04: A6 only). Old order rows may still
+ * carry one in card.format, so stored cards are typed loosely (StoredCard) and fulfilment refuses them.
+ */
+export const RETIRED_FORMATS = ["square"] as const;
+export type RetiredFormat = (typeof RETIRED_FORMATS)[number];
 
 export const ORIENTATIONS = ["landscape", "portrait"] as const;
 export type Orientation = (typeof ORIENTATIONS)[number];
@@ -126,13 +132,11 @@ export const PRINT_RUN_TZ = "Europe/Amsterdam";
  */
 export const PRINT_SPECS: Record<Format, { trimMm: [number, number]; bleedMm: number; dpi: number }> = {
   a6: { trimMm: [148, 105], bleedMm: 3, dpi: 300 },
-  square: { trimMm: [148, 148], bleedMm: 3, dpi: 300 },
 };
 
 export function printPixelSize(format: Format, orientation: Orientation): { width: number; height: number } {
   const s = PRINT_SPECS[format];
   const [w, h] = s.trimMm.map((mm) => Math.round(((mm + 2 * s.bleedMm) / 25.4) * s.dpi)) as [number, number];
-  if (format === "square") return { width: w, height: h };
   return orientation === "landscape" ? { width: w, height: h } : { width: h, height: w };
 }
 
@@ -170,7 +174,7 @@ export type RecipientStatus = (typeof RECIPIENT_STATUSES)[number];
 export const PROVIDERS = ["printone", "lob", "stannp"] as const;
 export type ProviderName = (typeof PROVIDERS)[number];
 
-/** Local routes. Square cards always go to print.one (Lob/Stannp have no square postcard). */
+/** Local routes, per format. */
 export const LOCAL_ROUTES: Array<{ countries: readonly string[]; provider: Exclude<ProviderName, "printone">; formats: readonly Format[] }> = [
   { countries: ["US"], provider: "lob", formats: ["a6"] },
   { countries: ["GB"], provider: "stannp", formats: ["a6"] },
@@ -186,15 +190,13 @@ export const LOCAL_CUTOFF_RULES: Record<Exclude<ProviderName, "printone">, Array
 };
 
 /**
- * Print profiles = exact artwork geometry per provider product. Customer-facing format stays a6/square.
+ * Print profiles = exact artwork geometry per provider product. Customer-facing format stays a6.
  * `front` names the profile whose front artwork a variant reuses: the *_de profiles differ only in the
  * back's clear zone (print.one prints a wider Deutsche Post address panel on cards to Germany).
  */
 export const PRINT_PROFILES = {
   printone_a6: { provider: "printone", trimMm: [148, 105], bleedMm: 3, dpi: 300 },
-  printone_square: { provider: "printone", trimMm: [148, 148], bleedMm: 3, dpi: 300 },
   printone_a6_de: { provider: "printone", trimMm: [148, 105], bleedMm: 3, dpi: 300, front: "printone_a6" },
-  printone_square_de: { provider: "printone", trimMm: [148, 148], bleedMm: 3, dpi: 300, front: "printone_square" },
   lob_4x6: { provider: "lob", trimMm: [152.4, 101.6], bleedMm: 3.175, dpi: 300 }, // 4x6 in + 0.125 in bleed
   stannp_a6: { provider: "stannp", trimMm: [148, 105], bleedMm: 3, dpi: 300 },
 } as const satisfies Record<string, { provider: ProviderName; trimMm: readonly [number, number]; bleedMm: number; dpi: number; front?: string }>;
@@ -203,7 +205,7 @@ export const LOB_ARTWORK_MAX_BYTES = 5_000_000;
 
 /** Countries whose print.one overlay needs its own back geometry. */
 const PRINTONE_DESTINATION_PROFILES: Partial<Record<string, Record<Format, PrintProfile>>> = {
-  DE: { a6: "printone_a6_de", square: "printone_square_de" },
+  DE: { a6: "printone_a6_de" },
 };
 
 /** Geometry for a provider product. print.one picks its address overlay by destination, so pass the recipient country. */
@@ -212,7 +214,7 @@ export function printProfileFor(provider: ProviderName, format: Format, country?
   if (provider === "stannp") return "stannp_a6";
   const byDestination = country ? PRINTONE_DESTINATION_PROFILES[country.trim().toUpperCase()] : undefined;
   if (byDestination) return byDestination[format];
-  return format === "square" ? "printone_square" : "printone_a6";
+  return "printone_a6";
 }
 
 /** The profile whose front artwork `profile` shares (fronts are identical across destination variants). */
@@ -224,7 +226,6 @@ export function frontProfileOf(profile: PrintProfile): PrintProfile {
 export function profilePixelSize(profile: PrintProfile, orientation: Orientation): { width: number; height: number } {
   const s = PRINT_PROFILES[profile];
   const [w, h] = s.trimMm.map((mm) => Math.round(((mm + 2 * s.bleedMm) / 25.4) * s.dpi)) as [number, number];
-  if (w === h) return { width: w, height: h };
   return orientation === "landscape" ? { width: w, height: h } : { width: h, height: w };
 }
 

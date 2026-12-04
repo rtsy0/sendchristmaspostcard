@@ -4,11 +4,10 @@
  *   PRINTONE_PROOF_CAMPAIGN=cmp_… PRINTONE_API_KEY=… npx tsx scripts/printone-v3-proof.ts
  *
  * Optional env:
- *   PRINTONE_PROOF_FORMAT=a6|square        default a6
  *   PRINTONE_PROOF_FRONT_URL=https://…     public image URL for the `front` merge variable
  *   PRINTONE_PROOF_BACK_URL=https://…      public image URL for the `back` merge variable
  *       default: the sample print files on the live site,
- *       https://sendchristmaspostcard.com/print-examples/{a6|square}-{front|back}.png
+ *       https://sendchristmaspostcard.com/print-examples/a6-{front|back}.png
  *       (print.one fetches the URLs itself, so localhost does not work)
  *   PRINTONE_PROOF_OUT=<dir>               default: a new folder under the OS temp dir
  *   PRINTONE_PROOF_KEEP=1                  leave the draft in place
@@ -57,9 +56,8 @@ async function checkImage(url: string, side: string, out: string) {
 async function main() {
   const apiKey = env("PRINTONE_API_KEY");
   const campaignId = env("PRINTONE_PROOF_CAMPAIGN");
-  const format = (env("PRINTONE_PROOF_FORMAT") ?? "a6") as Format;
+  const format: Format = "a6";
   if (!apiKey || !campaignId) throw new Error("Set PRINTONE_API_KEY and PRINTONE_PROOF_CAMPAIGN.");
-  if (!(format in PRINTONE_CANVAS)) throw new Error("PRINTONE_PROOF_FORMAT must be a6 or square.");
   const keep = env("PRINTONE_PROOF_KEEP") === "1";
   const frontUrl = env("PRINTONE_PROOF_FRONT_URL") ?? `${SAMPLE_BASE}/${format}-front.png`;
   const backUrl = env("PRINTONE_PROOF_BACK_URL") ?? `${SAMPLE_BASE}/${format}-back.png`;

@@ -89,8 +89,8 @@ export const atomicPine: Design = {
       art = pine(c.safe + tw * 0.62, c.safe + 70, tw, c.H - 2 * c.safe - 90);
       box = { x: c.safe + tw * 1.35, y: c.safe + 40, w: c.W - c.safe * 2 - tw * 1.35, h: c.H - 2 * c.safe - 80 };
     } else {
-      const tw = by(c, { landscape: 0, portrait: c.W * 0.62, square: c.W * 0.46 });
-      const th = by(c, { landscape: 0, portrait: c.H * 0.5, square: c.H * 0.5 });
+      const tw = by(c, { landscape: 0, portrait: c.W * 0.62 });
+      const th = by(c, { landscape: 0, portrait: c.H * 0.5 });
       art = pine(c.cx, c.safe + 70, tw, th);
       const top = c.safe + 70 + th + 50;
       box = { x: c.safe + 20, y: top, w: c.W - 2 * c.safe - 40, h: c.H - c.safe - top };

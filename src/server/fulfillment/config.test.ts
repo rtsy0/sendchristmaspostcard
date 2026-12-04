@@ -46,9 +46,9 @@ describe("settings helpers", () => {
 });
 
 describe("printoneCampaignIds", () => {
-  it("reads one trimmed campaign id per card format and skips blanks", () => {
-    expect(printoneCampaignIds({ PRINTONE_CAMPAIGN_A6: " cmp_a6 ", PRINTONE_CAMPAIGN_SQUARE: "" })).toEqual({ a6: "cmp_a6" });
-    expect(printoneCampaignIds({ PRINTONE_CAMPAIGN_A6: "cmp_a6", PRINTONE_CAMPAIGN_SQUARE: "cmp_sq" })).toEqual({ a6: "cmp_a6", square: "cmp_sq" });
+  it("reads the trimmed A6 campaign id and skips blanks", () => {
+    expect(printoneCampaignIds({ PRINTONE_CAMPAIGN_A6: " cmp_a6 " })).toEqual({ a6: "cmp_a6" });
+    expect(printoneCampaignIds({ PRINTONE_CAMPAIGN_A6: " " })).toEqual({});
     expect(printoneCampaignIds({})).toEqual({});
   });
 });

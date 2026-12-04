@@ -69,6 +69,11 @@ it("lists eight annotated tools through Streamable HTTP within the schema budget
     expect(tools).toHaveLength(8);
     expect(tools.every(({ outputSchema }) => !!outputSchema)).toBe(true);
     expect(JSON.stringify(tools).length).toBeLessThan(28000);
+    type JsonSchema = { enum?: unknown[]; default?: unknown; properties?: Record<string, JsonSchema> };
+    const schemaOf = (name: string) => tools.find((tool) => tool.name === name)!.inputSchema as JsonSchema;
+    expect(schemaOf("prepare_postcard").properties?.card.properties?.format).toMatchObject({ enum: ["a6"], default: "a6" });
+    expect(schemaOf("quote_postcard").properties?.format.enum).toEqual(["a6"]);
+    expect(JSON.stringify(tools)).not.toMatch(/square/i);
     const app = await client.readResource({ uri: "ui://postcard-preview" });
     expect(app.contents[0]).toMatchObject({ mimeType: "text/html;profile=mcp-app", text: expect.stringContaining("ui/notifications/tool-result") });
   } finally { await client.close(); }
@@ -151,6 +156,8 @@ describe.skipIf(!hasDb)("shared REST and MCP errors", () => {
       field: "card.message", hint: "Shorten card.message to 600 characters or fewer" } },
     { args: { mode: "test", card, recipients: [{ ...recipients[0], message: "x".repeat(601) }] }, expected: { code: "message_too_long",
       field: "recipients.0.message", hint: "Shorten recipients.0.message to 600 characters or fewer" } },
+    { args: { mode: "test", card: { ...card, format: "square" }, recipients }, expected: { code: "validation_failed", field: "card.format",
+      message: "Only A6 (148×105 mm) postcards are offered.", hint: expect.stringContaining('set it to "a6"') } },
   ])("gives actionable guidance for invalid $expected.field", async ({ args, expected }) => {
     vi.stubEnv("IP_HASH_SALT", "agent-errors-fixture");
     const client = await connected();

@@ -50,7 +50,7 @@ export interface RenderSpec {
   purpose: "preview" | "print";
   /** "TEST" watermark on test-mode previews. */
   watermark?: "TEST";
-  /** Print geometry for purpose=print (provider product). Defaults from format: printone_a6 / printone_square. */
+  /** Print geometry for purpose=print (provider product). Defaults from format: printone_a6. */
   printProfile?: PrintProfile;
 }
 

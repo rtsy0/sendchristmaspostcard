@@ -52,10 +52,10 @@ export const nordicCalm: Design = {
   accent: C.spruce,
   svg({ width, height, bleedPx, greetingLang }) {
     const c = canvas(width, height, bleedPx);
-    const ground = by(c, { landscape: c.H * 0.8, portrait: c.H * 0.8, square: c.H * 0.8 });
-    const span = by(c, { landscape: c.W * 0.52, portrait: c.W * 0.7, square: c.W * 0.66 });
+    const ground = c.H * 0.8;
+    const span = by(c, { landscape: c.W * 0.52, portrait: c.W * 0.7 });
     const x0 = c.cx - span / 2;
-    const H = by(c, { landscape: 470, portrait: 560, square: 470 });
+    const H = by(c, { landscape: 470, portrait: 560 });
     const lineup: Array<[number, number, number, "solid" | "stripe" | "tier", string]> = [
       [0.0, 0.58, 0.2, "solid", C.sage],
       [0.17, 0.82, 0.22, "stripe", C.spruce],

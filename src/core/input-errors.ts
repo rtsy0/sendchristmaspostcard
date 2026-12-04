@@ -1,6 +1,6 @@
 import type { ZodIssue } from "zod";
 import { LIMITS } from "@/core/constants";
-import { AddressSchema } from "@/core/schemas";
+import { AddressSchema, FORMAT_ONLY_A6 } from "@/core/schemas";
 import { AppError } from "@/server/contracts";
 
 export function missingOrder() {
@@ -16,6 +16,11 @@ export function inputError(issue?: ZodIssue, message = "Invalid order input.") {
     return new AppError("validation_failed", guidance, { status: 400, field, hint: guidance });
   }
   if (field === "ref") return missingOrder();
+  if (field && /(^|\.)format$/.test(field) && issue?.code === "invalid_value") {
+    return new AppError("validation_failed", FORMAT_ONLY_A6, {
+      status: 400, field, hint: 'Omit format or set it to "a6". Use orientation ("landscape" or "portrait") to turn the card.',
+    });
+  }
   if (issue?.code === "too_big" && issue.origin === "string" && field && /^(card|recipients\.\d+)\.message$/.test(field)) {
     return new AppError("message_too_long", `The message exceeds ${LIMITS.maxMessageChars} characters.`, {
       status: 422, field, hint: `Shorten ${field} to ${LIMITS.maxMessageChars} characters or fewer`,

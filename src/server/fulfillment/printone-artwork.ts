@@ -10,7 +10,6 @@ import type { PrintOneFormat } from "./printone-types";
 /** print.one canvas per product, bleed (35 px = 3 mm) included. help.print.one/designs/specifications */
 export const PRINTONE_CANVAS: Record<Format, { format: PrintOneFormat; width: number; height: number }> = {
   a6: { format: "POSTCARD_A6", width: 1819, height: 1311 },
-  square: { format: "POSTCARD_SQ15", width: 1819, height: 1819 },
 };
 
 /** Largest file we serve: under Vercel's ~4.5 MB function response limit (print.one itself takes up to 10 MB). */

@@ -1,5 +1,5 @@
 /**
- * Dev tool: render every design (landscape, portrait, square) into one contact-sheet PNG.
+ * Dev tool: render every design (landscape, portrait) into one contact-sheet PNG.
  * Usage: npx tsx scripts/render-contact-sheet.ts <out.png> [lang] [ids,comma,separated]
  */
 import sharp, { type OverlayOptions } from "sharp";
@@ -21,7 +21,7 @@ async function main() {
   let y = pad;
   for (const d of list) {
     let x = pad;
-    for (const [format, orientation] of [["a6", "landscape"], ["a6", "portrait"], ["square", "landscape"]] as const) {
+    for (const [format, orientation] of [["a6", "landscape"], ["a6", "portrait"]] as const) {
       const front =
         d.kind === "frame"
           ? ({ type: "photo", image: photo, fit: "frame", frameDesignId: d.id, greetingLang: lang } as const)
@@ -33,14 +33,14 @@ async function main() {
     }
     tiles.push({
       input: Buffer.from(
-        `<svg xmlns="http://www.w3.org/2000/svg" width="${3 * cell}" height="${label}"><text x="0" y="24" font-family="sans-serif" font-size="22" fill="#222">${d.id} · ${d.name} (${lang})</text></svg>`,
+        `<svg xmlns="http://www.w3.org/2000/svg" width="${2 * cell}" height="${label}"><text x="0" y="24" font-family="sans-serif" font-size="22" fill="#222">${d.id} · ${d.name} (${lang})</text></svg>`,
       ),
       left: pad,
       top: y,
     });
     y += cell + label + pad;
   }
-  await sharp({ create: { width: 3 * cell + 4 * pad, height: y, channels: 3, background: "#d8d8d8" } })
+  await sharp({ create: { width: 2 * cell + 3 * pad, height: y, channels: 3, background: "#d8d8d8" } })
     .composite(tiles)
     .png()
     .toFile(out);
