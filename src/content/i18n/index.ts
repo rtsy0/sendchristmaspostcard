@@ -1,0 +1,11 @@
+import cs from "./cs";
+import da from "./da";
+import de from "./de";
+import es from "./es";
+import fr from "./fr";
+import it from "./it";
+import nl from "./nl";
+import pl from "./pl";
+import pt from "./pt";
+import sv from "./sv";
+export const localizedCopy = { cs, da, de, es, fr, it, nl, pl, pt, sv };

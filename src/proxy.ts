@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
+import { languageForPath } from "@/content/i18n/routes";
 import { getMarkdownPage, MARKDOWN_PAGES } from "@/server/seo/content";
 import { markdownResponse } from "@/server/seo/responses";
 import { DISCOVERY_PATHS as PATHS } from "@/server/seo/site";
@@ -71,6 +72,7 @@ export function proxy(request: NextRequest) {
   } else if (nonce) {
     const headers = new Headers(request.headers);
     headers.set("x-nonce", nonce);
+    headers.set("x-site-lang", languageForPath(pathname));
     headers.set("Content-Security-Policy", csp);
     response = NextResponse.next({ request: { headers } });
   } else {
