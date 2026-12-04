@@ -18,16 +18,16 @@ export const ORDER_EVENTS = [
 export type OrderEvent = (typeof ORDER_EVENTS)[number];
 
 const TRANSITIONS: Record<OrderStatus, Partial<Record<OrderEvent, OrderStatus>>> = {
-  awaiting_payment: { paid: "paid", cancel: "cancelled", expire: "expired" },
-  paid: { hold: "held_for_review", submitted: "submitted", cancel: "cancelled", fail: "failed" },
-  held_for_review: { approve: "paid", reject: "refunded", cancel: "cancelled" },
+  awaiting_payment: { refund: "refunded", paid: "paid", cancel: "cancelled", expire: "expired" },
+  paid: { refund: "refunded", hold: "held_for_review", submitted: "submitted", cancel: "cancelled", fail: "failed" },
+  held_for_review: { refund: "refunded", approve: "paid", reject: "refunded", cancel: "cancelled" },
   submitted: { printed: "printed", mailed: "mailed", fail: "failed", refund: "refunded" },
-  printed: { mailed: "mailed" },
+  printed: { refund: "refunded", mailed: "mailed" },
   cancelled: { refund: "refunded" },
   failed: { refund: "refunded", submitted: "submitted" },
-  mailed: {},
+  mailed: { refund: "refunded" },
   refunded: {},
-  expired: {},
+  expired: { refund: "refunded" },
 };
 
 export function canTransition(from: OrderStatus, event: OrderEvent): boolean {

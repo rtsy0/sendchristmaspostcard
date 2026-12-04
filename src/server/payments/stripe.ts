@@ -7,9 +7,12 @@ import { AppError } from "@/server/contracts";
 export type CreatedCheckout = { id: string; url: string; expiresAt: Date };
 export type CheckoutState = { status: Stripe.Checkout.Session.Status | null };
 
+export type ChargeRefund = { amount: number; full: boolean };
+
 export interface OrderPayments {
   createCheckout(mode: Mode, input: { ref: string; quote: Quote; buyerEmail: string | null; expiresAt: Date }, key: string): Promise<CreatedCheckout>;
   readCheckout(mode: Mode, id: string): Promise<CheckoutState>;
+  readChargeRefund(mode: Mode, paymentIntentId: string): Promise<ChargeRefund>;
   expireCheckout(mode: Mode, id: string): Promise<void>;
   refund(mode: Mode, paymentIntentId: string, key: string, amount?: number): Promise<void>;
 }
@@ -108,6 +111,16 @@ export const stripePayments: OrderPayments = {
     const stripe = stripeFor(mode);
     try {
       return { status: (await stripe.checkout.sessions.retrieve(id)).status };
+    } catch {
+      throw paymentError();
+    }
+  },
+  async readChargeRefund(mode, id) {
+    const stripe = stripeFor(mode);
+    try {
+      const { latest_charge: charge } = await stripe.paymentIntents.retrieve(id, { expand: ["latest_charge"] });
+      if (!charge || typeof charge === "string") throw paymentError();
+      return { amount: charge.amount_refunded, full: charge.refunded };
     } catch {
       throw paymentError();
     }

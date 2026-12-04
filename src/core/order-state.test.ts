@@ -4,6 +4,12 @@ import { ORDER_EVENTS, canTransition, transition, type OrderEvent } from "./orde
 import { AppError } from "@/server/contracts";
 
 const LEGAL: Array<[OrderStatus, OrderEvent, OrderStatus]> = [
+  ["expired", "refund", "refunded"],
+  ["mailed", "refund", "refunded"],
+  ["printed", "refund", "refunded"],
+  ["held_for_review", "refund", "refunded"],
+  ["paid", "refund", "refunded"],
+  ["awaiting_payment", "refund", "refunded"],
   ["awaiting_payment", "paid", "paid"],
   ["awaiting_payment", "cancel", "cancelled"],
   ["awaiting_payment", "expire", "expired"],
@@ -64,9 +70,7 @@ describe("transition", () => {
     }
   });
 
-  it("terminal states accept nothing", () => {
-    for (const from of ["mailed", "refunded", "expired"] as const) {
-      for (const event of ORDER_EVENTS) expect(canTransition(from, event)).toBe(false);
-    }
+  it("a refunded order cannot transition", () => {
+    for (const event of ORDER_EVENTS) expect(canTransition("refunded", event)).toBe(false);
   });
 });

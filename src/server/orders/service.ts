@@ -20,6 +20,7 @@ import { ipHash } from "@/server/security/ip";
 import { blobStore, newBlobKey } from "@/server/storage/blob";
 import { getUpload } from "@/server/uploads/service";
 import { acceptsTrackingStatus, advanceOrderStatus, createFulfilmentWorker, type ProviderForOrder } from "./fulfil";
+import { markFullyRefunded, readChargeRefund, recordChargeRefund } from "./refunds";
 import { findDraftRef, findPreview, findProviderRecipient, insertOrder, missingOrder, readOrder, withOrderOperation, type OrderOperation, type OrderRecord } from "./repo";
 import { runOrderSweep } from "./sweep";
 import { orderView, previewUrl } from "./views";
@@ -310,6 +311,7 @@ export function createOrderService({
 
   async function refundWhole(op: OrderOperation, paymentIntentId = op.order.stripePaymentIntentId) {
     if (!paymentIntentId) throw new AppError("payment_provider_error", "Payment reference is missing.", { status: 502 });
+    await op.update({ stripeRefundRequestedIntentId: paymentIntentId });
     await op.renew();
     await payments.refund(op.order.mode, paymentIntentId, `scp-full-refund-${op.order.id}-${paymentIntentId}`);
   }
@@ -385,11 +387,12 @@ export function createOrderService({
       const charge = event.data.object;
       const ref = charge.metadata?.ref;
       const intent = typeof charge.payment_intent === "string" ? charge.payment_intent : charge.payment_intent?.id;
-      if (!ref || !intent || !charge.refunded || !await readOrder(ref)) return;
-      await withOrderOperation(ref, async ({ order, update }) => {
-        if (order.mode === mode && order.stripePaymentIntentId === intent && order.status !== "refunded") {
-          await update({ status: "refunded" });
-        }
+      if (!ref || !intent || (!charge.refunded && !charge.amount_refunded) || !await readOrder(ref)) return;
+      await withOrderOperation(ref, async (op) => {
+        const { order } = op;
+        if (order.mode !== mode || (order.stripePaymentIntentId && order.stripePaymentIntentId !== intent)) return;
+        const refund = await recordChargeRefund(op, intent, { full: charge.refunded, amount: charge.amount_refunded ?? 0 });
+        if (refund.full && order.stripePaymentIntentId === intent) await markFullyRefunded(op, intent);
       });
       return;
     }
@@ -409,16 +412,22 @@ export function createOrderService({
       }
       const intent = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id;
       if (session.payment_status !== "paid" || !intent) return;
+      if (order.stripePaymentIntentId && order.stripePaymentIntentId !== intent) return;
+      const refund = await readChargeRefund(op, payments, intent);
+      if (refund.full) {
+        await markFullyRefunded(op, intent);
+        return;
+      }
       if (session.currency !== order.currency.toLowerCase() || session.amount_total !== order.totalAmount) {
         if (order.status === "refunded") return;
         await refundWhole(op, intent);
-        await op.update({ stripePaymentIntentId: intent, status: "refunded" });
+        await markFullyRefunded(op, intent);
         await op.event("payment_amount_mismatch");
         return;
       }
       if (order.status === "cancelled" || order.status === "expired") {
         await refundWhole(op, intent);
-        await op.update({ stripePaymentIntentId: intent, status: "refunded" });
+        await markFullyRefunded(op, intent);
         return;
       }
       await paid(op, intent);

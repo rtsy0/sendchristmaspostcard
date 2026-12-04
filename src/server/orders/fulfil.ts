@@ -6,6 +6,7 @@ import type { RecipientRow } from "@/server/db/schema";
 import type { OrderPayments } from "@/server/payments/stripe";
 import { renderer } from "@/server/render";
 import { newBlobKey } from "@/server/storage/blob";
+import { markFullyRefunded, readChargeRefund } from "./refunds";
 import type { OrderOperation, OrderRecord } from "./repo";
 
 // Stop short of the providers' 24-hour idempotency window, including slow attempts.
@@ -56,13 +57,16 @@ export function createFulfilmentWorker({ storage, payments, moderation, provider
   async function refundRecipient(op: OrderOperation, item: RecipientRow) {
     const { order } = op;
     if (!order.stripePaymentIntentId) throw new AppError("payment_provider_error", "Payment reference is missing.", { status: 502 });
+    if (item.refundedAt) return;
     await op.renew();
     await payments.refund(order.mode, order.stripePaymentIntentId, `scp-item-refund-${order.id}-${item.index}`, item.unitAmount);
+    await op.updateRecipient(item.index, { refundedAt: now() });
   }
 
   async function submitPaid(op: OrderOperation) {
     const { order, update, renew } = op;
-    if (order.status !== "paid") return;
+    const intent = order.stripePaymentIntentId;
+    if (order.status !== "paid" || !intent || order.stripeRefundRequestedIntentId === intent) return;
     let front: ResolvedFront;
     if (order.card.front.type === "photo") {
       if (!order.photoKey) throw new AppError("fulfilment_error", "The prepared photo is unavailable.", { status: 503, retryable: true });
@@ -115,6 +119,13 @@ export function createFulfilmentWorker({ storage, payments, moderation, provider
           backKey = stored.key;
           await op.updateRecipient(item.index, { backPrintKey: backKey });
         }
+        const refund = await readChargeRefund(op, payments, intent);
+        if (refund.full) {
+          await markFullyRefunded(op, intent);
+          return;
+        }
+        const allocatedRefund = order.recipients.reduce((total, recipient) => total + (recipient.refundedAt ? recipient.unitAmount : 0), 0);
+        if (refund.amount > allocatedRefund) return;
         if (!item.submitStartedAt) await op.updateRecipient(item.index, { provider: adapter.name, submitStartedAt: now() });
         await renew();
         const [accepted] = await adapter.submit({

@@ -38,6 +38,7 @@ function setup() {
       id: `cs_test_${randomUUID()}`, url: "https://checkout.stripe.com/c/pay/cs_test_example", expiresAt: new Date(Date.now() + 3_600_000),
     })),
     readCheckout: vi.fn<OrderPayments["readCheckout"]>().mockResolvedValue({ status: "open" }),
+    readChargeRefund: vi.fn().mockResolvedValue({ full: false, amount: 0 }),
     expireCheckout: vi.fn(),
     refund: vi.fn(),
   };
@@ -54,17 +55,25 @@ function setup() {
   const service = createOrderService({
     payments, storage, moderation: createModerator(), provider: () => provider, now: () => new Date(Date.now() + clock.offset),
   });
+  function sign(event: object) {
+    const body = JSON.stringify(event);
+    const signature = new Stripe("sk_test_fixture").webhooks.generateTestHeaderString({ payload: body, secret: WEBHOOK_SECRET });
+    return { body, signature };
+  }
   function signPaid(ref: string, id: string, type = "checkout.session.completed") {
-    const body = JSON.stringify({
+    return sign({
       type, livemode: false, data: { object: {
         id, object: "checkout.session", client_reference_id: ref, metadata: { ref, mode: "test" },
         payment_status: "paid", payment_intent: "pi_signed_fixture", currency: "eur", amount_total: 650,
       } },
     });
-    const signature = new Stripe("sk_test_fixture").webhooks.generateTestHeaderString({ payload: body, secret: WEBHOOK_SECRET });
-    return { body, signature };
   }
-  return { service, ctx, payments, provider, signPaid, storage, clock };
+  function signRefund(ref: string) {
+    return sign({ livemode: false, type: "charge.refunded", data: { object: {
+      metadata: { ref }, payment_intent: "pi_signed_fixture", refunded: true, amount_refunded: 650,
+    } } });
+  }
+  return { service, ctx, payments, provider, signPaid, signRefund, storage, clock };
 }
 
 describe.skipIf(!hasDb)("orders with Postgres and sandbox payments", () => {
@@ -132,6 +141,32 @@ describe.skipIf(!hasDb)("orders with Postgres and sandbox payments", () => {
     expect(await service.getOrderView(order.ref)).toMatchObject({ status: "submitted" });
     expect(provider.submit).toHaveBeenCalledTimes(2);
     await expect(service.createCheckout(order.ref, ctx)).rejects.toMatchObject({ code: "order_not_payable" });
+  });
+
+  it("remembers a refund webhook received before its payment webhook", async () => {
+    const { service, ctx, payments, provider, signPaid, signRefund } = setup();
+    const { order } = await service.prepareOrder(input, ctx);
+    refs.push(order.ref);
+    const { id } = await payments.createCheckout.mock.results[0].value;
+    const refund = signRefund(order.ref);
+    await service.handleStripeEvent("test", refund.body, refund.signature);
+    const payment = signPaid(order.ref, id);
+    await service.handleStripeEvent("test", payment.body, payment.signature);
+    expect(await service.getOrderView(order.ref)).toMatchObject({ status: "refunded" });
+    expect(provider.submit).not.toHaveBeenCalled();
+  });
+
+  it.each(["when applying payment", "before dispatch"])("checks the latest Stripe charge for refunds %s", async (when) => {
+    const { service, ctx, payments, provider, signPaid } = setup();
+    const { order } = await service.prepareOrder(input, ctx);
+    refs.push(order.ref);
+    const { id } = await payments.createCheckout.mock.results[0].value;
+    if (when === "before dispatch") payments.readChargeRefund.mockResolvedValueOnce({ full: false, amount: 0 });
+    payments.readChargeRefund.mockResolvedValue({ full: true, amount: 650 });
+    const payment = signPaid(order.ref, id);
+    await service.handleStripeEvent("test", payment.body, payment.signature);
+    expect(await service.getOrderView(order.ref)).toMatchObject({ status: "refunded" });
+    expect(provider.submit).not.toHaveBeenCalled();
   });
 
   it("refunds a late payment without submitting a cancelled order", async () => {
