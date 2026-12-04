@@ -126,7 +126,7 @@ export const PRINT_RUN_TZ = "Europe/Amsterdam";
  */
 export const PRINT_SPECS: Record<Format, { trimMm: [number, number]; bleedMm: number; dpi: number }> = {
   a6: { trimMm: [148, 105], bleedMm: 3, dpi: 300 },
-  square: { trimMm: [150, 150], bleedMm: 3, dpi: 300 },
+  square: { trimMm: [148, 148], bleedMm: 3, dpi: 300 },
 };
 
 export function printPixelSize(format: Format, orientation: Orientation): { width: number; height: number } {
@@ -161,3 +161,54 @@ export const RECIPIENT_STATUSES = [
   "failed",
 ] as const;
 export type RecipientStatus = (typeof RECIPIENT_STATUSES)[number];
+
+/* ------------------------------------------------------------------------------------------------
+ * Multi-provider routing (owner decision 2026-12-03 23:00 UTC): US → Lob, GB → Stannp, rest → print.one.
+ * A route is used only when that provider is configured for the mode; otherwise print.one handles it.
+ * ---------------------------------------------------------------------------------------------- */
+
+export const PROVIDERS = ["printone", "lob", "stannp"] as const;
+export type ProviderName = (typeof PROVIDERS)[number];
+
+/** Local routes. Square cards always go to print.one (Lob/Stannp have no square postcard). */
+export const LOCAL_ROUTES: Array<{ countries: readonly string[]; provider: Exclude<ProviderName, "printone">; formats: readonly Format[] }> = [
+  { countries: ["US"], provider: "lob", formats: ["a6"] },
+  { countries: ["GB"], provider: "stannp", formats: ["a6"] },
+];
+
+/**
+ * Cutoffs when a local route is active (override CUTOFF_RULES for those countries).
+ * VERIFY: Lob holiday production + USPS First-Class 2026 dates; Stannp + Royal Mail 2026 last posting dates.
+ */
+export const LOCAL_CUTOFF_RULES: Record<Exclude<ProviderName, "printone">, Array<{ countries: readonly string[]; orderBy: string; deliveryDays: [number, number] }>> = {
+  lob: [{ countries: ["US"], orderBy: "2026-12-14", deliveryDays: [3, 5] }],
+  stannp: [{ countries: ["GB"], orderBy: "2026-12-18", deliveryDays: [1, 3] }],
+};
+
+/** Print profiles = exact artwork geometry per provider product. Customer-facing format stays a6/square. */
+export const PRINT_PROFILES = {
+  printone_a6: { provider: "printone", trimMm: [148, 105], bleedMm: 3, dpi: 300 },
+  printone_square: { provider: "printone", trimMm: [148, 148], bleedMm: 3, dpi: 300 },
+  lob_4x6: { provider: "lob", trimMm: [152.4, 101.6], bleedMm: 3.175, dpi: 300 }, // 4x6 in + 0.125 in bleed
+  stannp_a6: { provider: "stannp", trimMm: [148, 105], bleedMm: 3, dpi: 300 },
+} as const satisfies Record<string, { provider: ProviderName; trimMm: readonly [number, number]; bleedMm: number; dpi: number }>;
+export type PrintProfile = keyof typeof PRINT_PROFILES;
+
+export function printProfileFor(provider: ProviderName, format: Format): PrintProfile {
+  if (provider === "lob") return "lob_4x6";
+  if (provider === "stannp") return "stannp_a6";
+  return format === "square" ? "printone_square" : "printone_a6";
+}
+
+export function profilePixelSize(profile: PrintProfile, orientation: Orientation): { width: number; height: number } {
+  const s = PRINT_PROFILES[profile];
+  const [w, h] = s.trimMm.map((mm) => Math.round(((mm + 2 * s.bleedMm) / 25.4) * s.dpi)) as [number, number];
+  if (w === h) return { width: w, height: h };
+  return orientation === "landscape" ? { width: w, height: h } : { width: h, height: w };
+}
+
+/** Assumed local-route costs in EUR cents (excl. VAT) for margin checks. VERIFY on signup. */
+export const LOCAL_FULFILMENT_COST_EUR_CENTS: Record<Exclude<ProviderName, "printone">, number> = {
+  lob: 110, // ~$1.20 4x6 First-Class incl. postage
+  stannp: 145, // ~£1.24 A6 1st class incl. postage
+};

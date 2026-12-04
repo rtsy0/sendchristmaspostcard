@@ -3,6 +3,8 @@
  * Owned by the coordinator — change only with a ledger ruling.
  */
 import type {
+  PrintProfile,
+  ProviderName,
   Currency,
   FontId,
   Format,
@@ -48,6 +50,8 @@ export interface RenderSpec {
   purpose: "preview" | "print";
   /** "TEST" watermark on test-mode previews. */
   watermark?: "TEST";
+  /** Print geometry for purpose=print (provider product). Defaults from format: printone_a6 / printone_square. */
+  printProfile?: PrintProfile;
 }
 
 export interface Renderer {
@@ -111,13 +115,16 @@ export interface FulfilmentOrder {
   mode: Mode;
   format: Format;
   orientation: Orientation;
+  /** Artwork geometry the item PNGs were rendered at (must match the provider). */
+  printProfile: PrintProfile;
   items: FulfilmentItem[];
 }
 
 export type ProviderItemStatus = { recipientIndex: number; providerOrderId: string; status: RecipientStatus; raw?: string };
 
 export interface FulfilmentProvider {
-  readonly name: "printone" | "mock";
+  /** "mock" stands in for any provider in test mode when that provider has no test key. */
+  readonly name: ProviderName | "mock";
   /** Idempotent on (ref, recipientIndex): re-submitting returns existing provider ids. */
   submit(order: FulfilmentOrder): Promise<ProviderItemStatus[]>;
   cancel(providerOrderId: string): Promise<{ cancelled: boolean }>;
@@ -153,6 +160,9 @@ export interface StoredRecipient {
   zone: Zone;
   unitAmount: number;
   status: RecipientStatus;
+  /** Routed fulfilment provider (set at prepare time via routeFor). */
+  provider: ProviderName | "mock" | null;
+  printProfile: PrintProfile | null;
   providerOrderId: string | null;
   backPreviewKey: string | null;
   backPrintKey: string | null;
