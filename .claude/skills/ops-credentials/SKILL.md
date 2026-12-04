@@ -30,6 +30,8 @@ Check the folder at any time (values never print):
 | `mcp-registry-key.pem` | Ed25519 key proving the domain to the MCP Registry | none (see `agent-surfaces` skill) |
 | `mcp-registry-auth.txt` | Matching public proof line `v=MCPv1; k=ed25519; p=…` | `MCP_REGISTRY_AUTH` |
 | `agentmail_api_key` | AgentMail API (agent inbox); the app does not use it | none |
+| `ora_ingest_key` | ora Agent Front key (`ora_sk_`, scopes `agent-front:write`, `agent-front:serve`) | `ORA_INGEST_KEY` |
+| `ora_salt` | Daily visitor pseudonymization salt for ora Agent Front | `ORA_SALT` |
 
 Credentials that are **not** in the folder:
 - **Vercel-managed:** `DATABASE_URL` (+ `PG*`/`POSTGRES_*`, Neon integration), `BLOB_READ_WRITE_TOKEN`, `PRIVATE_READ_WRITE_TOKEN`. Reach them with a production env pull into a private temp file. `ops-deploy/scripts/migrate-prod.sh` shows the pattern.
@@ -56,7 +58,7 @@ DRY_RUN=1 .claude/skills/ops-credentials/scripts/vercel-env.sh set …          
 - **Types:**
   - `sensitive` is for secrets, production only. It can never be read back: `vercel env pull` returns a placeholder, so never use a pulled sensitive value.
   - `encrypted` is for secrets needed in preview or development too.
-  - `plain` is for flags (`LIVE_MODE_ENABLED`, `MPP_ENABLED`, `SITE_URL`, `PRINTONE_CAMPAIGN_A6`).
+  - `plain` is for flags (`LIVE_MODE_ENABLED`, `MPP_ENABLED`, `SITE_URL`, `PRINTONE_CAMPAIGN_A6`, `ORA_DOMAIN_ID`).
 - **An env change ships with the next deploy** (`ops-deploy` skill). Redeploy, then verify the behaviour that depends on it.
 - **The project link** is `.vercel/project.json` in the main checkout (`git worktree list | head -1`). It is gitignored, so T3 worktrees lack it, and the scripts read it from the main checkout. If it is missing, relink:
   `npx -y vercel@latest link --yes --project sendchristmaspostcard --scope send-christmas-postcard --token "$(cat ~/.config/xmas-postcards/vercel_token)"`.

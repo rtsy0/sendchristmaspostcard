@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
-import { NextResponse, type NextRequest } from "next/server";
+import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
+import { handleAgentFront } from "./agent-front";
 import { languageForPath, localizedPath, LOCALIZED_ROUTES } from "@/content/i18n/routes";
 import { getMarkdownPage, MARKDOWN_PAGES } from "@/server/seo/content";
 import { localizedMarkdown, localizedRouteFor, localizedTwinPath } from "@/server/seo/localized";
@@ -111,8 +112,37 @@ function withSecurityHeaders(response: Response, pathname: string, csp = "defaul
   return response;
 }
 
-export function proxy(request: NextRequest) {
+const PRIVATE_OR_INTERNAL_PREFIXES = [
+  "/admin",
+  "/o",
+  "/checkout",
+  "/api/v1/orders",
+  "/api/v1/previews",
+  "/api/v1/uploads",
+  "/api/fulfilment",
+  "/api/stripe",
+  "/api/cron",
+  "/_vercel",
+  "/_next",
+] as const;
+
+function isPrivateOrInternal(pathname: string) {
+  if (pathname === "/create/measure") return true;
+  return PRIVATE_OR_INTERNAL_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+}
+
+const fallbackEvent = {
+  waitUntil(promise: Promise<unknown>) {
+    void promise.catch(() => undefined);
+  },
+} as NextFetchEvent;
+
+export async function proxy(request: NextRequest, event?: NextFetchEvent) {
   const { pathname } = request.nextUrl;
+  if (!isPrivateOrInternal(pathname)) {
+    const answer = await handleAgentFront(request, event ?? fallbackEvent);
+    if (answer) return withSecurityHeaders(answer, pathname);
+  }
   const accept = request.headers.get("accept") ?? "";
   const isRead = request.method === "GET" || request.method === "HEAD";
   const unknown = isUnknownPage(pathname);
