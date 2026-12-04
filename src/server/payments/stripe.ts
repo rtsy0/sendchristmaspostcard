@@ -16,6 +16,28 @@ export type ChargeRefund = { amount: number; full: boolean };
 
 export type RefundableCharge = ChargeRefund & { balance: number };
 
+/** Stripe API version that accepts Shared Payment Tokens (machine payments preview). */
+export const SPT_API_VERSION = "2026-09-30.preview";
+
+export type MppPaymentIntent = { id: string; status: string; amount: number; currency: string };
+export type SharedTokenCharge = {
+  amount: number;
+  currency: string;
+  spt: string;
+  metadata: Record<string, string>;
+  receiptEmail?: string;
+  taxCalculation?: string;
+};
+export type SharedTokenTaxInput = { spt: string; currency: string; lines: { amount: number; reference: string }[] };
+
+/** A Shared Payment Token charge that failed. `charged: false` means Stripe certainly took no money. */
+export class SharedTokenChargeError extends Error {
+  constructor(message: string, public readonly charged: false | "unknown") {
+    super(message);
+    this.name = "SharedTokenChargeError";
+  }
+}
+
 export interface OrderPayments {
   createCheckout(mode: Mode, input: { ref: string; quote: Quote; buyerEmail: string | null; expiresAt: Date }, key: string): Promise<CreatedCheckout>;
   readCheckout(mode: Mode, id: string): Promise<CheckoutState>;
@@ -23,7 +45,21 @@ export interface OrderPayments {
   findRefund(mode: Mode, paymentIntentId: string, key: string): Promise<number | null>;
   expireCheckout(mode: Mode, id: string): Promise<void>;
   refund(mode: Mode, paymentIntentId: string, key: string, amount?: number): Promise<void>;
+  /** Charges a Shared Payment Token (MPP). Throws SharedTokenChargeError. `replayed` marks an idempotent replay of `key`. */
+  chargeSharedToken(mode: Mode, charge: SharedTokenCharge, key: string): Promise<MppPaymentIntent & { replayed: boolean }>;
+  /** A tax-inclusive Stripe Tax Calculation located by the token's card country, or null when none can be made. */
+  calculateSharedTokenTax(mode: Mode, input: SharedTokenTaxInput, key: string): Promise<string | null>;
+  /** A succeeded MPP PaymentIntent for the order created since `since`, found by listing (strongly consistent). */
+  findMppPayment(mode: Mode, ref: string, since: Date): Promise<MppPaymentIntent | null>;
 }
+
+/** PaymentIntent metadata that marks an MPP payment for an order. Charges inherit it, so refund webhooks find the order. */
+export function mppPaymentMetadata(ref: string, mode: Mode) {
+  return { ref, mode, payment_method: "mpp" };
+}
+
+const MPP_LOOKUP_MARGIN_S = 5 * 60;
+const MPP_LOOKUP_MAX = 1_000;
 
 const stripeClients = new Map<Mode, { key: string; stripe: Stripe }>();
 
@@ -40,7 +76,7 @@ export function ensureModeAvailable(mode: Mode): void {
   }
 }
 
-function stripeKey(mode: Mode) {
+export function stripeKey(mode: Mode) {
   const key = process.env[mode === "live" ? "STRIPE_LIVE_SECRET_KEY" : "STRIPE_TEST_SECRET_KEY"];
   return key && (key.startsWith(`sk_${mode}_`) || key.startsWith(`rk_${mode}_`)) ? key : undefined;
 }
@@ -181,6 +217,68 @@ export const stripePayments: OrderPayments = {
     } catch (error) {
       if (error instanceof AppError) throw error;
       throw paymentError(!(error instanceof Stripe.errors.StripeInvalidRequestError));
+    }
+  },
+  async chargeSharedToken(mode, charge, key) {
+    const stripe = stripeFor(mode);
+    // shared_payment_granted_token is a preview field the SDK types do not know yet.
+    const params = {
+      amount: charge.amount, currency: charge.currency, confirm: true,
+      payment_method_data: { shared_payment_granted_token: charge.spt },
+      metadata: charge.metadata,
+      ...(charge.receiptEmail && { receipt_email: charge.receiptEmail }),
+      ...(charge.taxCalculation && { hooks: { inputs: { tax: { calculation: charge.taxCalculation } } } }),
+    } as unknown as Stripe.PaymentIntentCreateParams;
+    try {
+      const intent = await stripe.paymentIntents.create(params, requestOptions({ idempotencyKey: key, apiVersion: SPT_API_VERSION }));
+      return {
+        id: intent.id, status: intent.status, amount: intent.amount_received || intent.amount, currency: intent.currency,
+        replayed: intent.lastResponse?.headers?.["idempotent-replayed"] === "true",
+      };
+    } catch (error) {
+      // Only errors where Stripe rejected the request itself prove that no money moved.
+      const refused = error instanceof Stripe.errors.StripeCardError || error instanceof Stripe.errors.StripeInvalidRequestError
+        || error instanceof Stripe.errors.StripeRateLimitError || error instanceof Stripe.errors.StripeAuthenticationError
+        || error instanceof Stripe.errors.StripePermissionError;
+      if (refused) throw new SharedTokenChargeError(error.message, false);
+      throw new SharedTokenChargeError("Stripe did not confirm the payment. Check the order status before paying again.", "unknown");
+    }
+  },
+  async calculateSharedTokenTax(mode, { spt, currency, lines }, key) {
+    const stripe = stripeFor(mode);
+    try {
+      const token = await stripe.rawRequest("GET", `/v1/shared_payment/granted_tokens/${encodeURIComponent(spt)}`, undefined,
+        requestOptions({ apiVersion: SPT_API_VERSION })) as { payment_method_details?: { card?: { country?: string | null } } };
+      const country = token.payment_method_details?.card?.country;
+      if (!country) return null;
+      const calculation = await stripe.tax.calculations.create({
+        currency,
+        line_items: lines.map((line) => ({ ...line, tax_behavior: "inclusive" })),
+        customer_details: { address: { country }, address_source: "billing" },
+      }, requestOptions({ idempotencyKey: key }));
+      return calculation.id;
+    } catch (error) {
+      console.warn("Stripe Tax calculation for a machine payment failed", {
+        type: error instanceof Stripe.errors.StripeError ? error.type : "unknown",
+      });
+      return null;
+    }
+  },
+  async findMppPayment(mode, ref, since) {
+    const stripe = stripeFor(mode);
+    try {
+      let seen = 0;
+      const created = { gte: Math.floor(since.getTime() / 1000) - MPP_LOOKUP_MARGIN_S };
+      for await (const intent of stripe.paymentIntents.list({ created, limit: 100 }, requestOptions())) {
+        if (intent.metadata?.ref === ref && intent.metadata.payment_method === "mpp" && intent.status === "succeeded") {
+          return { id: intent.id, status: intent.status, amount: intent.amount_received || intent.amount, currency: intent.currency };
+        }
+        if (++seen >= MPP_LOOKUP_MAX) throw paymentError();
+      }
+      return null;
+    } catch (error) {
+      if (error instanceof AppError) throw error;
+      throw paymentError();
     }
   },
 };

@@ -1,7 +1,7 @@
 import Stripe from "stripe";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { quote } from "@/core/pricing";
-import { stripeFor, stripePayments, verifyStripeEvent } from "./stripe";
+import { SharedTokenChargeError, SPT_API_VERSION, stripeFor, stripePayments, verifyStripeEvent } from "./stripe";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -79,4 +79,93 @@ it("names the seller on the Stripe Checkout page so it matches the imprint", asy
   expect(message).toContain("5273168534");
   expect(message).toContain("hello@sendchristmaspostcard.com");
   expect(message.length).toBeLessThanOrEqual(1200);
+});
+
+describe("Shared Payment Token charges (MPP)", () => {
+  const charge = { amount: 650, currency: "eur", spt: "spt_fixture", metadata: { ref: "scp_fixture", mode: "test", payment_method: "mpp" } };
+
+  it("charges the token with the documented preview request and our idempotency key", async () => {
+    vi.stubEnv("STRIPE_TEST_SECRET_KEY", "sk_test_fixture");
+    const create = vi.spyOn(stripeFor("test").paymentIntents, "create").mockResolvedValue({
+      id: "pi_fixture", status: "succeeded", amount: 650, amount_received: 650, currency: "eur", lastResponse: { headers: {} },
+    } as unknown as Stripe.Response<Stripe.PaymentIntent>);
+    await expect(stripePayments.chargeSharedToken("test", { ...charge, receiptEmail: "buyer@example.com", taxCalculation: "taxcalc_fixture" }, "scp-mpp-key"))
+      .resolves.toEqual({ id: "pi_fixture", status: "succeeded", amount: 650, currency: "eur", replayed: false });
+    expect(create).toHaveBeenCalledWith({
+      amount: 650, currency: "eur", confirm: true,
+      payment_method_data: { shared_payment_granted_token: "spt_fixture" },
+      metadata: charge.metadata, receipt_email: "buyer@example.com",
+      hooks: { inputs: { tax: { calculation: "taxcalc_fixture" } } },
+    }, expect.objectContaining({ idempotencyKey: "scp-mpp-key", apiVersion: SPT_API_VERSION }));
+  });
+
+  it("reports an idempotent replay", async () => {
+    vi.stubEnv("STRIPE_TEST_SECRET_KEY", "sk_test_fixture");
+    vi.spyOn(stripeFor("test").paymentIntents, "create").mockResolvedValue({
+      id: "pi_fixture", status: "succeeded", amount: 650, amount_received: 650, currency: "eur", lastResponse: { headers: { "idempotent-replayed": "true" } },
+    } as unknown as Stripe.Response<Stripe.PaymentIntent>);
+    await expect(stripePayments.chargeSharedToken("test", charge, "key")).resolves.toMatchObject({ replayed: true });
+  });
+
+  it.each([
+    ["a card decline", new Stripe.errors.StripeCardError({ message: "Your card was declined." }), false],
+    ["an exhausted token", new Stripe.errors.StripeInvalidRequestError({ message: "already in a deactivated state" }), false],
+    ["a lost connection", new Stripe.errors.StripeConnectionError({ message: "socket hang up" }), "unknown"],
+    ["an idempotency conflict", new Stripe.errors.StripeIdempotencyError({ message: "Keys for idempotent requests" }), "unknown"],
+    ["a Stripe outage", new Stripe.errors.StripeAPIError({ message: "internal" }), "unknown"],
+  ] as const)("classifies %s", async (_name, error, charged) => {
+    vi.stubEnv("STRIPE_TEST_SECRET_KEY", "sk_test_fixture");
+    vi.spyOn(stripeFor("test").paymentIntents, "create").mockRejectedValue(error);
+    const result = stripePayments.chargeSharedToken("test", charge, "key");
+    await expect(result).rejects.toBeInstanceOf(SharedTokenChargeError);
+    await expect(result).rejects.toMatchObject({ charged });
+  });
+
+  it("calculates tax-inclusive VAT at the token's card country", async () => {
+    vi.stubEnv("STRIPE_TEST_SECRET_KEY", "sk_test_fixture");
+    const stripe = stripeFor("test");
+    const raw = vi.spyOn(stripe, "rawRequest").mockResolvedValue({ payment_method_details: { card: { country: "DE" } } });
+    const calc = vi.spyOn(stripe.tax.calculations, "create").mockResolvedValue({ id: "taxcalc_fixture" } as Stripe.Response<Stripe.Tax.Calculation>);
+    const lines = [{ amount: 325, reference: "europe-1" }, { amount: 349, reference: "world-1" }];
+    await expect(stripePayments.calculateSharedTokenTax("test", { spt: "spt_fixture", currency: "eur", lines }, "tax-key")).resolves.toBe("taxcalc_fixture");
+    expect(raw).toHaveBeenCalledWith("GET", "/v1/shared_payment/granted_tokens/spt_fixture", undefined, expect.objectContaining({ apiVersion: SPT_API_VERSION }));
+    expect(calc).toHaveBeenCalledWith({
+      currency: "eur",
+      line_items: lines.map((line) => ({ ...line, tax_behavior: "inclusive" })),
+      customer_details: { address: { country: "DE" }, address_source: "billing" },
+    }, expect.objectContaining({ idempotencyKey: "tax-key" }));
+  });
+
+  it.each([
+    ["no card country", { payment_method_details: { card: {} } }, undefined],
+    ["a country that needs a postal code", { payment_method_details: { card: { country: "US" } } },
+      new Stripe.errors.StripeInvalidRequestError({ message: "For addresses with country=US, you must provide `postal_code`." })],
+  ])("returns no calculation for %s", async (_name, token, refusal) => {
+    vi.stubEnv("STRIPE_TEST_SECRET_KEY", "sk_test_fixture");
+    const stripe = stripeFor("test");
+    vi.spyOn(stripe, "rawRequest").mockResolvedValue(token);
+    const calc = vi.spyOn(stripe.tax.calculations, "create");
+    if (refusal) calc.mockRejectedValue(refusal);
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    await expect(stripePayments.calculateSharedTokenTax("test", { spt: "spt_fixture", currency: "eur", lines: [{ amount: 325, reference: "europe-1" }] }, "k"))
+      .resolves.toBeNull();
+    if (!refusal) expect(calc).not.toHaveBeenCalled();
+  });
+
+  it("finds the order's succeeded MPP payment by listing recent PaymentIntents", async () => {
+    vi.stubEnv("STRIPE_TEST_SECRET_KEY", "sk_test_fixture");
+    const ref = "scp_test_" + "2".repeat(32);
+    const intents = [
+      { id: "pi_checkout", status: "succeeded", amount: 650, currency: "eur", metadata: { ref, mode: "test" } },
+      { id: "pi_other", status: "succeeded", amount: 650, currency: "eur", metadata: { ref: "scp_test_other", mode: "test", payment_method: "mpp" } },
+      { id: "pi_declined", status: "requires_payment_method", amount: 650, currency: "eur", metadata: { ref, mode: "test", payment_method: "mpp" } },
+      { id: "pi_mpp", status: "succeeded", amount: 650, amount_received: 650, currency: "eur", metadata: { ref, mode: "test", payment_method: "mpp" } },
+    ];
+    const list = vi.spyOn(stripeFor("test").paymentIntents, "list").mockReturnValue({
+      async *[Symbol.asyncIterator]() { yield* intents; },
+    } as unknown as Stripe.ApiListPromise<Stripe.PaymentIntent>);
+    const since = new Date("2026-12-04T12:00:00.750Z");
+    await expect(stripePayments.findMppPayment("test", ref, since)).resolves.toEqual({ id: "pi_mpp", status: "succeeded", amount: 650, currency: "eur" });
+    expect(list).toHaveBeenCalledWith({ created: { gte: Date.UTC(2026, 11, 4, 12) / 1000 - 300 }, limit: 100 }, expect.anything());
+  });
 });
