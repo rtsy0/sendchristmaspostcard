@@ -77,8 +77,8 @@ describe("discovery routes", () => {
     expect(privacy).toMatch(/\*\*OpenAI\*\*.*message text, the from line and any photo.*never sends recipient names or addresses/i);
     expect(privacy).toContain(`${OWNER.legalName}, registered in Poland's business register (CEIDG), tax ID (NIP) ${OWNER.nip}`);
     expect(privacy).not.toContain("[[OWNER");
-    expect(privacy).toMatch(/\*\*Vercel\*\*.*cookie-free visit statistics/i);
-    expect(privacy).toMatch(/Vercel Web Analytics.*without cookies.*aggregated totals/i);
+    expect(privacy).toMatch(/\*\*Vercel\*\*.*hosting, file storage and visit statistics/i);
+    expect(privacy).toMatch(/Vercel Web Analytics.*without third-party cookies.*aggregated totals/i);
   });
 
   it("publishes the REST and MCP entry points and test checkout card", async () => {
