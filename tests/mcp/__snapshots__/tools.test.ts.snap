@@ -11,7 +11,7 @@ exports[`lists seven annotated tools through Streamable HTTP within the schema b
     "name": "upload_photo",
   },
   {
-    "description": "Use before preparing, or whenever the user asks about price or timing. Takes one country per card and a currency; returns per-card prices (VAT and postage included), the total, order-by dates and whether each card will likely arrive before Christmas. Charges nothing.",
+    "description": "Use before preparing, or whenever the user asks about price or timing. Takes one country per card; returns per-card prices (VAT and postage included), the total, order-by dates and whether each card will likely arrive before Christmas. The currency follows the destinations: USD if every card goes to the US, GBP if every card goes to the UK, otherwise EUR. Never ask the user to choose a currency. Charges nothing.",
     "name": "quote_postcard",
   },
   {

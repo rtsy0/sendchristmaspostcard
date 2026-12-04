@@ -29,7 +29,9 @@ test("registers WebMCP tools and routes a quote through the same HTTP API", asyn
     Object.defineProperty(document, "modelContext", { value: { registerTool(tool: BrowserTool) { tools.set(tool.name, tool); } } });
   });
   await page.route("**/api/v1/quotes", async (route) => {
-    expect(route.request().postDataJSON()).toMatchObject({ countries: ["DE"], currency: "EUR" });
+    const body = route.request().postDataJSON();
+    expect(body).toMatchObject({ countries: ["DE"] });
+    expect(body).not.toHaveProperty("currency");
     await route.fulfill({ json: { total: { currency: "EUR", amount: 325 } } });
   });
   await page.goto("/");
