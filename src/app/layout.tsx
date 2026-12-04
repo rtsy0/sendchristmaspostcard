@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Familjen_Grotesk, Gloock } from "next/font/google";
 import { headers } from "next/headers";
 import { JsonLd } from "@/components/JsonLd";
+import { SiteAnalytics } from "@/components/SiteAnalytics";
 import { LangSchema } from "@/core/schemas";
 import { BRAND } from "@/core/constants";
 import { FROM_PRICE } from "@/lib/display";
@@ -49,6 +50,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         <JsonLd data={organizationJsonLd()} nonce={nonce} />
         <JsonLd data={websiteJsonLd()} nonce={nonce} />
         {children}
+        <SiteAnalytics />
       </body>
     </html>
   );

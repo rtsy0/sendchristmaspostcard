@@ -55,6 +55,23 @@ describe("discovery proxy", () => {
     },
   );
 
+  it.each([
+    ["GET", "/_vercel/insights/script.js"],
+    ["POST", "/_vercel/insights/view"],
+    ["POST", "/_vercel/insights/event"],
+  ])("lets Vercel Web Analytics %s %s through", (method, path) => {
+    const response = proxy(new NextRequest(origin + path, { method, headers: { Accept: "*/*" } }));
+    expect(response.headers.get("x-middleware-next")).toBe("1");
+  });
+
+  it("lets pages load the same-origin analytics script and send its beacons", () => {
+    const csp = proxy(new NextRequest(origin + "/pricing", { headers: { Accept: "text/html" } })).headers.get("content-security-policy") ?? "";
+    const directive = (name: string) => csp.split("; ").find((part) => part.startsWith(`${name} `)) ?? "";
+    expect(directive("script-src")).toContain("'self'");
+    expect(directive("script-src")).not.toContain("'strict-dynamic'");
+    expect(directive("connect-src")).toContain("'self'");
+  });
+
   it("lets the print partner reach signed print-file URLs", () => {
     const path = `/api/fulfilment/files/a6.live.${"a".repeat(32)}.1799999999.${"s".repeat(43)}/scp-${"1".repeat(24)}-0-back-${"2".repeat(12)}.png`;
     expect(isUnknownPage(path)).toBe(false);
