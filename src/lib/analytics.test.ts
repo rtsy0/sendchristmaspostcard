@@ -30,6 +30,14 @@ describe("redactAnalyticsEvent", () => {
       .toEqual(view("/create?utm_source=newsletter&utm_campaign=xmas"));
   });
 
+  it("keeps a short ?ref= referral tag, but not free text in it", () => {
+    expect(redactAnalyticsEvent(view("/?ref=producthunt&session_id=cs_live_x"))).toEqual(view("/?ref=producthunt"));
+    expect(redactAnalyticsEvent(view("/?ref=mcp-servers.org_2"))).toEqual(view("/?ref=mcp-servers.org_2"));
+    expect(redactAnalyticsEvent(view("/?ref=jane%40example.com"))).toEqual(view("/"));
+    expect(redactAnalyticsEvent(view("/?ref=Jane%20Doe"))).toEqual(view("/"));
+    expect(redactAnalyticsEvent(view(`/?ref=${"a".repeat(41)}`))).toEqual(view("/"));
+  });
+
   it("drops admin pages entirely", () => {
     expect(redactAnalyticsEvent(view("/admin?status=held_for_review"))).toBeNull();
     expect(redactAnalyticsEvent(view("/admin/orders"))).toBeNull();
