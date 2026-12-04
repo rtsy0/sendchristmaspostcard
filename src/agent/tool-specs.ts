@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CURRENCY_RULE } from "@/core/currency";
 import { addressLineError, addressRequirementError, inputError } from "@/core/input-errors";
 import { CheckoutLinkSchema, DesignsResultSchema, OrderViewSchema, PrepareInputSchema, PreparedOrderSchema, QuoteInputSchema, QuoteSchema, UploadInputSchema, UploadResultSchema } from "@/core/schemas";
 
@@ -19,12 +20,13 @@ export const TOOL_SPECS = {
     inputSchema: UploadInputSchema.extend({ idempotencyKey }), outputSchema: UploadResultSchema, annotations: { ...Writes, openWorldHint: true }, method: "POST", path: "/api/v1/uploads",
   },
   quote_postcard: {
-    title: "Quote a postcard order", description: "Use before preparing, or whenever the user asks about price or timing. Takes one country per card and a currency; returns per-card prices (VAT and postage included), the total, order-by dates and whether each card will likely arrive before Christmas. Charges nothing.",
-    inputSchema: QuoteInputSchema, outputSchema: QuoteSchema, annotations: ReadOnly, method: "POST", path: "/api/v1/quotes",
+    title: "Quote a postcard order", description: `Use before preparing, or whenever the user asks about price or timing. Takes one country per card; returns per-card prices (VAT and postage included), the total, order-by dates and whether each card will likely arrive before Christmas. ${CURRENCY_RULE} Never ask the user to choose a currency. Charges nothing.`,
+    // The deprecated, ignored currency field is accepted by REST only; tools do not offer it (parsing strips it).
+    inputSchema: QuoteInputSchema.omit({ currency: true }), outputSchema: QuoteSchema, annotations: ReadOnly, method: "POST", path: "/api/v1/quotes",
   },
   prepare_postcard: {
     title: "Prepare a postcard order", description: "Use once the design or photo, message, recipient addresses and mode are confirmed with the user. Returns the private order ref, front and per-recipient back previews, the locked quote, and a Send Christmas Postcard checkoutUrl that redirects to Stripe. Charges and mails nothing until the user pays.",
-    inputSchema: PrepareInputSchema.extend({ idempotencyKey }), outputSchema: PreparedOrderSchema, annotations: Writes, method: "POST", path: "/api/v1/orders",
+    inputSchema: PrepareInputSchema.omit({ currency: true }).extend({ idempotencyKey }), outputSchema: PreparedOrderSchema, annotations: Writes, method: "POST", path: "/api/v1/orders",
   },
   get_checkout_link: {
     title: "Get a checkout link", description: "Use when the checkout link expired or was lost and the order still awaits payment. Returns a Send Christmas Postcard checkoutUrl and its expiry. The link redirects the user to Stripe to pay.",

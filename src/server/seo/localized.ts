@@ -1,9 +1,8 @@
 /** Markdown twins of the localized landing pages (/pl/kartki-swiateczne.md and Accept: text/markdown). */
 import { localizedCopy } from "@/content/i18n";
 import { LOCALIZED_ROUTES } from "@/content/i18n/routes";
-import { PRICES } from "@/core/constants";
 import { cutoffFor, plannedProvider } from "@/core/cutoffs";
-import { formatPrice } from "@/lib/display";
+import { cardPriceTo } from "@/lib/display";
 import { publicUrl } from "./site";
 
 type LocalizedRoute = (typeof LOCALIZED_ROUTES)[number];
@@ -22,7 +21,8 @@ export function localizedTwinPath(route: LocalizedRoute) {
 
 export function localizedMarkdown(route: LocalizedRoute) {
   const copy = localizedCopy[route.lang];
-  const price = formatPrice(PRICES[route.currency].europe, route.currency, route.locale);
+  // A card to the page's country, in the currency its destination decides (euros for every localized page).
+  const { price } = cardPriceTo(route.country, route.locale);
   const deadline = new Intl.DateTimeFormat(route.locale, { month: "long", day: "numeric", timeZone: "Europe/Warsaw" })
     .format(cutoffFor(route.country, plannedProvider(route.country)).orderBy);
   const faq = copy.faq.map(([question, answer]) => `### ${question}\n\n${answer}`).join("\n\n");

@@ -12,6 +12,7 @@ import {
   type Zone,
 } from "./constants";
 import { assertShippable, zoneFor } from "./countries";
+import { orderCurrency } from "./currency";
 import { cutoffFor, nextPrintRunCovering } from "./cutoffs";
 import { money } from "./money";
 import type { Quote, QuoteInput } from "./schemas";
@@ -31,9 +32,12 @@ export interface QuoteOptions {
   routeFor?: (country: string) => ProviderName;
 }
 
-/** Builds one line per card from PRICES and the (provider-aware) cutoff rules. Throws `country_not_supported`. */
+/**
+ * Builds one line per card from PRICES and the (provider-aware) cutoff rules. Throws `country_not_supported`.
+ * The currency comes from the destinations (orderCurrency); a `currency` in the input is ignored.
+ */
 export function quote(input: QuoteInput, now: Date, opts: QuoteOptions = {}): Quote {
-  const currency = input.currency ?? "EUR";
+  const currency = orderCurrency(input.countries);
   const providers = new Set<ProviderName>();
   const lines = input.countries.map((raw) => {
     const country = raw.trim().toUpperCase();

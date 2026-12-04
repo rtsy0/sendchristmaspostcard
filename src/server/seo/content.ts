@@ -3,14 +3,14 @@ import { legalDocs, OWNER, OWNER_REGISTER, type LegalDoc } from "@/content/legal
 import {
   BLOCKED_COUNTRIES,
   CHRISTMAS_YEAR,
-  CURRENCIES,
   LIMITS,
   PRICES,
   PRINT_SPECS,
 } from "@/core/constants";
 import { COUNTRY_NAMES } from "@/core/countries";
+import { CURRENCY_RULE } from "@/core/currency";
 import { formatMoney } from "@/core/money";
-import { CUTOFF_EXPLANATION, cutoffMarkdownTable, formatPrice } from "@/lib/display";
+import { CUTOFF_EXPLANATION, DESTINATION_PRICES, cutoffMarkdownTable } from "@/lib/display";
 import {
   CONTACT_EMAIL,
   DESCRIPTION,
@@ -35,16 +35,17 @@ export const STARTING_PRICE = formatMoney(PRICES.EUR.europe, "EUR");
 const productSummary = `${DESCRIPTION} Choose a design or upload a photo, add a message and a recipient address, and preview both sides before checkout. Cards are printed in the Netherlands, the US or the UK depending on destination.`;
 const liveOrders = `Every order on sendchristmaspostcard.com is a live order: send \`mode: "live"\`. Test mode is not available here. Nothing is charged until the person pays on the Stripe checkout page, and an order can be cancelled before printing.`;
 
+/** What the payer sees at checkout, for agents. */
+const CHECKOUT_NOTE = "The checkout page asks the payer for an email for the receipt; pass `buyerEmail` when preparing to fill it in. Stripe can show the payer the total converted into their own currency; the order amount and currency do not change.";
+
 function priceAndCutoffTables() {
-  const priceRows = CURRENCIES.map((currency) =>
-    `| ${currency} | ${formatPrice(PRICES[currency].europe, currency)} | ${formatPrice(PRICES[currency].world, currency)} |`,
-  );
+  const priceRows = DESTINATION_PRICES.map(({ label, price, currency, note }) => `| ${label} | ${price} | ${currency} | ${note} |`);
   return [
     "## When to use this service",
     WHEN_TO_USE,
     "## Prices",
-    "Prices are per postcard and include printing, postage and VAT. The checkout currency is fixed when you prepare an order.",
-    ["| Currency | Europe | Rest of world |", "| --- | ---: | ---: |", ...priceRows].join("\n"),
+    `Prices are per postcard and include printing, postage and VAT. ${CURRENCY_RULE} Stripe Checkout can show the payer the total in their own currency.`,
+    ["| Destination | Price per card | Currency | Notes |", "| --- | ---: | --- | --- |", ...priceRows].join("\n"),
     `## Christmas ${CHRISTMAS_YEAR} order-by dates`,
     `Order by 23:59 Europe/Warsaw on the listed date for likely delivery before Christmas. ${CUTOFF_EXPLANATION} Delivery estimates are working days after printing. The order's quote gives its current estimate.`,
     cutoffMarkdownTable(),
@@ -62,11 +63,13 @@ Up to ${LIMITS.maxRecipients} recipients per order, ${LIMITS.maxMessageChars} ch
 
 const flow = `## Send a postcard in three calls
 
-1. **Quote** with REST \`POST /api/v1/quotes\` or MCP \`quote_postcard\`. Send one country code per card and the buyer currency. Read the total, order-by dates and delivery estimates.
+1. **Quote** with REST \`POST /api/v1/quotes\` or MCP \`quote_postcard\`. Send one country code per card. ${CURRENCY_RULE} Read the total, order-by dates and delivery estimates.
 2. **Prepare** with REST \`POST /api/v1/orders\` or MCP \`prepare_postcard\`. Supply the explicit mode, card and recipient addresses. Review the front and back previews and pass \`payment.checkoutUrl\` to the human for Stripe Checkout. Prepare does not charge or print a card.
 3. **Check status** with REST \`GET /api/v1/orders/{ref}\` or MCP \`get_order_status\` after the human pays. Keep the order reference and preview URLs private. The status view omits recipient names, addresses and messages.
 
-Choose a design with \`GET /api/v1/designs\` or \`list_designs\`, or upload a photo with \`POST /api/v1/uploads\` or \`upload_photo\` before preparing.`;
+Choose a design with \`GET /api/v1/designs\` or \`list_designs\`, or upload a photo with \`POST /api/v1/uploads\` or \`upload_photo\` before preparing.
+
+${CHECKOUT_NOTE}`;
 
 const operations = [
   ["GET /api/v1/designs", "list_designs", "Browse card designs and photo frames."],
@@ -78,7 +81,7 @@ const operations = [
   ["POST /api/v1/orders/{ref}/pay", "pay_with_mpp", "Pay with Machine Payments Protocol where enabled and explicitly authorized."],
   ["POST /api/v1/orders/{ref}/cancel", "cancel_order", "Request cancellation before submission to print."],
   ["GET /api/v1/cutoffs", "—", "Read destination cutoffs and delivery estimates."],
-  ["GET /api/v1/prices", "—", "Read the currency and destination price table."],
+  ["GET /api/v1/prices", "—", "Read per-card prices by destination zone in EUR, USD and GBP."],
 ] as const;
 
 function operationTable(mcpOnly = false) {

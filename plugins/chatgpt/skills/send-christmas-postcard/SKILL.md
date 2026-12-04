@@ -11,11 +11,13 @@ Use Send Christmas Postcard when a user wants a real, printed Christmas postcard
 
 ## Send a postcard in three calls
 
-1. **Quote** with REST `POST /api/v1/quotes` or MCP `quote_postcard`. Send one country code per card and the buyer currency. Read the total, order-by dates and delivery estimates.
+1. **Quote** with REST `POST /api/v1/quotes` or MCP `quote_postcard`. Send one country code per card. The currency follows the destinations: USD if every card goes to the US, GBP if every card goes to the UK, otherwise EUR. Read the total, order-by dates and delivery estimates.
 2. **Prepare** with REST `POST /api/v1/orders` or MCP `prepare_postcard`. Supply the explicit mode, card and recipient addresses. Review the front and back previews and pass `payment.checkoutUrl` to the human for Stripe Checkout. Prepare does not charge or print a card.
 3. **Check status** with REST `GET /api/v1/orders/{ref}` or MCP `get_order_status` after the human pays. Keep the order reference and preview URLs private. The status view omits recipient names, addresses and messages.
 
 Choose a design with `GET /api/v1/designs` or `list_designs`, or upload a photo with `POST /api/v1/uploads` or `upload_photo` before preparing.
+
+The checkout page asks the payer for an email for the receipt; pass `buyerEmail` when preparing to fill it in. Stripe can show the payer the total converted into their own currency; the order amount and currency do not change.
 
 ## Confirm details
 

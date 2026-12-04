@@ -4,14 +4,18 @@ import { CutoffTable } from "@/components/CutoffTable";
 import { PageHeader } from "@/components/PageHeader";
 import { PriceTable } from "@/components/PriceTable";
 import { LIMITS } from "@/core/constants";
+import { zoneFor } from "@/core/countries";
 import { createHref, FEATURED_DESIGN_ID } from "@/content/designs";
-import { FROM_PRICE, priceFor } from "@/lib/display";
+import { CURRENCY_NOTE, DESTINATION_PRICES, priceFor } from "@/lib/display";
 import { pageMetadata } from "@/lib/site";
 import styles from "../content.module.css";
 
+const priceTo = (key: string) => DESTINATION_PRICES.find((row) => row.key === key)!.price;
+const byDestination = `${priceTo("US")} to the US, ${priceTo("GB")} to the UK, ${priceTo("europe")} to the rest of Europe and ${priceTo("world")} to the rest of the world`;
+
 export const metadata = pageMetadata({
   title: "Prices and Christmas order-by dates",
-  description: `Send a Christmas postcard for ${FROM_PRICE} to Europe or ${priceFor("EUR", "world")} elsewhere, postage and VAT included. Check prices in 8 currencies and order deadlines by country.`,
+  description: `Christmas postcards with postage and VAT: ${priceTo("US")} to the US, ${priceTo("GB")} to the UK, ${priceTo("europe")} to Europe, ${priceTo("world")} elsewhere. Order-by dates by country.`,
   path: "/pricing",
 });
 
@@ -20,7 +24,7 @@ export default function PricingPage() {
     <>
       <PageHeader
         title="Prices and order-by dates"
-        lead={`One price per card, including printing, postage and VAT. ${FROM_PRICE} to anywhere in Europe and ${priceFor("EUR", "world")} to the rest of the world.`}
+        lead={`One price per card, including printing, postage and VAT: ${byDestination}.`}
       />
       <Container className={styles.body}>
         <section aria-labelledby="prices" className={styles.split}>
@@ -32,7 +36,8 @@ export default function PricingPage() {
               <li>No shipping fee, no subscription, no minimum order.</li>
               <li>Every card is a classic A6 postcard (148 × 105 mm), landscape or portrait.</li>
               <li>Up to {LIMITS.maxRecipients} recipients in one order.</li>
-              <li>You choose the currency when you prepare the order, and that&apos;s exactly what you pay.</li>
+              <li>{CURRENCY_NOTE}</li>
+              <li>In an order with cards to several countries, a card to the US costs {priceFor("EUR", zoneFor("US"))} and a card to the UK {priceFor("EUR", zoneFor("GB"))}.</li>
             </ul>
           </div>
           <PriceTable />

@@ -91,17 +91,17 @@ describe("discovery routes", () => {
 
   it("describes Christmas pricing and one per-supplier cutoff table", async () => {
     const pricing = await getRoute(getPricing, "/pricing.md").text();
-    expect(pricing).toMatch(/EUR\s*\|\s*€3\.25\s*\|\s*€3\.49/);
-    // Same whole-amount formatting as the HTML price table: no ".00" on whole amounts.
-    expect(pricing).toMatch(/\| CZK \| 89\sKč \| 99\sKč \|/);
-    expect(pricing).toMatch(/\| DKK \| 29\skr\. \| 32\skr\. \|/);
-    expect(pricing).toMatch(/\| SEK \| 39\skr \| 45\skr \|/);
+    // Each destination in the currency an order to it alone is charged in.
+    expect(pricing).toMatch(/\| United States \| \$3\.49 \| USD \| €3\.49 in an order that also has cards to other countries \|/);
+    expect(pricing).toMatch(/\| United Kingdom \| £2\.99 \| GBP \| €3\.25 in an order that also has cards to other countries \|/);
+    expect(pricing).toMatch(/\| Europe \| €3\.25 \| EUR \|/);
+    expect(pricing).toMatch(/\| Rest of the world \| €3\.49 \| EUR \|/);
     expect(pricing).not.toMatch(/\d[.,]00\b/);
     expect(pricing).toMatch(/\| United States \| 2026-12-11 \| 5–7 \| the US \|/);
     expect(pricing).toMatch(/\| United Kingdom \| 2026-12-16 \| 3–5 \| the UK \|/);
     expect(pricing).toMatch(/\| Belgium, Luxembourg, Germany & Ireland \| 2026-12-16 \| 2–4 \| the Netherlands \|/);
     // The US and the UK appear once each: never also under a print.one row.
-    expect(pricing.match(/United States/g)).toHaveLength(2); // the row and the supplier sentence
+    expect(pricing.match(/United States/g)).toHaveLength(3); // the price row, the cutoff row and the supplier sentence
     expect(pricing).not.toMatch(/Local route/);
     expect(pricing).toContain("23:59 Europe/Warsaw");
   });

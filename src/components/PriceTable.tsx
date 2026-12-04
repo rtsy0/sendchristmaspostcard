@@ -1,11 +1,8 @@
-import { CURRENCIES, PRICES, type Currency } from "@/core/constants";
-import { formatPrice } from "@/lib/display";
+import { DESTINATION_PRICES } from "@/lib/display";
 import styles from "./Tables.module.css";
 
-const CURRENCY_NAMES = new Intl.DisplayNames(["en"], { type: "currency" });
-
-/** Per-card prices for every buyer currency and zone, read from PRICES. */
-export function PriceTable({ currencies = CURRENCIES, caption }: { currencies?: readonly Currency[]; caption?: string }) {
+/** Per-card price for each destination, in the currency an order to it alone is charged in (from PRICES). */
+export function PriceTable({ caption }: { caption?: string }) {
   return (
     <div className={styles.wrap}>
       <table className={styles.table}>
@@ -14,26 +11,18 @@ export function PriceTable({ currencies = CURRENCIES, caption }: { currencies?: 
         </caption>
         <thead>
           <tr>
-            <th scope="col">You pay in</th>
-            <th scope="col" className={styles.num}>
-              To Europe
-              <span className={styles.sub}>EU, EEA, Switzerland, UK</span>
-            </th>
-            <th scope="col" className={styles.num}>
-              Rest of the world
-              <span className={styles.sub}>US, Canada, Australia…</span>
-            </th>
+            <th scope="col">Destination</th>
+            <th scope="col" className={styles.num}>Price per card</th>
           </tr>
         </thead>
         <tbody>
-          {currencies.map((c) => (
-            <tr key={c}>
+          {DESTINATION_PRICES.map(({ key, label, note, price }) => (
+            <tr key={key}>
               <th scope="row">
-                <span className={styles.code}>{c}</span>
-                <span className={styles.sub}>{CURRENCY_NAMES.of(c)}</span>
+                {label}
+                <span className={styles.sub}>{note}</span>
               </th>
-              <td className={styles.num}>{formatPrice(PRICES[c].europe, c)}</td>
-              <td className={styles.num}>{formatPrice(PRICES[c].world, c)}</td>
+              <td className={styles.num}>{price}</td>
             </tr>
           ))}
         </tbody>

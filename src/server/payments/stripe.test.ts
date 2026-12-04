@@ -95,3 +95,59 @@ describe("test mode on production", () => {
     }
   });
 });
+
+describe("Stripe Checkout currency, VAT and email", () => {
+  async function checkoutParams(countries: string[], buyerEmail: string | null = null) {
+    vi.stubEnv("STRIPE_TEST_SECRET_KEY", "sk_test_fixture");
+    const create = vi.spyOn(stripeFor("test").checkout.sessions, "create").mockResolvedValue({
+      id: "cs_test_fixture", url: "https://checkout.stripe.com/fixture", status: "open", expires_at: 1893456000,
+    } as Stripe.Response<Stripe.Checkout.Session>);
+    await stripePayments.createCheckout("test", {
+      ref: "scp_test_" + "2".repeat(32), quote: quote({ countries }, new Date()), buyerEmail, expiresAt: new Date(1893456000000),
+    }, "fixture");
+    return create.mock.calls[0][0]!;
+  }
+
+  it("lets Stripe show the payer their own currency while charging the order currency", async () => {
+    const params = await checkoutParams(["DE", "PL"]);
+    expect(params.adaptive_pricing).toEqual({ enabled: true });
+    expect(params.currency).toBe("eur");
+    expect(params.line_items).toEqual([expect.objectContaining({
+      quantity: 2, price_data: expect.objectContaining({ currency: "eur", unit_amount: 325, tax_behavior: "inclusive" }),
+    })]);
+  });
+
+  it.each([[["US"], "usd", 349], [["GB"], "gbp", 299], [["US", "GB"], "eur", 349]] as const)(
+    "charges cards to %j in %s", async (countries, currency, firstUnit) => {
+      const params = await checkoutParams([...countries]);
+      expect(params.currency).toBe(currency);
+      expect(params.line_items?.[0].price_data).toMatchObject({ currency, unit_amount: firstUnit });
+    });
+
+  it("keeps automatic tax and says the address only splits out the VAT", async () => {
+    const params = await checkoutParams(["FR"]);
+    expect(params.automatic_tax).toEqual({ enabled: true });
+    const submit = params.custom_text?.submit;
+    const message = submit ? submit.message : "";
+    expect(message).toMatch(/^Prices include VAT\. Your address only splits out the VAT; the total does not change\. /);
+    expect(message).toContain("Send Christmas Postcard is a service of");
+    expect(message.length).toBeLessThanOrEqual(1200);
+  });
+
+  it("prefills the payer's email when the order has one and lets Stripe ask otherwise", async () => {
+    expect((await checkoutParams(["NL"], "payer@example.com")).customer_email).toBe("payer@example.com");
+    vi.restoreAllMocks();
+    expect((await checkoutParams(["NL"])).customer_email).toBeUndefined();
+  });
+
+  it("keeps Adaptive Pricing when a test account retries without automatic tax", async () => {
+    vi.stubEnv("STRIPE_TEST_SECRET_KEY", "sk_test_fixture");
+    const create = vi.spyOn(stripeFor("test").checkout.sessions, "create")
+      .mockRejectedValueOnce(new Stripe.errors.StripeInvalidRequestError({ param: "automatic_tax.enabled" }))
+      .mockResolvedValue({ id: "cs_fixture", url: "https://checkout.stripe.com/fixture", status: "open", expires_at: 1893456000 } as Stripe.Response<Stripe.Checkout.Session>);
+    await stripePayments.createCheckout("test", {
+      ref: "scp_test_" + "3".repeat(32), quote: quote({ countries: ["DE"] }, new Date()), buyerEmail: null, expiresAt: new Date(1893456000000),
+    }, "fixture");
+    expect(create).toHaveBeenNthCalledWith(2, expect.objectContaining({ automatic_tax: { enabled: false }, adaptive_pricing: { enabled: true } }), expect.anything());
+  });
+});

@@ -3,9 +3,10 @@
  * [links](/path)) so the HTML pages and the .md twins render the same text.
  * Every price and date is computed from src/core/constants.ts.
  */
-import { CURRENCIES, LIMITS } from "@/core/constants";
+import { LIMITS } from "@/core/constants";
 import {
   BLOCKED_COUNTRY_NAMES,
+  DESTINATION_PRICES,
   cutoffRows,
   joinNames,
   longDate,
@@ -15,9 +16,7 @@ import { CONTACT_EMAIL } from "@/lib/site";
 
 export type FaqItem = { q: string; a: string };
 
-const otherCurrencies = CURRENCIES.filter((c) => c !== "EUR")
-  .map((c) => `${priceFor(c, "europe")} / ${priceFor(c, "world")}`)
-  .join(", ");
+const priceTo = (key: string) => DESTINATION_PRICES.find((row) => row.key === key)!.price;
 
 const cutoffList = cutoffRows()
   .map((r) => `- **${r.label}:** order by ${longDate(r.orderBy)}`)
@@ -32,7 +31,7 @@ export const faq: FaqItem[] = [
     q: "How much does a postcard cost?",
     a: `**${priceFor("EUR", "europe")} per card** to anywhere in Europe (the EU, EEA, Switzerland and the UK) and **${priceFor("EUR", "world")}** to the rest of the world. That price includes printing, postage and VAT. There is no shipping fee, no subscription and no minimum order.
 
-You can also pay in other currencies (Europe / rest of world): ${otherCurrencies}. The [pricing page](/pricing) has the full table.`,
+When every card goes to the US, the order is in US dollars at **${priceTo("US")}** a card. When every card goes to the UK, it is in pounds at **${priceTo("GB")}** a card. Any other order, including one with cards to several countries, is in euros at the prices above. At checkout Stripe can show you the total in your own currency. The [pricing page](/pricing) has the full table.`,
   },
   {
     q: "When do I need to order for the card to arrive by Christmas?",

@@ -1,6 +1,7 @@
 import { createMcpHandler } from "mcp-handler";
 import { registerPostcardTools } from "@/agent/tools";
 import { LIMITS } from "@/core/constants";
+import { CURRENCY_RULE } from "@/core/currency";
 import { SITE_URL } from "@/lib/site";
 import { AppError, type RequestContext } from "@/server/contracts";
 import { boundedBody } from "@/server/http/route";
@@ -10,6 +11,7 @@ export const maxDuration = 60;
 
 const MCP_INSTRUCTIONS = [
   "Send Christmas Postcard prints a real postcard and mails it to any address worldwide. Prices include postage and VAT: from EUR 3.25 per card.",
+  `${CURRENCY_RULE} Never ask the user to choose a currency. The Stripe checkout page asks the payer for an email for the receipt and can show the total in their own currency.`,
   "Use it when a user wants a physical Christmas card in someone's letterbox, not an e-card.",
   "Flow: list_designs (or upload_photo), then quote_postcard (price + order-by date per country), then prepare_postcard with an explicit mode.",
   "prepare_postcard returns front and back previews: show both to the user. It also returns a checkoutUrl for the user to pay.",

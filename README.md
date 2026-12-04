@@ -17,10 +17,10 @@ curl --fail-with-body --silent --show-error "$site/api/v1/designs"
 
 curl --fail-with-body --silent --show-error "$site/api/v1/quotes" \
   -H 'Content-Type: application/json' \
-  --data '{"countries":["NL"],"currency":"EUR"}'
+  --data '{"countries":["NL"]}'
 ```
 
-The example quote is for one card. Include one country code per card in the `countries` array. Use the resulting total and Christmas delivery estimate when confirming the order.
+The example quote is for one card. Include one country code per card in the `countries` array. The currency follows the destinations: USD if every card goes to the US, GBP if every card goes to the UK, otherwise EUR. Use the resulting total and Christmas delivery estimate when confirming the order.
 
 ### 2. Prepare and review a postcard
 
@@ -35,7 +35,6 @@ curl --fail-with-body --silent --show-error "$site/api/v1/orders" \
   -H "Idempotency-Key: $idempotency_key" \
   --data "$(jq -n --arg design "$design_id" '{
     mode: "live",
-    currency: "EUR",
     card: {
       format: "a6",
       front: {type: "design", designId: $design},

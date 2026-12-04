@@ -69,7 +69,7 @@ it("lists the finished artwork and links to the OpenAPI contract", async () => {
   const body = await response.json();
   expect(body.designs.map((design: unknown) => DesignSummarySchema.parse(design))).toHaveLength(15);
   expect(body.designs.some(({ id }: { id: string }) => id === "gilded-greeting")).toBe(true);
-  expect(PricesResultSchema.parse(await (await getPrices()).json()).prices).toHaveLength(8);
+  expect(PricesResultSchema.parse(await (await getPrices()).json()).prices).toHaveLength(3);
   expect(CutoffsResultSchema.parse(await (await getCutoffs()).json()).local.map(({ provider }) => provider)).toEqual(["lob", "stannp"]);
   const document = await (await getOpenApi()).json();
   expect(document.openapi).toBe("3.1.0");
@@ -106,6 +106,10 @@ describe.skipIf(!hasDb)("REST endpoints with the local rate-limit store", () => 
     const priced = await quote(post("/api/v1/quotes", { countries: ["DE", "US"] }, addr));
     expect(priced.status).toBe(200);
     expect(QuoteSchema.parse(await priced.json()).total.amount).toBe(674);
+    // Older clients may still send a currency: it is accepted and ignored.
+    const legacy = await quote(post("/api/v1/quotes", { countries: ["US"], currency: "PLN" }, addr));
+    expect(legacy.status).toBe(200);
+    expect(QuoteSchema.parse(await legacy.json()).total).toMatchObject({ amount: 349, currency: "USD" });
     const invalid = await quote(post("/api/v1/quotes", { countries: [] }, addr));
     expect(invalid.status).toBe(400);
     expect(invalid.headers.get("content-type")).toContain("application/problem+json");

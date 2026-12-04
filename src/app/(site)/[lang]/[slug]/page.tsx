@@ -6,9 +6,8 @@ import { Section } from "@/components/Section";
 import { designThumbnail } from "@/content/designs";
 import { localizedCopy } from "@/content/i18n";
 import { languageAlternates, localizedPath, LOCALIZED_ROUTES } from "@/content/i18n/routes";
-import { PRICES } from "@/core/constants";
 import { cutoffFor, plannedProvider } from "@/core/cutoffs";
-import { formatPrice } from "@/lib/display";
+import { cardPriceTo } from "@/lib/display";
 import { pageMetadata } from "@/lib/site";
 import styles from "./locale.module.css";
 
@@ -39,7 +38,8 @@ export default async function LocalizedLanding({ params }: PageProps<"/[lang]/[s
   const route = findRoute(await params);
   if (!route) notFound();
   const copy = localizedCopy[route.lang];
-  const price = formatPrice(PRICES[route.currency].europe, route.currency, route.locale);
+  // A card to the page's country, in the currency its destination decides (euros for every localized page).
+  const { price } = cardPriceTo(route.country, route.locale);
   const deadline = new Intl.DateTimeFormat(route.locale, { month: "long", day: "numeric", timeZone: "Europe/Warsaw" })
     .format(cutoffFor(route.country, plannedProvider(route.country)).orderBy);
   return (

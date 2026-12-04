@@ -89,6 +89,22 @@ it("lists seven annotated tools through Streamable HTTP within the schema budget
   } finally { await client.close(); }
 });
 
+it("offers no currency input and states how the currency is chosen", async () => {
+  const client = await connected();
+  try {
+    const { tools } = await client.listTools();
+    for (const name of ["quote_postcard", "prepare_postcard"]) {
+      const tool = tools.find((entry) => entry.name === name)!;
+      expect(Object.keys(tool.inputSchema.properties ?? {}), name).not.toContain("currency");
+    }
+    const quote = tools.find(({ name }) => name === "quote_postcard")!;
+    expect(quote.description).toContain("USD if every card goes to the US, GBP if every card goes to the UK, otherwise EUR");
+    expect(quote.description).not.toMatch(/and a currency/);
+    expect(client.getInstructions()).toContain("The currency follows the destinations");
+    expect(client.getInstructions()).toContain("asks the payer for an email");
+  } finally { await client.close(); }
+});
+
 it("lists pay_with_mpp as an open-world, destructive write only when machine payments are enabled", async () => {
   vi.stubEnv("MPP_ENABLED", "true");
   const client = await connected();

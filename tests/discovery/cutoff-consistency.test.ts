@@ -7,7 +7,10 @@ import { catalogCutoffs } from "@/server/http/catalog";
 import { cutoffRows, homepageCutoffRows, longDate } from "@/lib/display";
 
 const rows = cutoffRows();
-const lineWith = (text: string, label: string) => text.split("\n").find((line) => line.includes(`| ${label}`) || line.includes(`**${label}:**`)) ?? "";
+const linesWith = (text: string, label: string) => text.split("\n").filter((line) => line.includes(`| ${label}`) || line.includes(`**${label}:**`));
+const lineWith = (text: string, label: string) => linesWith(text, label)[0] ?? "";
+/** The order-by row for a label; other tables (such as prices by destination) may repeat the label. */
+const orderByLine = (text: string, label: string) => linesWith(text, label).find((line) => /\d{4}-\d{2}-\d{2}/.test(line)) ?? "";
 
 describe("order-by dates come from one source", () => {
   it("the homepage rows are an exact subset of the pricing rows", () => {
@@ -34,8 +37,8 @@ describe("order-by dates come from one source", () => {
     it(`${name} lists every row with the same label and date`, () => {
       const body = text();
       for (const row of rows) {
-        const line = lineWith(body, row.label);
-        expect(line, `${name} has no row for ${row.label}`).toContain(row.orderBy);
+        const line = orderByLine(body, row.label);
+        expect(line, `${name} has no order-by row for ${row.label}`).toContain(row.orderBy);
       }
     });
     it(`${name} names no other order-by date`, () => {

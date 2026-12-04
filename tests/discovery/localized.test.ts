@@ -14,11 +14,8 @@ it("lists every localized URL and all twelve language alternatives in the sitema
   for (const { lang } of LOCALIZED_ROUTES) expect(sitemap).toContain(`hreflang="${lang}"`);
 });
 
-it("shows whole localized prices without decimals and keeps cents otherwise", () => {
+it("shows each localized price in euros, the currency of a card to that country, in the page's locale", () => {
   const price = (lang: string) => localizedMarkdown(LOCALIZED_ROUTES.find((route) => route.lang === lang)!).match(/\*\*([^*]+)\*\*/)?.[1];
-  expect(price("cs")).toMatch(/^89\sKč$/);
-  expect(price("da")).toMatch(/^29\skr\.$/);
-  expect(price("sv")).toMatch(/^39\skr$/);
-  expect(price("de")).toMatch(/^3,25\s€$/);
-  expect(price("pl")).toMatch(/^13,99\szł$/);
+  for (const lang of ["cs", "da", "sv", "de", "pl"]) expect(price(lang), lang).toMatch(/^3,25\s€$/);
+  expect(price("nl")).toMatch(/^€\s3,25$/);
 });
