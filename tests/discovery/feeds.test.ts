@@ -42,12 +42,25 @@ describe("Google Merchant Center feeds", () => {
     }
   });
 
-  it("ships the euro feed to Europe only, never to the UK or the US, within Google's 100 shipping entries", () => {
+  it("ships the euro feed only to European countries Merchant Center can target, never to the UK or the US", () => {
     const [item] = items(googleFeedXml("EUR"));
     const countries = shipping(item).map((entry) => entry.country);
-    expect(countries).toEqual(expect.arrayContaining(["DE", "NL", "PL", "FR", "IE", "CH", "NO"]));
-    for (const country of ["GB", "US", "CA", "RU", "BY"]) expect(countries).not.toContain(country);
+    expect(countries).toEqual(expect.arrayContaining(["DE", "NL", "PL", "FR", "IE", "CH", "NO", "AT", "BE", "ES", "IT"]));
+    for (const country of ["GB", "US", "CA", "RU", "BY", "XK", "AD", "GI", "VA"]) expect(countries).not.toContain(country);
     expect(countries.length).toBeLessThanOrEqual(100);
+  });
+
+  it("gives each feed the card size its printer uses: A6 in Europe and the UK, 4 × 6 in in the US", () => {
+    for (const currency of ["EUR", "GBP"] as const) {
+      expect(field(items(googleFeedXml(currency))[0], "description")).toContain("A6 postcard (148 × 105 mm)");
+    }
+    const us = field(items(googleFeedXml("USD"))[0], "description")!;
+    expect(us).toContain("4 × 6 in postcard (152 × 102 mm)");
+    expect(us).not.toContain("A6");
+  });
+
+  it("says the described layout is the landscape front", () => {
+    expect(field(items(googleFeedXml("EUR"))[0], "description")).toContain("Available in landscape or portrait; in landscape, six slim spruces");
   });
 
   it("ships the pound feed to the UK and the dollar feed to the US", () => {
