@@ -96,7 +96,7 @@ describe("discovery proxy", () => {
   });
 
   it("never treats a real page or route handler as unknown", () => {
-    const samples: Record<string, string> = { "[lang]": "pl", "[slug]": "kartki-swiateczne", "[kind]": "api", "[ref]": "scp_test_" + "0".repeat(32), "[id]": "robin", "[image]": "thumb.png", "[provider]": "lob", "[mode]": "test", "[...path]": "x", "[country]": "germany", "[rival]": "touchnote", "[guide]": "send-a-postcard-with-claude" };
+    const samples: Record<string, string> = { "[lang]": "pl", "[slug]": "kartki-swiateczne", "[kind]": "api", "[ref]": "scp_test_" + "0".repeat(32), "[id]": "robin", "[image]": "thumb.png", "[provider]": "lob", "[mode]": "test", "[...path]": "x", "[country]": "germany", "[rival]": "touchnote", "[guide]": "send-a-postcard-with-claude", "[design]": "robin" };
     const root = path.join(process.cwd(), "src/app");
     const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
       entry.isDirectory() ? walk(path.join(dir, entry.name)) : /^(page\.tsx|route\.ts)$/.test(entry.name) ? [dir] : []);

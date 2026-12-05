@@ -13,6 +13,7 @@ export function guideMarkdown(guide: Guide): string {
     `---\ntitle: ${JSON.stringify(guide.title)}\ndescription: ${JSON.stringify(guide.description)}\nurl: ${publicUrl(guide.path)}\nupdated: ${guide.updated}\n---`,
     `# ${guide.title}`,
     guide.lead,
+    guide.image ? `![${guide.image.alt}](${guide.image.src})` : "",
     guide.body,
     guide.faq?.length ? `## Frequently asked questions\n\n${guide.faq.map(([q, a]) => `### ${q}\n\n${a}`).join("\n\n")}` : "",
     guide.sources?.length ? `## Sources\n\n${guide.sources.map((s) => `- [${s.label}](${s.url}), checked ${s.checked}`).join("\n")}` : "",

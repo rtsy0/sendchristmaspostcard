@@ -238,3 +238,42 @@ describe("build story", () => {
     expect(body).not.toMatch(/the first (agent|business|service)|the only/i);
   });
 });
+
+describe("design pages", () => {
+  it("lists exactly the registry's designs and frames, in gallery order", async () => {
+    const { DESIGN_FACTS, FRAME_NAMES } = await import("./designs");
+    const registryDesigns = designs.filter((d) => d.kind === "design").map(({ id, name, description, tags }) => ({ id, name, description, tags }));
+    expect(DESIGN_FACTS.map(({ id, name, description, tags }) => ({ id, name, description, tags: [...tags] }))).toEqual(registryDesigns);
+    expect([...FRAME_NAMES]).toEqual(designs.filter((d) => d.kind === "frame").map((d) => d.name).sort());
+  });
+
+  it("gives every design a product page with its own picture and Product markup", async () => {
+    const { existsSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const { DESIGN_FACTS, designGuidePath } = await import("./designs");
+    for (const design of DESIGN_FACTS) {
+      const guide = guideFor(designGuidePath(design.id))!;
+      expect(guide.kind).toBe("design");
+      expect(guide.product?.id).toBe(design.id);
+      expect(existsSync(join(process.cwd(), "public", guide.image!.src)), guide.image!.src).toBe(true);
+      expect(guide.cta?.href).toBe(`/create?design=${design.id}`);
+      expect(guideMarkdown(guide)).toContain(`](https://sendchristmaspostcard.com/designs/${design.id}.png)`);
+    }
+  });
+
+  it("puts the product URL on the design page and keeps the offer on the order form", async () => {
+    const { productJsonLd } = await import("@/server/seo/jsonld");
+    const { designGuidePath } = await import("./designs");
+    const product = productJsonLd({ id: "robin", name: "Little Robin", description: "x", thumbnailUrl: "/designs/robin.png", url: designGuidePath("robin") });
+    expect(product.url).toBe("https://sendchristmaspostcard.com/christmas-postcard-designs/robin");
+    expect(product["@id"]).toBe("https://sendchristmaspostcard.com/christmas-postcard-designs/robin#product");
+    expect(product.offers.url).toBe("https://sendchristmaspostcard.com/create?design=robin");
+  });
+
+  it("shows all designs on the hub", async () => {
+    const { DESIGNS_HUB_PATH, designGuidePath, DESIGN_FACTS } = await import("./designs");
+    const hub = guideFor(DESIGNS_HUB_PATH)!;
+    expect(hub.gallery?.map((item) => item.href)).toEqual(DESIGN_FACTS.map((d) => designGuidePath(d.id)));
+    expect(hub.gallery).toHaveLength(DESIGN_COUNT);
+  });
+});

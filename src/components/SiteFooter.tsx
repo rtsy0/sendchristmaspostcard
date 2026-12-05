@@ -9,7 +9,7 @@ const COLUMNS = [
   {
     title: "Send",
     links: [
-      { href: "/#designs", label: "Card designs" },
+      { href: "/christmas-postcard-designs", label: "Card designs" },
       { href: "/pricing", label: "Prices & order-by dates" },
       { href: "/faq", label: "FAQ" },
     ],

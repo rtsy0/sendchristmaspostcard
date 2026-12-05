@@ -73,3 +73,39 @@
 .body {
   padding-block: 2rem 6rem;
 }
+
+.figure {
+  margin: 0 0 2rem;
+}
+
+.figure img,
+.galleryLink img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+.gallery {
+  list-style: none;
+  margin: 2.5rem 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+  gap: 1.75rem 1.25rem;
+}
+
+.galleryLink {
+  display: grid;
+  gap: 0.6rem;
+  color: var(--ink);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.galleryLink:hover span,
+.galleryLink:focus-visible span {
+  color: var(--cranberry-deep);
+  text-decoration: underline;
+}

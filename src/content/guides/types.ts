@@ -5,7 +5,10 @@
  */
 export type GuideSource = { label: string; url: string; checked: string };
 
-export type GuideKind = "country" | "deadlines" | "compare" | "howto" | "story";
+export type GuideKind = "country" | "deadlines" | "compare" | "howto" | "story" | "design";
+
+/** A picture on a guide page, served from /public. */
+export type GuideImage = { src: string; alt: string; width: number; height: number };
 
 export type Guide = {
   kind: GuideKind;
@@ -28,6 +31,12 @@ export type Guide = {
   /** Paths of related guides or pages, shown as "See also". */
   related?: readonly string[];
   cta?: { label: string; href: string };
+  /** Shown under the breadcrumb and used as the page's share image. */
+  image?: GuideImage;
+  /** A grid of linked pictures, shown after the body (the design hub). */
+  gallery?: readonly { href: string; label: string; image: GuideImage }[];
+  /** The design this page sells: adds Product markup whose URL is this page. */
+  product?: { id: string; name: string; description: string; thumbnailUrl: string };
   /** ISO day the facts were last checked. */
   updated: string;
 };

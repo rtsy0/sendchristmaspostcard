@@ -9,5 +9,6 @@ export function guideMetadata(guide: Guide): Metadata {
     description: guide.description,
     path: guide.path,
     absoluteTitle: Boolean(guide.metaTitle),
+    image: guide.image && { url: guide.image.src, width: guide.image.width, height: guide.image.height, alt: guide.image.alt },
   });
 }

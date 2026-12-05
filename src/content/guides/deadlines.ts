@@ -53,7 +53,7 @@ function inSentence(code: string) {
 }
 
 /** "20 December for the Netherlands; 16 December for Belgium, …, Ireland and the UK; …", one entry per date. Plain text: leads aren't rendered as markdown. */
-function headlineDates(rows: DeadlineRow[]) {
+export function headlineDates(rows: DeadlineRow[] = deadlineRows()) {
   const byDate = new Map<string, string[]>();
   for (const row of rows) {
     const names = row.codes.length ? row.codes.map(inSentence) : [row.destination.replace(/ \(.*\)$/, "").replace(/^Rest/, "the rest")];

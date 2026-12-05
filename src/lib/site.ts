@@ -17,8 +17,9 @@ export const OG_IMAGE = {
   alt: "Send Christmas Postcard: real Christmas postcards, printed and posted for you, from €3.25 a card with postage included.",
 };
 
-export function pageMetadata(opts: { title: string; description: string; path: string; absoluteTitle?: boolean }): Metadata {
+export function pageMetadata(opts: { title: string; description: string; path: string; absoluteTitle?: boolean; image?: { url: string; width: number; height: number; alt: string } }): Metadata {
   const { title, description, path } = opts;
+  const image = opts.image ?? OG_IMAGE;
   const fullTitle = opts.absoluteTitle ? title : `${title} | ${BRAND}`;
   return {
     title: opts.absoluteTitle ? { absolute: title } : title,
@@ -31,8 +32,8 @@ export function pageMetadata(opts: { title: string; description: string; path: s
       siteName: BRAND,
       type: "website",
       locale: "en_GB",
-      images: [OG_IMAGE],
+      images: [image],
     },
-    twitter: { card: "summary_large_image", title: fullTitle, description, images: [OG_IMAGE] },
+    twitter: { card: "summary_large_image", title: fullTitle, description, images: [image] },
   };
 }

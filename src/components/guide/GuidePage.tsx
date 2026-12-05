@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { Button } from "@/components/Button";
 import { Container } from "@/components/Container";
@@ -7,7 +8,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { Prose } from "@/components/Prose";
 import { guideCrumbs, relatedTitle, type Guide } from "@/content/guides";
 import { longDate } from "@/lib/display";
-import { guideJsonLd } from "@/server/seo/jsonld";
+import { guideJsonLd, productJsonLd } from "@/server/seo/jsonld";
 import styles from "./GuidePage.module.css";
 
 /** One guide, rendered from the same data as its markdown twin. */
@@ -16,6 +17,7 @@ export function GuidePage({ guide, nonce }: { guide: Guide; nonce?: string }) {
   return (
     <>
       <JsonLd data={guideJsonLd({ ...guide, crumbs })} nonce={nonce} />
+      {guide.product && <JsonLd data={productJsonLd({ ...guide.product, url: guide.path })} nonce={nonce} />}
       <PageHeader title={guide.title} lead={guide.lead}>
         {guide.cta && (
           <div className={styles.headerAction}>
@@ -33,7 +35,24 @@ export function GuidePage({ guide, nonce }: { guide: Guide; nonce?: string }) {
             ))}
           </ol>
         </nav>
+        {guide.image && (
+          <figure className={styles.figure}>
+            <Image src={guide.image.src} alt={guide.image.alt} width={guide.image.width} height={guide.image.height} priority sizes="(max-width: 760px) 100vw, 720px" />
+          </figure>
+        )}
         <Prose markdown={guide.body} />
+        {guide.gallery?.length ? (
+          <ul className={styles.gallery} aria-label="Designs">
+            {guide.gallery.map((item) => (
+              <li key={item.href}>
+                <Link href={item.href} className={styles.galleryLink}>
+                  <Image src={item.image.src} alt={item.image.alt} width={item.image.width} height={item.image.height} sizes="(max-width: 560px) 100vw, 240px" />
+                  <span>{item.label}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : null}
         {guide.faq?.length ? (
           <section className={styles.section} aria-labelledby="guide-faq">
             <h2 id="guide-faq">Frequently asked questions</h2>

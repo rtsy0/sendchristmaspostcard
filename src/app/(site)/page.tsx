@@ -21,6 +21,7 @@ import { designs } from "@/designs/registry";
 import { englishLanguageName, FROM_PRICE, HEADLINE_CUTOFF, homepageCutoffRows, nativeLanguageName, shortDate } from "@/lib/display";
 import { pageMetadata, SITE_URL } from "@/lib/site";
 import { productJsonLd, serviceJsonLd } from "@/server/seo/jsonld";
+import { DESIGNS_HUB_PATH, designGuidePath } from "@/content/guides/designs";
 import styles from "./page.module.css";
 
 const homeMetadata = pageMetadata({
@@ -53,7 +54,7 @@ export default async function LandingPage() {
     <>
       <JsonLd data={serviceJsonLd()} nonce={nonce} />
       {galleryDesigns.map((design) => (
-        <JsonLd key={design.id} data={productJsonLd({ ...design, thumbnailUrl: designThumbnail(design.id) })} nonce={nonce} />
+        <JsonLd key={design.id} data={productJsonLd({ ...design, thumbnailUrl: designThumbnail(design.id), url: designGuidePath(design.id) })} nonce={nonce} />
       ))}
       <section className={styles.hero} aria-labelledby="hero-title">
         <Container width="wide" className={styles.heroGrid}>
@@ -167,6 +168,7 @@ export default async function LandingPage() {
             Every design is drawn by us and printed on thick card. Choose the greeting language, then pick a front. You
             can also use your own photo.
           </p>
+          <Link href={DESIGNS_HUB_PATH}>See every design up close</Link>
         </div>
         <DesignGallery designs={galleryDesigns} langs={galleryLangs} />
       </Section>
