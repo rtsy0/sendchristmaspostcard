@@ -192,6 +192,19 @@ export interface BackOptions {
 
 const regionNames = new Intl.DisplayNames(["en"], { type: "region" });
 
+/** The recipient block on preview backs, in the order the destination's post expects. */
+export function addressLines(recipient: Address): string[] {
+  const { city = "", state = "", postalCode = "" } = recipient;
+  const join = (...parts: string[]) => parts.filter(Boolean).join(" ");
+  let place: string[];
+  if (recipient.country === "US" || recipient.country === "CA") place = [join(city && state ? `${city},` : city, state, postalCode)];
+  else if (recipient.country === "AU") place = [join(city.toUpperCase(), state, postalCode)];
+  else if (recipient.country === "GB" || recipient.country === "IE") place = [city, state, postalCode];
+  else place = [join(postalCode, city), state];
+  return [recipient.name, recipient.line1, recipient.line2, ...place, (regionNames.of(recipient.country) ?? recipient.country).toUpperCase()]
+    .filter((l): l is string => !!l && l.trim().length > 0);
+}
+
 export function backContent(o: BackOptions): string {
   const g = o.geometry;
   const f = MESSAGE_FONTS[o.font];
@@ -281,14 +294,7 @@ function addressPreview(g: BackGeometry, accent: string, recipient?: Address): s
   }
 
   if (recipient) {
-    const lines = [
-      recipient.name,
-      recipient.line1,
-      recipient.line2,
-      [recipient.postalCode, recipient.city].filter(Boolean).join(" "),
-      recipient.state,
-      (regionNames.of(recipient.country) ?? recipient.country).toUpperCase(),
-    ].filter((l): l is string => !!l && l.trim().length > 0);
+    const lines = addressLines(recipient);
     const ax = g.zoneX + 5;
     const aw = right - 5 - ax;
     const widest = Math.max(...lines.map((l) => textWidth(FAMILY.inter, l, 1)));
