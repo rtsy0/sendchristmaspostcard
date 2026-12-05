@@ -141,10 +141,15 @@ export function sitemapXml() {
   const urls = [
     ...pages.map((path) => `  <url><loc>${publicUrl(path)}</loc>${translated.includes(path) ? links : ""}</url>`),
     // Guides carry the day their facts were last checked, so lastmod only moves when the content does.
-    ...allGuides().map((guide) => `  <url><loc>${publicUrl(guide.path)}</loc><lastmod>${guide.updated}</lastmod></url>`),
+    // Design pages also list their pictures, so image search can find each card front.
+    ...allGuides().map((guide) => {
+      const images = [guide.image, ...(guide.gallery ?? []).map((item) => item.image)].filter((image) => image !== undefined)
+        .map((image) => `<image:image><image:loc>${publicUrl(image.src)}</image:loc></image:image>`).join("");
+      return `  <url><loc>${publicUrl(guide.path)}</loc><lastmod>${guide.updated}</lastmod>${images}</url>`;
+    }),
   ].join("\n");
   return `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
 ${urls}
 </urlset>
 `;

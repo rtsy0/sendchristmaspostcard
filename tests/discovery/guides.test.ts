@@ -39,4 +39,14 @@ describe("guide pages", () => {
     const sitemap = sitemapXml();
     for (const guide of allGuides()) expect(sitemap).toContain(`<loc>${origin}${guide.path}</loc>`);
   });
+
+  it("lists each design page's picture, and the hub's pictures, as sitemap images", () => {
+    const sitemap = sitemapXml();
+    expect(sitemap).toContain('xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"');
+    expect(sitemap).toContain(`<loc>${origin}/christmas-postcard-designs/robin</loc><lastmod>`);
+    const robin = sitemap.split("\n").find((line) => line.includes(`<loc>${origin}/christmas-postcard-designs/robin</loc>`))!;
+    expect(robin).toContain(`<image:image><image:loc>${origin}/designs/robin.png</image:loc></image:image>`);
+    const hub = sitemap.split("\n").find((line) => line.includes(`<loc>${origin}/christmas-postcard-designs</loc>`))!;
+    expect(hub.match(/<image:image>/g)).toHaveLength(12);
+  });
 });
