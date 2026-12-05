@@ -1,0 +1,4 @@
+/* Holds the count's width until the browser fills it in, so the chip keeps its size. */
+.placeholder {
+  visibility: hidden;
+}

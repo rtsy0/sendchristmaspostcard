@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import styles from "./DaysLeft.module.css";
 
 const DAY_MS = 86_400_000;
 
@@ -20,11 +21,14 @@ function getServerNow() {
 
 /**
  * Client enhancement for the countdown chip: "13 days left", "Last day today" or nothing once the
- * date has passed. Renders nothing on the server, so the static text never depends on the clock.
+ * date has passed. The server renders an invisible placeholder of the same width instead, so the
+ * static text never depends on the clock and the chip doesn't wrap and push the page down on hydration.
  */
 export function DaysLeft({ deadline, className }: { deadline: string; className?: string }) {
   const now = useSyncExternalStore(subscribe, getNow, getServerNow);
-  if (now === null) return null;
+  if (now === null) {
+    return <span className={`${className ?? ""} ${styles.placeholder}`.trim()} aria-hidden="true">00 days left</span>;
+  }
   const ms = Date.parse(deadline) - now;
   if (ms <= 0) return null;
   const days = Math.floor(ms / DAY_MS);
