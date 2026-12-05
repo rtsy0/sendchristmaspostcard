@@ -262,7 +262,7 @@ describe("design pages", () => {
     }
   });
 
-  it("makes the design page's main entity a Product at the page URL, with the offer on the order form", async () => {
+  it("makes the design page's main entity a Product whose page and offer URLs are the design page", async () => {
     const { guidePageJsonLd } = await import("@/server/seo/jsonld");
     const { designGuidePath } = await import("./designs");
     const [page, product] = guidePageJsonLd(guideFor(designGuidePath("robin"))!) as [
@@ -271,7 +271,7 @@ describe("design pages", () => {
     ];
     const url = "https://sendchristmaspostcard.com/christmas-postcard-designs/robin";
     expect(product).toMatchObject({ "@type": "Product", "@id": `${url}#product`, url, image: "https://sendchristmaspostcard.com/designs/robin.png" });
-    expect(product.offers.url).toBe("https://sendchristmaspostcard.com/create?design=robin");
+    expect(product.offers.url).toBe(url); // Google wants the product page, not the customisation gateway
     expect(page["@graph"].find((node) => node["@type"] === "WebPage")?.mainEntity).toEqual({ "@id": `${url}#product` });
   });
 

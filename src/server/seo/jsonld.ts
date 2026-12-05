@@ -135,9 +135,12 @@ function shippingDetails(zone: Zone) {
 
 const shipping = ZONES.map(shippingDetails);
 
+/**
+ * A design as a Product. `url` is its design page; Merchant Center wants the offer to point at that product page
+ * rather than the order form (a "gateway where customers begin the customization"), so the offer links there too.
+ */
 export function productJsonLd(design: SeoDesign) {
-  const checkout = publicUrl(`/create?${new URLSearchParams({ design: design.id })}`);
-  const url = design.url ? publicUrl(design.url) : checkout;
+  const url = publicUrl(design.url ?? `/create?${new URLSearchParams({ design: design.id })}`);
   return {
     "@context": context,
     "@type": "Product",
@@ -150,7 +153,7 @@ export function productJsonLd(design: SeoDesign) {
     brand: { "@type": "Brand", name: SITE_NAME },
     offers: {
       "@type": "Offer",
-      url: checkout,
+      url,
       price: euros(PRICES.EUR.europe),
       priceCurrency: "EUR",
       availability: `${context}/InStock`,
