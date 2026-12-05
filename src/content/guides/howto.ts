@@ -1,8 +1,9 @@
 /**
  * "Send a postcard with your AI assistant" pages: how to connect Claude, ChatGPT and developer tools to our MCP
- * server, then what to ask. Every setup step comes from the vendor's own documentation, read on 2026-12-04
- * (docs/gtm/research/mcp-client-setup.md, which also marks what was tested). Steps the research marked
- * unverified are left out. Vendor UIs change often: re-read the sources before bumping GUIDES_UPDATED.
+ * server, then what to ask. Every setup step comes from the vendor's own documentation, read on 2026-12-04 (our
+ * research notes, kept outside the repo, also mark what was tested). Steps and plan limits the research marked
+ * unverified or inferred are left out or worded as untested. Vendor UIs change often: re-read the sources (each
+ * page lists them) before bumping GUIDES_UPDATED.
  *
  * Fenced code blocks must not contain blank lines (Prose splits blocks on them).
  */
@@ -17,6 +18,8 @@ export const howtoGuidePath = (slug: string) => `${HOWTO_HUB_PATH}/${slug}`;
 const checked = "2026-12-04";
 const MCP_URL = `${SITE_URL}/mcp`;
 const CLAUDE_PREFILL = `https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=postcards&connectorUrl=${encodeURIComponent(MCP_URL)}`;
+/** The page's main button goes to the setup steps until the prefilled link has been clicked once in a signed-in account. */
+const CLAUDE_SETUP_ANCHOR = `${howtoGuidePath("send-a-postcard-with-claude")}#add-the-postcards-connector`;
 
 const SOURCES = {
   claudeConnectors: { label: "Claude Help Center: custom connectors using remote MCP", url: "https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp", checked },
@@ -48,7 +51,7 @@ const WHAT_IT_DOES = () => [
 const ASK_EXAMPLES = [
   "- \"Send a Christmas postcard to my aunt in Munich with the robin design. Sign it from all of us.\"",
   `- "What would it cost to send cards to five friends in the UK and the US, and when do I need to order?"`,
-  "- \"Make a postcard from this photo for my grandparents in Kraków, with a short message in Polish.\"",
+  "- \"Make a postcard from the photo at this link for my grandparents in Kraków, with a short message in Polish.\"",
 ].join("\n");
 
 const PAYMENT_ANSWER = "No. Your assistant only gets a payment link. You pay on Stripe's checkout page, and your card details never reach the assistant or us.";
@@ -62,12 +65,13 @@ export function howtoHubGuide(): Guide {
     [
       "| Assistant | How you connect | Plans |",
       "| --- | --- | --- |",
-      `| [Claude](${howtoGuidePath("send-a-postcard-with-claude")}) (web, desktop and mobile) | Add a custom connector, no sign-in | Every plan, including Free (one custom connector) |`,
+      `| [Claude](${howtoGuidePath("send-a-postcard-with-claude")}) (web and desktop, then mobile) | Add a custom connector, no sign-in | Every plan, including Free (one custom connector). On Team and Enterprise, an owner adds it |`,
       `| [ChatGPT](${howtoGuidePath("send-a-postcard-with-chatgpt")}) (web) | Add a custom MCP server | Business, Enterprise and Edu |`,
       `| [Claude Code, Codex, Cursor, VS Code and other developer tools](${howtoGuidePath("connect-postcards-mcp-server")}) | One command or a few lines of config | See each tool |`,
     ].join("\n"),
     "## What to ask",
     ASK_EXAMPLES,
+    "For your own photo, give your assistant a public link to it. A photo attached to the chat can't be passed on; to upload one from your device, use the order form.",
     "## No AI assistant?",
     `The [order form](/create) takes about two minutes: pick a design, write your message, add up to ${MAX_RECIPIENTS} addresses, preview both sides and pay.`,
   ].join("\n\n");
@@ -95,7 +99,7 @@ export function howtoHubGuide(): Guide {
 export function claudeGuide(): Guide {
   const body = [
     "## Add the postcards connector",
-    `**Quick way:** open [this link to add the connector](${CLAUDE_PREFILL}) while signed in to Claude on the web. It fills in the name and the address; choose **No sign-in** if asked, then click **Add**. If the dialog doesn't open, add it by hand:`,
+    `**Quick way:** while signed in to Claude on the web, open [Anthropic's install link for the connector](${CLAUDE_PREFILL}). It opens the **Add custom connector** dialog with the name and address filled in. Check that the address is \`${MCP_URL}\`, then follow the dialog. If it doesn't open, add the connector by hand:`,
     [
       "- Open **Customize > Connectors** on claude.ai or in the desktop app.",
       "- Click **+ Add**, then **Add custom connector**.",
@@ -113,13 +117,13 @@ export function claudeGuide(): Guide {
     ].join("\n"),
     "On the Free plan you can add one custom connector. On Team and Enterprise, an owner adds it under **Organization settings > Connectors** (**Add**, then **Custom**, then **Web**), and members click **Connect**. Once added, it works on the web, in the desktop app and in the mobile app; add it on the web or desktop first.",
     "## Send your first card",
-    "In a chat, click **+**, then **Connectors**, and check that `postcards` is on. Then ask, for example:",
+    "In a chat, click **+**, then **Connectors** (some accounts show **Plugins**), and check that `postcards` is on. Then ask, for example:",
     ASK_EXAMPLES,
     `Claude shows you designs, checks the price (${prices()}) and the order-by date, prepares previews of both sides, and gives you a payment link. You pay on Stripe's checkout page; we print and post the card.`,
     "## Claude Code",
     "For one project:",
     `\`\`\`\nclaude mcp add --transport http postcards ${MCP_URL}\n\`\`\``,
-    "For all your projects, add `--scope user`. Check it with `claude mcp get postcards` or `/mcp`. Connectors you add on claude.ai also show up in Claude Code when it is signed in with your claude.ai account.",
+    "For all your projects, add `--scope user`. Check it with `claude mcp get postcards` or `/mcp`. Connectors you add on claude.ai also show up in Claude Code when it is signed in with a claude.ai subscription.",
   ].join("\n\n");
 
   return {
@@ -128,18 +132,18 @@ export function claudeGuide(): Guide {
     title: "Send a Christmas postcard with Claude",
     crumb: "Claude",
     metaTitle: "How to Send a Real Christmas Postcard with Claude (2026)",
-    description: "Add the postcards connector to Claude, then ask it to design and prepare a printed Christmas postcard. You see both sides and pay on Stripe. Free plan works.",
+    description: "Add the postcards connector to Claude, then ask it to prepare a printed Christmas postcard. You see both sides and pay on Stripe. Works on Claude's free plan.",
     lead: `Add the postcards connector to Claude once, then ask it to send a card. Claude picks a design, checks the price and the Christmas order-by date, shows you both sides and gives you a payment link. It works on Claude's free plan.`,
     body,
     faq: [
       ["Which Claude plans can add the connector?", "Free, Pro, Max, Ultra, Team and Enterprise. The Free plan allows one custom connector."],
       ["Does Claude see my payment details?", PAYMENT_ANSWER],
-      ["What does the connector get from my chat?", "Only what Claude sends to its tools: the design, your message, the addresses and the countries for the card. It needs no sign-in and can't read your other chats."],
+      ["What does the connector get from my chat?", "Only what Claude puts in a tool call: the design or photo, your message, and each recipient's name and address. The server needs no sign-in."],
       ["Can I use it on my phone?", "Yes. Add the connector on the web or in the desktop app, and it works in the Claude mobile app too."],
     ],
     sources: [SOURCES.claudeConnectors, SOURCES.claudeUnlisted, SOURCES.claudeInstallLink, SOURCES.claudeCode],
     related: [howtoGuidePath("send-a-postcard-with-chatgpt"), howtoGuidePath("connect-postcards-mcp-server"), "/agents"],
-    cta: { label: "Add the connector to Claude", href: CLAUDE_PREFILL },
+    cta: { label: "Add the connector to Claude", href: CLAUDE_SETUP_ANCHOR },
     updated: GUIDES_UPDATED,
   };
 }
@@ -150,7 +154,7 @@ export function chatgptGuide(): Guide {
     [
       "- **Business:** admins and owners create and publish it.",
       "- **Enterprise and Edu:** admins and owners, and members with the **Create plugins with MCPs** permission.",
-      "- **Pro:** OpenAI says Pro users can connect custom MCP servers with read and fetch permissions. That covers browsing designs and prices, but preparing an order needs full MCP support.",
+      "- **Pro:** OpenAI says Pro users can connect custom MCP servers with read and fetch permissions. We haven't tested Pro: browsing designs and prices should work, but preparing an order probably needs full MCP support.",
     ].join("\n"),
     "If you don't see **Add custom MCP server**, your plan or role doesn't allow it. Use [Claude](" + howtoGuidePath("send-a-postcard-with-claude") + "), which works on its free plan, or the [order form](/create).",
     "## Add the postcards server (ChatGPT on the web)",
@@ -181,12 +185,12 @@ export function chatgptGuide(): Guide {
     crumb: "ChatGPT",
     metaTitle: "How to Send a Christmas Postcard with ChatGPT (2026)",
     description: "Add our postcard server to ChatGPT on Business, Enterprise or Edu, then ask it to prepare a printed Christmas card. You see both sides and pay on Stripe.",
-    lead: "On ChatGPT Business, Enterprise and Edu you can add our postcard server to ChatGPT on the web and ask it to prepare a printed Christmas card. On other plans, use Claude, Codex or the order form.",
+    lead: "On ChatGPT Business, Enterprise and Edu you can add our postcard server to ChatGPT on the web and ask it to prepare a printed Christmas card. On other plans, use Claude or the order form.",
     body,
     faq: [
       ["Is there a postcards plugin in ChatGPT's directory?", "Not yet. Until there is, add the server by URL as above, or use Claude."],
       ["Does ChatGPT see my payment details?", PAYMENT_ANSWER],
-      ["Does it work in the ChatGPT mobile app?", "Adding a custom MCP server is done on ChatGPT on the web."],
+      ["Does it work in the ChatGPT mobile app?", "Adding a custom MCP server works only in ChatGPT on the web. We haven't tested the server in the mobile app."],
     ],
     sources: [SOURCES.chatgptCustom, SOURCES.chatgptPlugins, SOURCES.codex],
     related: [howtoGuidePath("send-a-postcard-with-claude"), howtoGuidePath("connect-postcards-mcp-server"), "/agents"],
@@ -208,7 +212,7 @@ export function devToolsGuide(): Guide {
       "| Authentication | None |",
       "| Name we use | `postcards` |",
     ].join("\n"),
-    "Tools: `list_designs`, `upload_photo`, `quote_postcard`, `prepare_postcard`, `get_checkout_link`, `get_order_status` and `cancel_order`. Only `list_designs` and `quote_postcard` are read-only. Every write takes an explicit `mode`; on sendchristmaspostcard.com send `\"live\"`. Nothing is charged until a person pays on Stripe's checkout page. The full reference is on [the agent guide](/agents).",
+    "Tools: `list_designs`, `upload_photo`, `quote_postcard`, `prepare_postcard`, `get_checkout_link`, `get_order_status` and `cancel_order`, plus `pay_with_mpp` while machine payments are on. Only `list_designs` and `quote_postcard` are read-only. `upload_photo` and `prepare_postcard` take an explicit `mode`; on sendchristmaspostcard.com send `\"live\"`. Nothing is charged until the order is paid, normally by a person on Stripe's checkout page. The full reference is on [the agent guide](/agents).",
     "## Claude Code",
     `\`\`\`\nclaude mcp add --transport http postcards ${MCP_URL}\n\`\`\``,
     "Add `--scope user` for all your projects. To share it with a team, put it in `.mcp.json` in the project root (`\"type\": \"http\"` is required):",
@@ -221,16 +225,17 @@ export function devToolsGuide(): Guide {
     "Add it to `~/.cursor/mcp.json` for all projects, or `.cursor/mcp.json` for one, then restart:",
     json(["{", "  \"mcpServers\": {", "    \"postcards\": {", `      "url": "${MCP_URL}"`, "    }", "  }", "}"]),
     "## VS Code with GitHub Copilot",
-    "Run **MCP: Add Server** from the Command Palette, choose **HTTP**, enter the URL and use `postcards` as the server ID. Or add it to `~/.copilot/mcp-config.json`:",
+    "Add it to `~/.copilot/mcp-config.json`:",
     json(["{", "  \"mcpServers\": {", "    \"postcards\": {", "      \"type\": \"http\",", `      "url": "${MCP_URL}",`, "      \"tools\": [\"*\"]", "    }", "  }", "}"]),
-    "On Copilot Business and Enterprise, an admin has to turn on the **MCP servers in Copilot** policy first.",
+    "Or run **MCP: Add Server** from the Command Palette and follow the prompts (HTTP, the URL above, server ID `postcards`). On Copilot Business and Enterprise, an admin has to turn on the **MCP servers in Copilot** policy first.",
     "## Devin Desktop (formerly Windsurf)",
-    `Add it to \`~/.config/devin/mcp_config.json\` (Windows: \`%APPDATA%\\devin\\mcp_config.json\`), or run \`devin mcp add -s user postcards ${MCP_URL}\`:`,
+    `Add it to \`~/.config/devin/mcp_config.json\` (Windows: \`%APPDATA%\\devin\\mcp_config.json\`; these files apply from version 3000.3), or, with the Devin CLI installed, run \`devin mcp add -s user postcards ${MCP_URL}\`:`,
     json(["{", "  \"mcpServers\": {", "    \"postcards\": {", `      "url": "${MCP_URL}"`, "    }", "  }", "}"]),
     "## Antigravity",
     "Add it to `~/.gemini/config/mcp_config.json`. Antigravity uses `serverUrl`, not `httpUrl`:",
     json(["{", "  \"mcpServers\": {", "    \"postcards\": {", `      "serverUrl": "${MCP_URL}"`, "    }", "  }", "}"]),
     "## Gemini CLI",
+    "Gemini CLI is now for enterprise licences; on a personal Google account, use Antigravity above.",
     `\`\`\`\ngemini mcp add --transport http --scope user postcards ${MCP_URL}\n\`\`\``,
     "In `~/.gemini/settings.json`, use `httpUrl` (in Gemini CLI, `url` means SSE).",
   ].join("\n\n");

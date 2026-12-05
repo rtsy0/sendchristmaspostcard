@@ -74,15 +74,15 @@ const otherLanguages = NUMBER_WORDS[OTHER_LANGUAGES] ?? String(OTHER_LANGUAGES);
 export function countryGuide(page: CountryPage): Guide {
   const f = destinationFacts(page.code);
   const deliveredBy = page.operator ?? "the local post";
-  const included = zoneFor(page.code) === "europe" ? "postage and VAT" : "postage";
+  const included = zoneFor(page.code) === "europe" ? "printing, postage and VAT" : "printing and postage";
   const title = `Send a Christmas postcard to ${page.name}`;
   const local = f.provider !== "printone";
   const route = local
     ? `printed in ${f.printedIn} and mailed with ${f.postedWith}`
     : `printed in ${f.printedIn}, posted with PostNL and delivered by ${deliveredBy}`;
   const currencyLine = f.currency === "EUR"
-    ? `${f.price} per card, including printing and ${included}.`
-    : `${f.price} per card when every card in the order goes to ${page.name}, including printing and ${included}. In an order that also has cards to other countries, a card to ${page.name} costs ${f.mixedPrice}.`;
+    ? `${f.price} per card, including ${included}.`
+    : `${f.price} per card when every card in the order goes to ${page.name}, including ${included}. In an order that also has cards to other countries, a card to ${page.name} costs ${f.mixedPrice}.`;
   const greetingLine = page.langs
     ? `Our original designs can carry the greeting in ${joinNames([...page.langs.map((lang) => `${englishLanguageName(lang)} (${GREETINGS[lang].short})`), "English"]).replace(" & ", " or ")}. You can also upload your own photo.`
     : page.greeting

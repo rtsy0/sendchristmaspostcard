@@ -201,7 +201,10 @@ describe("how-to guides", () => {
     expect(dev.body).toContain(`codex mcp add postcards --url ${SITE_URL}/mcp`);
     expect(dev.body).toContain(`"serverUrl": "${SITE_URL}/mcp"`);
     const claude = guideFor("/how-to/send-a-postcard-with-claude")!;
-    expect(claude.cta?.href).toBe(`https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=postcards&connectorUrl=${encodeURIComponent(`${SITE_URL}/mcp`)}`);
+    expect(claude.body).toContain(`(https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=postcards&connectorUrl=${encodeURIComponent(`${SITE_URL}/mcp`)})`);
+    // The main button goes to the setup steps until the prefilled install link has been clicked in a signed-in account.
+    expect(claude.cta?.href).toBe("/how-to/send-a-postcard-with-claude#add-the-postcards-connector");
+    expect(claude.body).toContain("## Add the postcards connector");
   });
 
   it("keeps fenced code blocks free of blank lines so Prose renders them", () => {
@@ -222,7 +225,7 @@ describe("build story", () => {
   it("links every commit it cites to the public repository", async () => {
     const { STORY_PATH } = await import("./story");
     const guide = guideFor(STORY_PATH)!;
-    const shas = [...guide.body.matchAll(/\[`([0-9a-f]{7})`\]\(([^)]+)\)/g)];
+    const shas = [...guide.body.matchAll(/\[([0-9a-f]{7})\]\(([^)]+)\)/g)];
     expect(shas.length).toBeGreaterThanOrEqual(15);
     for (const [, sha, url] of shas) expect(url).toBe(`https://github.com/rtsy0/sendchristmaspostcard/commit/${sha}`);
   });
