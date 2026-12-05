@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { designs } from "@/designs/registry";
 import { cutoffFor, plannedProvider } from "@/core/cutoffs";
+import { GREETINGS } from "@/core/constants";
 import { cardPriceTo } from "@/lib/display";
 import { allGuides, guideFor, guideRouteFor } from ".";
 import { DESIGN_COUNT } from "./facts";
@@ -261,13 +262,62 @@ describe("design pages", () => {
     }
   });
 
-  it("puts the product URL on the design page and keeps the offer on the order form", async () => {
-    const { productJsonLd } = await import("@/server/seo/jsonld");
+  it("makes the design page's main entity a Product at the page URL, with the offer on the order form", async () => {
+    const { guidePageJsonLd } = await import("@/server/seo/jsonld");
     const { designGuidePath } = await import("./designs");
-    const product = productJsonLd({ id: "robin", name: "Little Robin", description: "x", thumbnailUrl: "/designs/robin.png", url: designGuidePath("robin") });
-    expect(product.url).toBe("https://sendchristmaspostcard.com/christmas-postcard-designs/robin");
-    expect(product["@id"]).toBe("https://sendchristmaspostcard.com/christmas-postcard-designs/robin#product");
+    const [page, product] = guidePageJsonLd(guideFor(designGuidePath("robin"))!) as [
+      { "@graph": { "@type": string; mainEntity?: { "@id": string } }[] },
+      { "@type": string; "@id": string; url: string; image: string; offers: { url: string } },
+    ];
+    const url = "https://sendchristmaspostcard.com/christmas-postcard-designs/robin";
+    expect(product).toMatchObject({ "@type": "Product", "@id": `${url}#product`, url, image: "https://sendchristmaspostcard.com/designs/robin.png" });
     expect(product.offers.url).toBe("https://sendchristmaspostcard.com/create?design=robin");
+    expect(page["@graph"].find((node) => node["@type"] === "WebPage")?.mainEntity).toEqual({ "@id": `${url}#product` });
+  });
+
+  it("lists the design pages as the hub's main entity", async () => {
+    const { guidePageJsonLd } = await import("@/server/seo/jsonld");
+    const { DESIGNS_HUB_PATH, DESIGN_FACTS, designGuidePath } = await import("./designs");
+    const [page, list] = guidePageJsonLd(guideFor(DESIGNS_HUB_PATH)!) as [
+      { "@graph": { "@type": string; mainEntity?: { "@id": string } }[] },
+      { "@type": string; "@id": string; itemListElement: { position: number; url: string; name: string }[] },
+    ];
+    expect(list["@type"]).toBe("ItemList");
+    expect(list.itemListElement.map((item) => item.url)).toEqual(DESIGN_FACTS.map((d) => `https://sendchristmaspostcard.com${designGuidePath(d.id)}`));
+    expect(list.itemListElement[0]).toMatchObject({ position: 1, name: DESIGN_FACTS[0].name });
+    expect(page["@graph"].find((node) => node["@type"] === "WebPage")?.mainEntity).toEqual({ "@id": list["@id"] });
+  });
+
+  it("quotes the greeting each design actually prints", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { DESIGN_FACTS, designGuidePath } = await import("./designs");
+    for (const design of DESIGN_FACTS) {
+      const art = readFileSync(`src/designs/art/${design.id}.ts`, "utf8");
+      expect(art, design.id).toContain(`greeting(greetingLang, "${design.greeting}")`);
+      expect(guideFor(designGuidePath(design.id))!.body).toContain(`"${GREETINGS.en[design.greeting]}"`);
+    }
+  });
+
+  it("describes each design in words no other design page uses", async () => {
+    const { DESIGN_FACTS } = await import("./designs");
+    const layouts = DESIGN_FACTS.map((d) => d.layout);
+    expect(new Set(layouts).size).toBe(layouts.length);
+    for (const layout of layouts) expect(layout.length).toBeGreaterThan(60);
+  });
+
+  it("declares image sizes that match the PNG files", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { DESIGN_FACTS, designGuidePath } = await import("./designs");
+    for (const design of DESIGN_FACTS) {
+      const image = guideFor(designGuidePath(design.id))!.image!;
+      const png = readFileSync(`public${image.src}`);
+      expect([png.readUInt32BE(16), png.readUInt32BE(20)], image.src).toEqual([image.width, image.height]);
+    }
+  });
+
+  it("keeps the design registry out of the guides, which the proxy bundles", async () => {
+    const { readFileSync } = await import("node:fs");
+    expect(readFileSync("src/content/guides/designs.ts", "utf8")).not.toMatch(/from "@\/designs\//);
   });
 
   it("shows all designs on the hub", async () => {

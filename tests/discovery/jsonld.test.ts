@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 import { JsonLd } from "@/components/JsonLd";
-import { faqJsonLd, organizationJsonLd, productJsonLd, serviceJsonLd, websiteJsonLd } from "@/server/seo/jsonld";
+import { faqJsonLd, itemListJsonLd, organizationJsonLd, productJsonLd, serviceJsonLd, websiteJsonLd } from "@/server/seo/jsonld";
 
 const product = productJsonLd({
   id: "winter-forest",
@@ -24,12 +24,38 @@ it("serializes a design as a Product with accurate Offer and shipping data", () 
       priceCurrency: "EUR",
       shippingDetails: [
         { "@type": "OfferShippingDetails", shippingDestination: { addressCountry: expect.arrayContaining(["NL"]) } },
-        { "@type": "OfferShippingDetails", shippingDestination: { addressCountry: expect.arrayContaining(["US"]) } },
+        { "@type": "OfferShippingDetails", shippingDestination: { addressCountry: expect.arrayContaining(["CA"]) } },
       ],
       hasMerchantReturnPolicy: { "@type": "MerchantReturnPolicy" },
     },
   });
   expect(payload.offers.shippingDetails[1].shippingDestination.addressCountry).not.toContain("RU");
+});
+
+it("makes no euro price claim for the UK or the US, which a single-country order pays in pounds or dollars", () => {
+  const countries = product.offers.shippingDetails.flatMap((detail) => detail.shippingDestination.addressCountry);
+  expect(countries).toEqual(expect.arrayContaining(["DE", "NL", "PL", "CA", "AU"]));
+  expect(countries).not.toContain("GB");
+  expect(countries).not.toContain("US");
+});
+
+it("names the countries the return policy applies to, within Google's limit of 50", () => {
+  for (const policy of [product.offers.hasMerchantReturnPolicy, organizationJsonLd().hasMerchantReturnPolicy]) {
+    expect(policy.applicableCountry.length).toBeGreaterThan(30);
+    expect(policy.applicableCountry.length).toBeLessThanOrEqual(50);
+    expect(policy.applicableCountry).toEqual(expect.arrayContaining(["PL", "DE", "GB", "US", "NL", "FR"]));
+    expect(new Set(policy.applicableCountry).size).toBe(policy.applicableCountry.length);
+  }
+});
+
+it("lists designs as an ItemList of their own pages", () => {
+  const list = itemListJsonLd("/", [{ name: "Little Robin", path: "/christmas-postcard-designs/robin" }]);
+  expect(list).toEqual({
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    "@id": "https://sendchristmaspostcard.com/#designs",
+    itemListElement: [{ "@type": "ListItem", position: 1, name: "Little Robin", url: "https://sendchristmaspostcard.com/christmas-postcard-designs/robin" }],
+  });
 });
 
 it("escapes JSON-LD script terminators while preserving the original value", () => {

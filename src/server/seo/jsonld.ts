@@ -1,7 +1,9 @@
 import { BLOCKED_COUNTRIES, PRICES, ZONES, type Zone } from "@/core/constants";
 import { COUNTRY_NAMES, zoneFor } from "@/core/countries";
+import { orderCurrency } from "@/core/currency";
 import { cutoffFor, plannedProvider } from "@/core/cutoffs";
 import type { DesignSummary } from "@/core/schemas";
+import { guideCrumbs, type Guide } from "@/content/guides";
 import { OWNER } from "@/content/legal";
 import type { FaqEntry } from "./content";
 import { CONTACT_EMAIL, DESCRIPTION, PROFILE_URLS, SITE_NAME, publicUrl } from "./site";
@@ -14,9 +16,17 @@ const destinations = Object.keys(COUNTRY_NAMES).filter((code) => !blocked.has(co
 
 type SeoDesign = Pick<DesignSummary, "id" | "name" | "description" | "thumbnailUrl"> & { url?: string };
 
+/** Google accepts up to 50 countries per return policy: the EU and our other main destinations. */
+const RETURN_POLICY_COUNTRIES = [
+  "AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE", "IT", "LV", "LT", "LU", "MT", "NL",
+  "PL", "PT", "RO", "SK", "SI", "ES", "SE", "GB", "US", "CH", "NO", "IS", "CA", "AU", "NZ", "JP", "SG", "KR", "IL", "MX",
+  "BR", "ZA", "HK", "AE", "IN",
+].filter((code) => destinations.includes(code));
+
 /** Personalised postcards are exempt from the EU withdrawal right; refunds follow the terms (section 5). */
 const returnPolicy = {
   "@type": "MerchantReturnPolicy",
+  applicableCountry: RETURN_POLICY_COUNTRIES,
   returnPolicyCategory: `${context}/MerchantReturnNotPermitted`,
   merchantReturnLink: publicUrl("/legal/terms"),
 };
@@ -93,8 +103,14 @@ function euros(minor: number) {
   return (minor / 100).toFixed(2);
 }
 
+/**
+ * The offer is in euros, so it lists only destinations a one-card order pays in euros: a card to the UK alone is
+ * charged in pounds and one to the US alone in dollars, and a euro price for them would not match checkout.
+ */
+const euroDestinations = destinations.filter((country) => orderCurrency([country]) === "EUR");
+
 function shippingDetails(zone: Zone) {
-  const countries = destinations.filter((country) => zoneFor(country) === zone);
+  const countries = euroDestinations.filter((country) => zoneFor(country) === zone);
   // Each destination's estimate from the supplier that prints it (US → Lob, GB → Stannp, else print.one).
   const deliveryDays = countries.flatMap((country) => cutoffFor(country, plannedProvider(country)).deliveryDays);
   return {
@@ -147,12 +163,18 @@ export function productJsonLd(design: SeoDesign) {
       },
       seller: { "@id": organizationId },
       shippingDetails: shipping,
-      hasMerchantReturnPolicy: {
-        "@type": "MerchantReturnPolicy",
-        returnPolicyCategory: `${context}/MerchantReturnNotPermitted`,
-        merchantReturnLink: publicUrl("/legal/terms"),
-      },
+      hasMerchantReturnPolicy: returnPolicy,
     },
+  };
+}
+
+/** Links to pages that each describe one item (the design pages), in display order. */
+export function itemListJsonLd(path: string, items: readonly { name: string; path: string }[]) {
+  return {
+    "@context": context,
+    "@type": "ItemList",
+    "@id": `${publicUrl(path)}#designs`,
+    itemListElement: items.map((item, i) => ({ "@type": "ListItem", position: i + 1, name: item.name, url: publicUrl(item.path) })),
   };
 }
 
@@ -166,6 +188,8 @@ export function guideJsonLd(guide: {
   path: string; title: string; description: string; updated: string;
   faq?: readonly (readonly [string, string])[];
   crumbs: readonly { name: string; path: string }[];
+  /** `@id` of what the page is about: a design page's Product, the hub's list of designs. */
+  mainEntity?: string;
 }) {
   const url = publicUrl(guide.path);
   const graph: object[] = [
@@ -179,6 +203,7 @@ export function guideJsonLd(guide: {
       inLanguage: "en",
       isPartOf: { "@id": websiteId },
       publisher: { "@id": organizationId },
+      ...(guide.mainEntity && { mainEntity: { "@id": guide.mainEntity } }),
     },
     {
       "@type": "BreadcrumbList",
@@ -192,4 +217,15 @@ export function guideJsonLd(guide: {
     graph.push(faq);
   }
   return { "@context": context, "@graph": graph };
+}
+
+/** Every JSON-LD block a guide page carries: the page itself, plus its Product or its list of designs. */
+export function guidePageJsonLd(guide: Guide): object[] {
+  const product = guide.product && productJsonLd({ ...guide.product, url: guide.path });
+  const list = guide.gallery?.length
+    ? itemListJsonLd(guide.path, guide.gallery.map((item) => ({ name: item.label, path: item.href })))
+    : undefined;
+  const about = product ?? list;
+  const page = guideJsonLd({ ...guide, crumbs: guideCrumbs(guide), mainEntity: about?.["@id"] });
+  return about ? [page, about] : [page];
 }

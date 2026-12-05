@@ -24,7 +24,7 @@ function Front({ src, alt, priority, sizes }: CardPreviewProps) {
       alt={alt}
       fill
       sizes={sizes ?? "(max-width: 700px) 90vw, 420px"}
-      priority={priority}
+      preload={priority}
       className={styles.img}
     />
   );

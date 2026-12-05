@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { Prose } from "@/components/Prose";
 import { guideCrumbs, relatedTitle, type Guide } from "@/content/guides";
 import { longDate } from "@/lib/display";
-import { guideJsonLd, productJsonLd } from "@/server/seo/jsonld";
+import { guidePageJsonLd } from "@/server/seo/jsonld";
 import styles from "./GuidePage.module.css";
 
 /** One guide, rendered from the same data as its markdown twin. */
@@ -16,8 +16,7 @@ export function GuidePage({ guide, nonce }: { guide: Guide; nonce?: string }) {
   const crumbs = guideCrumbs(guide);
   return (
     <>
-      <JsonLd data={guideJsonLd({ ...guide, crumbs })} nonce={nonce} />
-      {guide.product && <JsonLd data={productJsonLd({ ...guide.product, url: guide.path })} nonce={nonce} />}
+      {guidePageJsonLd(guide).map((data, i) => <JsonLd key={i} data={data} nonce={nonce} />)}
       <PageHeader title={guide.title} lead={guide.lead}>
         {guide.cta && (
           <div className={styles.headerAction}>
@@ -37,7 +36,7 @@ export function GuidePage({ guide, nonce }: { guide: Guide; nonce?: string }) {
         </nav>
         {guide.image && (
           <figure className={styles.figure}>
-            <Image src={guide.image.src} alt={guide.image.alt} width={guide.image.width} height={guide.image.height} priority sizes="(max-width: 760px) 100vw, 720px" />
+            <Image src={guide.image.src} alt={guide.image.alt} width={guide.image.width} height={guide.image.height} preload sizes="(max-width: 760px) 100vw, 720px" />
           </figure>
         )}
         <Prose markdown={guide.body} />
@@ -46,7 +45,7 @@ export function GuidePage({ guide, nonce }: { guide: Guide; nonce?: string }) {
             {guide.gallery.map((item) => (
               <li key={item.href}>
                 <Link href={item.href} className={styles.galleryLink}>
-                  <Image src={item.image.src} alt={item.image.alt} width={item.image.width} height={item.image.height} sizes="(max-width: 560px) 100vw, 240px" />
+                  <Image src={item.image.src} alt="" width={item.image.width} height={item.image.height} sizes="(max-width: 560px) 100vw, 240px" />
                   <span>{item.label}</span>
                 </Link>
               </li>

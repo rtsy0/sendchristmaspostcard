@@ -175,6 +175,11 @@
   margin-bottom: 2.75rem;
 }
 
+.headLink {
+  justify-self: start;
+  font-weight: 600;
+}
+
 .sectionLead {
   max-width: 38rem;
   font-size: var(--step-1);

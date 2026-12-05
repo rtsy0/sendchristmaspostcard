@@ -23,6 +23,7 @@ describe("Organization JSON-LD trust signals", () => {
   it("states the organisation-wide return policy with a link to the terms", () => {
     expect(org.hasMerchantReturnPolicy).toEqual({
       "@type": "MerchantReturnPolicy",
+      applicableCountry: expect.arrayContaining(["PL", "GB", "US"]),
       returnPolicyCategory: "https://schema.org/MerchantReturnNotPermitted",
       merchantReturnLink: `${site}/legal/terms`,
     });
