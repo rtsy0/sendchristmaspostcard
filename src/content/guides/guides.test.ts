@@ -202,10 +202,14 @@ describe("how-to guides", () => {
     expect(dev.body).toContain(`codex mcp add postcards --url ${SITE_URL}/mcp`);
     expect(dev.body).toContain(`"serverUrl": "${SITE_URL}/mcp"`);
     const claude = guideFor("/how-to/send-a-postcard-with-claude")!;
-    expect(claude.body).toContain(`(https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=postcards&connectorUrl=${encodeURIComponent(`${SITE_URL}/mcp`)})`);
-    // The main button goes to the setup steps until the prefilled install link has been clicked in a signed-in account.
-    expect(claude.cta?.href).toBe("/how-to/send-a-postcard-with-claude#add-the-postcards-connector");
-    expect(claude.body).toContain("## Add the postcards connector");
+    const install = `https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Send%20Christmas%20Postcard&connectorUrl=${encodeURIComponent(`${SITE_URL}/mcp`)}`;
+    expect(claude.body).toContain(`(${install})`);
+    // The install link worked in a signed-in account, so the main button opens it.
+    expect(claude.cta?.href).toBe(install);
+    // Claude and ChatGPT show the connector by name; CLIs and config files keep the identifier.
+    expect(claude.body).toContain("| Name | `Send Christmas Postcard` |");
+    expect(guideFor("/how-to/send-a-postcard-with-chatgpt")!.body).toContain("- Name it `Send Christmas Postcard`.");
+    expect(claude.body).toContain(`claude mcp add --transport http postcards ${SITE_URL}/mcp`);
   });
 
   it("keeps fenced code blocks free of blank lines so Prose renders them", () => {
