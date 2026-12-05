@@ -39,19 +39,19 @@ export function GuidePage({ guide, nonce }: { guide: Guide; nonce?: string }) {
             <Image src={guide.image.src} alt={guide.image.alt} width={guide.image.width} height={guide.image.height} preload sizes="(max-width: 760px) 100vw, 720px" />
           </figure>
         )}
-        <Prose markdown={guide.body} />
         {guide.gallery?.length ? (
           <ul className={styles.gallery} aria-label="Designs">
-            {guide.gallery.map((item) => (
+            {guide.gallery.map((item, i) => (
               <li key={item.href}>
                 <Link href={item.href} className={styles.galleryLink}>
-                  <Image src={item.image.src} alt="" width={item.image.width} height={item.image.height} sizes="(max-width: 560px) 100vw, 240px" />
+                  <Image src={item.image.src} alt="" width={item.image.width} height={item.image.height} preload={i < 3} sizes="(max-width: 560px) 100vw, 240px" />
                   <span>{item.label}</span>
                 </Link>
               </li>
             ))}
           </ul>
         ) : null}
+        <Prose markdown={guide.body} />
         {guide.faq?.length ? (
           <section className={styles.section} aria-labelledby="guide-faq">
             <h2 id="guide-faq">Frequently asked questions</h2>
