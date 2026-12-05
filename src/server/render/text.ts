@@ -7,21 +7,24 @@ import { metrics, type Family } from "./fonts";
 /** Shaping (ligatures, contextual alternates) can make real text a little wider than the sum of advances. */
 const SAFETY = 1.03;
 
-export function textWidth(family: Family, text: string, size: number, letterSpacing = 0): number {
+/** Width of one line. `letterSpacing` and `wordSpacing` are in the caller's units, as SVG applies them. */
+export function textWidth(family: Family, text: string, size: number, letterSpacing = 0, wordSpacing = 0): number {
   const m = metrics(family);
   let units = 0;
   let n = 0;
+  let spaces = 0;
   for (const ch of text) {
     units += m.advance(ch.codePointAt(0)!);
     n++;
+    if (ch === " ") spaces++;
   }
-  return ((units / m.unitsPerEm) * size + letterSpacing * Math.max(0, n - 1)) * SAFETY;
+  return ((units / m.unitsPerEm) * size + letterSpacing * Math.max(0, n - 1) + wordSpacing * spaces) * SAFETY;
 }
 
 /** Greedy word wrap. Honours "\n"; words wider than the line are broken between characters. */
-export function wrap(family: Family, text: string, size: number, maxWidth: number, letterSpacing = 0): string[] {
+export function wrap(family: Family, text: string, size: number, maxWidth: number, letterSpacing = 0, wordSpacing = 0): string[] {
   const out: string[] = [];
-  const fits = (s: string) => textWidth(family, s, size, letterSpacing) <= maxWidth;
+  const fits = (s: string) => textWidth(family, s, size, letterSpacing, wordSpacing) <= maxWidth;
   for (const para of text.split("\n")) {
     const words = para.split(" ").filter((w) => w.length > 0);
     if (words.length === 0) {
@@ -146,11 +149,14 @@ export interface TextBlockOptions {
   anchor?: "start" | "middle" | "end";
   fill?: string;
   letterSpacing?: number; // em fraction
+  wordSpacing?: number; // em fraction
   attrs?: string;
 }
 
 export function textBlock(o: TextBlockOptions): string {
-  const ls = o.letterSpacing ? ` letter-spacing="${(o.letterSpacing * o.size).toFixed(2)}"` : "";
+  const ls =
+    (o.letterSpacing ? ` letter-spacing="${(o.letterSpacing * o.size).toFixed(2)}"` : "") +
+    (o.wordSpacing ? ` word-spacing="${(o.wordSpacing * o.size).toFixed(2)}"` : "");
   const tspans = o.lines
     .map((l, i) => `<tspan x="${o.x.toFixed(2)}" y="${(o.y + i * o.lineHeight * o.size).toFixed(2)}">${esc(l)}</tspan>`)
     .join("");

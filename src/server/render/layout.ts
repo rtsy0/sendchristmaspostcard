@@ -5,7 +5,7 @@
  */
 import { LIMITS, PRINT_PROFILES, profilePixelSize, type FontId, type PrintProfile } from "@/core/constants";
 import type { Address } from "@/core/schemas";
-import { FAMILY, MESSAGE_FONTS, metrics } from "./fonts";
+import { FAMILY, MESSAGE_FONTS, metrics, type Family, type MessageFace } from "./fonts";
 import { capHeight, esc, textBlock, textWidth, wrap } from "./text";
 
 export interface Rect {
@@ -91,8 +91,8 @@ const INVISIBLE = /[\u200B-\u200F\u202A-\u202E\u2060-\u2069\u061C\uFEFF\u0000-\u
 const IGNORABLE = new Set([0xfe0e, 0xfe0f]);
 const segmenter = new Intl.Segmenter("en", { granularity: "grapheme" });
 
-export function sanitize(text: string, font: FontId): { text: string; unsupported: string[] } {
-  const m = metrics(MESSAGE_FONTS[font].family);
+export function sanitize(text: string, family: Family): { text: string; unsupported: string[] } {
+  const m = metrics(family);
   const normalised = text.normalize("NFC").replace(/\r\n?/g, "\n").replace(/\t/g, " ");
   const unsupported: string[] = [];
   let out = "";
@@ -123,6 +123,8 @@ export function sanitize(text: string, font: FontId): { text: string; unsupporte
  * ---------------------------------------------------------------------------------------------- */
 
 export interface MessageLayout {
+  /** The face the message is set in: the first of the font's faces that has every character. */
+  face: MessageFace;
   fits: boolean;
   sizePt: number;
   lines: string[];
@@ -134,18 +136,41 @@ export interface MessageLayout {
 
 const STEP_PT = 0.25;
 
+const missingLetters = (unsupported: string[]) => unsupported.filter((g) => /\p{L}/u.test(g)).length;
+
+/**
+ * Sanitise the message and sign-off in the first of the font's faces that has every letter in them. Only
+ * letters move the text to another face: an emoji or symbol no face has is dropped and reported, and one
+ * that a later face happens to have is not worth changing typeface for. When no face has every letter
+ * (a script none of them covers), the face missing the fewest wins, earliest first.
+ */
+function pickFace(font: FontId, message: string, from: string) {
+  let best: { face: MessageFace; msg: ReturnType<typeof sanitize>; from: ReturnType<typeof sanitize>; unsupported: string[]; missing: number } | undefined;
+  for (const face of MESSAGE_FONTS[font]) {
+    const m = sanitize(message, face.family);
+    const f = sanitize(from, face.family);
+    const unsupported = [...m.unsupported, ...f.unsupported.filter((u) => !m.unsupported.includes(u))];
+    const missing = missingLetters(unsupported);
+    if (!best || missing < best.missing) best = { face, msg: m, from: f, unsupported, missing };
+    if (missing === 0) break;
+  }
+  return best!;
+}
+
 export function layoutMessage(input: { message: string; from?: string; font: FontId }, box: Rect): MessageLayout {
-  const f = MESSAGE_FONTS[input.font];
-  const msg = sanitize(input.message.slice(0, LIMITS.maxMessageChars * 2), input.font);
-  const from = sanitize((input.from ?? "").slice(0, LIMITS.maxFromChars * 2), input.font);
-  const unsupported = [...msg.unsupported, ...from.unsupported.filter((u) => !msg.unsupported.includes(u))];
+  const { face: f, msg, from, unsupported } = pickFace(
+    input.font,
+    input.message.slice(0, LIMITS.maxMessageChars * 2),
+    (input.from ?? "").slice(0, LIMITS.maxFromChars * 2),
+  );
   const fromText = from.text.replace(/\n+/g, " ");
 
   const attempt = (pt: number) => {
     const size = pt * PT_MM;
     const lineAdvance = size * f.lineHeight;
-    const lines = msg.text ? wrap(f.family, msg.text, size, box.w) : [];
-    const fromLines = fromText ? wrap(f.family, fromText, size, box.w) : [];
+    const wordSpacing = (f.wordSpacing ?? 0) * size;
+    const lines = msg.text ? wrap(f.family, msg.text, size, box.w, 0, wordSpacing) : [];
+    const fromLines = fromText ? wrap(f.family, fromText, size, box.w, 0, wordSpacing) : [];
     const first = capHeight(f.family, size);
     // Height used: first cap height + (n-1) advances + descender room, then the sign-off block.
     const descent = (Math.abs(metrics(f.family).descender) / metrics(f.family).unitsPerEm) * size;
@@ -167,6 +192,7 @@ export function layoutMessage(input: { message: string; from?: string; font: Fon
     }
   }
   return {
+    face: f,
     fits: last.fits,
     sizePt: last.pt,
     lines: last.lines,
@@ -183,7 +209,6 @@ export function layoutMessage(input: { message: string; from?: string; font: Fon
 
 export interface BackOptions {
   geometry: BackGeometry;
-  font: FontId;
   layout: MessageLayout;
   accent: string;
   recipient?: Address;
@@ -207,8 +232,8 @@ export function addressLines(recipient: Address): string[] {
 
 export function backContent(o: BackOptions): string {
   const g = o.geometry;
-  const f = MESSAGE_FONTS[o.font];
   const L = o.layout;
+  const f = L.face;
   const box = L.box;
   const size = L.sizePt * PT_MM;
   const adv = size * f.lineHeight;
@@ -226,12 +251,12 @@ export function backContent(o: BackOptions): string {
 
   let y = box.y + capHeight(f.family, size);
   if (L.lines.length) {
-    parts.push(textBlock({ family: f.family, lines: L.lines, size, x: box.x, y, lineHeight: f.lineHeight, fill: BACK_STYLE.ink }));
+    parts.push(textBlock({ family: f.family, lines: L.lines, size, x: box.x, y, lineHeight: f.lineHeight, wordSpacing: f.wordSpacing, fill: BACK_STYLE.ink }));
     const descent = (Math.abs(metrics(f.family).descender) / metrics(f.family).unitsPerEm) * size;
     y += (L.lines.length - 1) * adv + descent + BACK_STYLE.fromGap + capHeight(f.family, size);
   }
   if (L.fromLines.length) {
-    parts.push(textBlock({ family: f.family, lines: L.fromLines, size, x: box.x, y, lineHeight: f.lineHeight, fill: BACK_STYLE.ink }));
+    parts.push(textBlock({ family: f.family, lines: L.fromLines, size, x: box.x, y, lineHeight: f.lineHeight, wordSpacing: f.wordSpacing, fill: BACK_STYLE.ink }));
   }
 
   // Footer, above the bottom strip and left of the zone.

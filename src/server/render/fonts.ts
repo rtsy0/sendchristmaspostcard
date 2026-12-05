@@ -19,6 +19,9 @@ export const FAMILY = {
   interSemi: "Inter SemiBold",
   bricolage: "Bricolage ExtraBold",
   bricolageCondensed: "Bricolage Condensed",
+  marck: "Marck Script",
+  mansalva: "Mansalva",
+  literata: "Literata",
 } as const;
 export type Family = (typeof FAMILY)[keyof typeof FAMILY];
 
@@ -33,14 +36,40 @@ const FILES: Record<Family, string> = {
   "Inter SemiBold": "Inter-SemiBold.ttf",
   "Bricolage ExtraBold": "BricolageGrotesque-ExtraBold.ttf",
   "Bricolage Condensed": "BricolageGrotesque-CondensedBold.ttf",
+  "Marck Script": "MarckScript-Regular.ttf",
+  Mansalva: "Mansalva-Regular.ttf",
+  Literata: "Literata-Regular.ttf",
 };
 
-/** Message fonts on the back. Sizes in points; line height as a multiple of the size. */
-export const MESSAGE_FONTS: Record<FontId, { family: Family; minPt: number; maxPt: number; lineHeight: number }> = {
-  handwritten: { family: FAMILY.caveat, minPt: 10, maxPt: 20, lineHeight: 1.12 },
-  script: { family: FAMILY.dancing, minPt: 9, maxPt: 17, lineHeight: 1.22 },
-  serif: { family: FAMILY.frauncesText, minPt: 7.5, maxPt: 14, lineHeight: 1.36 },
-  print: { family: FAMILY.inter, minPt: 7, maxPt: 13, lineHeight: 1.4 },
+/** A typeface for the message on the back. Sizes in points; line height as a multiple of the size; word spacing in em. */
+export interface MessageFace {
+  family: Family;
+  minPt: number;
+  maxPt: number;
+  lineHeight: number;
+  /** Added to every space. Marck Script's spaces are twice as wide as Dancing Script's. */
+  wordSpacing?: number;
+}
+
+const CAVEAT: MessageFace = { family: FAMILY.caveat, minPt: 10, maxPt: 20, lineHeight: 1.12 };
+const DANCING: MessageFace = { family: FAMILY.dancing, minPt: 9, maxPt: 17, lineHeight: 1.22 };
+const FRAUNCES: MessageFace = { family: FAMILY.frauncesText, minPt: 7.5, maxPt: 14, lineHeight: 1.36 };
+const INTER: MessageFace = { family: FAMILY.inter, minPt: 7, maxPt: 13, lineHeight: 1.4 };
+// Look-alikes for the scripts the first faces lack: Marck Script (Cyrillic) for Dancing Script,
+// Literata (Cyrillic, Greek) for Fraunces, Mansalva (Greek) for Caveat. Inter has Latin, Cyrillic and Greek.
+const MARCK: MessageFace = { family: FAMILY.marck, minPt: 9, maxPt: 17, lineHeight: 1.22, wordSpacing: -0.22 };
+const LITERATA: MessageFace = { family: FAMILY.literata, minPt: 7.5, maxPt: 14, lineHeight: 1.36 };
+const MANSALVA: MessageFace = { family: FAMILY.mansalva, minPt: 8, maxPt: 15, lineHeight: 1.2 };
+
+/**
+ * Message fonts on the back, each a list of faces. A message (with its sign-off) is set in the first face
+ * that has every character, so one card never mixes two typefaces; see pickFace in ./layout.
+ */
+export const MESSAGE_FONTS: Record<FontId, readonly [MessageFace, ...MessageFace[]]> = {
+  handwritten: [CAVEAT, MANSALVA, INTER],
+  script: [DANCING, MARCK, CAVEAT, MANSALVA, INTER],
+  serif: [FRAUNCES, LITERATA, INTER],
+  print: [INTER],
 };
 
 export function fontDir(): string {

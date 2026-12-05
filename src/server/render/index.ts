@@ -189,7 +189,6 @@ export const renderer = {
     const pxPerMm = dpi / 25.4;
     const inner = backContent({
       geometry: back,
-      font: spec.font,
       layout,
       accent: accentFor(spec),
       recipient: spec.recipient,

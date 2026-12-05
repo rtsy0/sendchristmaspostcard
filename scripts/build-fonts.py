@@ -32,6 +32,8 @@ INSTANCES = [
      "Bricolage ExtraBold", {"opsz": 96, "wdth": 100, "wght": 800}, False),
     ("bricolagegrotesque/BricolageGrotesque[opsz,wdth,wght].ttf", "BricolageGrotesque-CondensedBold.ttf",
      "Bricolage Condensed", {"opsz": 96, "wdth": 75, "wght": 700}, False),
+    # Cyrillic and Greek fallback for the serif message font (Fraunces has neither).
+    ("literata/Literata[opsz,wght].ttf", "Literata-Regular.ttf", "Literata", {"opsz": 12, "wght": 400}, False),
 ]
 
 
@@ -61,5 +63,9 @@ for src, out, family, pins, italic in INSTANCES:
 
 # Dancing Script has a Reserved Font Name, so we ship it unmodified (its default instance is wght 400).
 shutil.copy(os.path.join(SRC, "dancingscript/DancingScript[wght].ttf"), os.path.join(OUT, "DancingScript[wght].ttf"))
-for fam in ("caveat", "dancingscript", "fraunces", "inter", "bricolagegrotesque"):
+# Static fallbacks for scripts the message fonts lack, shipped unmodified (Marck Script has a Reserved Font Name):
+# Marck Script for Cyrillic in the script font, Mansalva for Greek in the handwritten and script fonts.
+for src in ("marckscript/MarckScript-Regular.ttf", "mansalva/Mansalva-Regular.ttf"):
+    shutil.copy(os.path.join(SRC, src), os.path.join(OUT, os.path.basename(src)))
+for fam in ("caveat", "dancingscript", "fraunces", "inter", "bricolagegrotesque", "literata", "marckscript", "mansalva"):
     shutil.copy(os.path.join(SRC, fam, "OFL.txt"), os.path.join(OUT, f"OFL-{fam}.txt"))

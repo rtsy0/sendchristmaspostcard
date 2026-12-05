@@ -6,7 +6,8 @@ import type { RenderSpec } from "@/server/contracts";
 import { AppError } from "@/server/contracts";
 import { designs } from "@/designs/registry";
 import { renderer } from "./index";
-import { BACK_MARGINS, BACK_STYLE, backGeometry } from "./layout";
+import { BACK_MARGINS, BACK_STYLE, backContent, backGeometry, layoutMessage } from "./layout";
+import { textWidth } from "./text";
 
 const FORMATS: Array<[Format, Orientation]> = [
   ["a6", "landscape"],
@@ -279,6 +280,85 @@ describe("measureMessage", () => {
   it("is deterministic", () => {
     const input = { message: "Joyeux Noël à toute la famille", font: "script" as const, format: "a6" as const, orientation: "landscape" as const };
     expect(renderer.measureMessage(input)).toEqual(renderer.measureMessage(input));
+  });
+});
+
+// Dancing Script and Fraunces have no Cyrillic or Greek, so their letters used to be dropped from the card.
+describe("message font fallbacks", () => {
+  const box = backGeometry("printone_a6").message;
+  const UK = "Дорогі мамо й тато! Щасливого Різдва та веселих свят. Ґанок, їжак, єнот.";
+  const RU = "Дорогая бабушка! С Рождеством и Новым годом!";
+  const EL = "Καλά Χριστούγεννα και ευτυχισμένο το νέο έτος! Με αγάπη.";
+
+  it.each([
+    ["script", "Frohe Weihnachten und ein gutes neues Jahr", "Dancing Script"],
+    ["script", UK, "Marck Script"],
+    ["script", RU, "Marck Script"],
+    ["script", EL, "Mansalva"],
+    ["serif", UK, "Literata"],
+    ["serif", EL, "Literata"],
+    ["handwritten", UK, "Caveat Medium"],
+    ["handwritten", EL, "Mansalva"],
+    ["print", UK, "Inter Regular"],
+    ["print", EL, "Inter Regular"],
+  ] as const)("prints %s text %# in %s", (font, message, family) => {
+    const l = layoutMessage({ message, font }, box);
+    expect(l.unsupported).toEqual([]);
+    expect(l.face.family).toBe(family);
+  });
+
+  it("sets the sign-off in the same face as the message", () => {
+    const l = layoutMessage({ message: "Merry Christmas and a happy new year!", from: "Роман", font: "script" }, box);
+    expect(l.unsupported).toEqual([]);
+    expect(l.face.family).toBe("Marck Script");
+  });
+
+  it("moves on to a face that also has the Latin letters a Cyrillic message uses", () => {
+    // Marck Script has every Polish, Czech and Nordic letter but not the Romanian ț.
+    const l = layoutMessage({ message: "З Різдвом! Crăciun fericit și mulțumesc!", font: "script" }, box);
+    expect(l.unsupported).toEqual([]);
+    expect(l.face.family).toBe("Caveat Medium");
+  });
+
+  it("keeps the chosen font when no face prints a character", () => {
+    const l = layoutMessage({ message: "Frohe Weihnachten 🎄", font: "script" }, box);
+    expect(l.face.family).toBe("Dancing Script");
+    expect(l.unsupported).toEqual(["🎄"]);
+  });
+
+  it("does not change typeface for a symbol that only a later face has", () => {
+    // Literata has a heart; Fraunces does not.
+    const l = layoutMessage({ message: "Merry Christmas ❤", font: "serif" }, box);
+    expect(l.face.family).toBe("Fraunces Text");
+    expect(l.unsupported).toEqual(["❤"]);
+  });
+
+  it("fits 600 Cyrillic or Greek characters in every font", () => {
+    for (const text of [UK, EL]) {
+      const message = `${text} `.repeat(20).slice(0, 600);
+      for (const font of ["handwritten", "script", "serif", "print"] as const) {
+        const r = renderer.measureMessage({ message, from: "Роман і Олена", font, format: "a6", orientation: "landscape" });
+        expect(r.fits, font).toBe(true);
+        expect(r.unsupportedChars, font).toEqual([]);
+      }
+    }
+  });
+
+  it("closes Marck Script's wide word gaps and measures the tighter spacing", () => {
+    const l = layoutMessage({ message: UK, font: "script" }, box);
+    expect(l.face.wordSpacing).toBeLessThan(0);
+    const svg = backContent({ geometry: backGeometry("printone_a6"), layout: l, accent: "#1f5c4a", purpose: "print" });
+    expect(svg).toContain(`font-family="Marck Script"`);
+    expect(svg).toMatch(/word-spacing="-[\d.]+"/);
+    expect(textWidth("Marck Script", "мамо й тато", 10, 0, l.face.wordSpacing! * 10)).toBeLessThan(textWidth("Marck Script", "мамо й тато", 10));
+  });
+
+  it("renders Cyrillic backs in every font at print size", async () => {
+    for (const font of ["handwritten", "script", "serif", "print"] as const) {
+      const png = await renderer.renderBack(base({ font, message: UK, from: "Роман" }));
+      const meta = await sharp(png).metadata();
+      expect({ width: meta.width, height: meta.height }).toEqual(printPixelSize("a6", "landscape"));
+    }
   });
 });
 
