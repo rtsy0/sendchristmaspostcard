@@ -2,6 +2,7 @@ import { z } from "zod";
 import { BRAND, LIMITS } from "@/core/constants";
 import { CURRENCY_RULE } from "@/core/currency";
 import { PHOTO_SIZE_GUIDANCE } from "@/core/photo-size";
+import { CUSTOM_ART_GUIDANCE } from "@/lib/front-guidance";
 import { CheckoutLinkSchema, DesignsResultSchema, ModeSchema, OrderViewSchema, PrepareInputSchema, PreparedOrderSchema, QuoteInputSchema, QuoteSchema, UploadInputSchema, UploadResultSchema } from "@/core/schemas";
 import { formatMoney } from "@/core/money";
 import { SITE_URL } from "@/lib/site";
@@ -117,7 +118,7 @@ export function buildOpenApi() {
             mode: schema(ModeSchema), file: { type: "string", format: "binary", description: `Photo, up to ${LIMITS.maxUploadBytes / 1024 / 1024} MB.` },
           } } },
         } }, responses: responses(UploadResultSchema, 201),
-        description: PHOTO_SIZE_GUIDANCE,
+        description: `${PHOTO_SIZE_GUIDANCE} ${CUSTOM_ART_GUIDANCE}`,
       } },
       "/api/v1/uploads/{id}/preview": { get: {
         operationId: "get_upload_preview", summary: "View a private uploaded image", parameters: [imageRef("id", "^up_[a-f0-9]{32}$")], responses: imageResponse("image/jpeg"),

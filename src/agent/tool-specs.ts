@@ -2,6 +2,7 @@ import { z } from "zod";
 import { CURRENCY_RULE } from "@/core/currency";
 import { addressLineError, addressRequirementError, inputError } from "@/core/input-errors";
 import { PHOTO_SIZE_GUIDANCE } from "@/core/photo-size";
+import { CUSTOM_ART_GUIDANCE, FRONT_CHOICE } from "@/lib/front-guidance";
 import { AppError } from "@/server/contracts";
 import { CheckoutLinkSchema, DesignsResultSchema, OrderViewSchema, PrepareInputSchema, PreparedOrderSchema, QuoteInputSchema, QuoteSchema, UploadInputSchema, UploadResultSchema } from "@/core/schemas";
 
@@ -14,11 +15,11 @@ export const PREVIEW_RESOURCE_URI = "ui://postcard-preview";
 
 export const TOOL_SPECS = {
   list_designs: {
-    title: "List postcard designs", description: "Use first, when the user has not picked a front. Returns every original Christmas design and photo frame with id, name, tags, whether it prints a greeting, and a thumbnail URL to show the user.",
+    title: "List postcard designs", description: `Use when choosing the front. ${FRONT_CHOICE} Returns every ready-made Christmas design and photo frame with id, name, tags, whether it prints a greeting, and a thumbnail URL to show the user. A custom front goes through upload_photo.`,
     inputSchema: z.object({}), outputSchema: DesignsResultSchema, annotations: ReadOnly, method: "GET", path: "/api/v1/designs",
   },
   upload_photo: {
-    title: "Upload a photo", description: `Use only when the user wants their own photo on the front. Accepts a public HTTPS URL or base64 bytes (JPEG, PNG, WebP, HEIC, max 15 MB) and an explicit mode. Returns an uploadId for prepare_postcard, pixel size, a preview URL and quality warnings. ${PHOTO_SIZE_GUIDANCE}`,
+    title: "Upload a photo", description: `Use for a custom front: the user's own photo, or an image you created for them. Accepts a public HTTPS URL or base64 bytes (JPEG, PNG, WebP, HEIC, max 15 MB) and an explicit mode. Returns an uploadId for prepare_postcard, pixel size, a preview URL and quality warnings. ${PHOTO_SIZE_GUIDANCE} ${CUSTOM_ART_GUIDANCE}`,
     inputSchema: UploadInputSchema.extend({ idempotencyKey }), outputSchema: UploadResultSchema, annotations: { ...Writes, openWorldHint: true }, method: "POST", path: "/api/v1/uploads",
   },
   quote_postcard: {

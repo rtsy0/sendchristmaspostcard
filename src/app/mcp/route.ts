@@ -4,6 +4,7 @@ import { registerPostcardTools } from "@/agent/tools";
 import { LIMITS } from "@/core/constants";
 import { CURRENCY_RULE } from "@/core/currency";
 import { formatMoney } from "@/core/money";
+import { CUSTOM_ART_GUIDANCE, FRONT_CHOICE } from "@/lib/front-guidance";
 import { SITE_URL } from "@/lib/site";
 import { AppError, type RequestContext } from "@/server/contracts";
 import { boundedBody } from "@/server/http/route";
@@ -19,7 +20,9 @@ function mcpInstructions(mpp: boolean) {
     "Send Christmas Postcard prints a real postcard and mails it to any address worldwide. Prices include postage and VAT: from EUR 3.25 per card.",
     `${CURRENCY_RULE} Never ask the user to choose a currency. The Stripe checkout page asks the payer for an email for the receipt and can show the total in their own currency.`,
     "Use it when a user wants a physical Christmas card in someone's letterbox, not an e-card.",
-    "Flow: list_designs (or upload_photo), then quote_postcard (price + order-by date per country), then prepare_postcard with an explicit mode.",
+    `${FRONT_CHOICE} Ready-made designs come from list_designs; a custom front goes through upload_photo.`,
+    CUSTOM_ART_GUIDANCE,
+    "Flow: choose the front, then quote_postcard (price + order-by date per country), then prepare_postcard with an explicit mode.",
     "prepare_postcard returns front and back previews: show both to the user. It also returns a checkoutUrl for the user to pay.",
     mpp && `If you hold a Machine Payments Protocol credential and the user approves the exact total, you can pay with pay_with_mpp instead: card only, orders up to ${formatMoney(LIMITS.mppMaxOrderMinor, "EUR")} or the equivalent.`,
     "Poll get_order_status with the private ref afterwards. Always send mode 'live'; test mode is not available on sendchristmaspostcard.com.",

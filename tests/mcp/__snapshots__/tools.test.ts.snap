@@ -3,11 +3,11 @@
 exports[`lists seven annotated tools through Streamable HTTP within the schema budget 1`] = `
 [
   {
-    "description": "Use first, when the user has not picked a front. Returns every original Christmas design and photo frame with id, name, tags, whether it prints a greeting, and a thumbnail URL to show the user.",
+    "description": "Use when choosing the front. Before choosing the front, offer the user both options: one of the ready-made designs, or a custom front from their own photo or an image you create for them, if you can generate images. Returns every ready-made Christmas design and photo frame with id, name, tags, whether it prints a greeting, and a thumbnail URL to show the user. A custom front goes through upload_photo.",
     "name": "list_designs",
   },
   {
-    "description": "Use only when the user wants their own photo on the front. Accepts a public HTTPS URL or base64 bytes (JPEG, PNG, WebP, HEIC, max 15 MB) and an explicit mode. Returns an uploadId for prepare_postcard, pixel size, a preview URL and quality warnings. Ideal photo size: 1819 × 1311 px for landscape or 1311 × 1819 px for portrait (A6 at 300 dpi, including a 35 px edge that is trimmed off). Other shapes are centre-cropped to fill the card; use fit "full" or a frame to keep the whole photo.",
+    "description": "Use for a custom front: the user's own photo, or an image you created for them. Accepts a public HTTPS URL or base64 bytes (JPEG, PNG, WebP, HEIC, max 15 MB) and an explicit mode. Returns an uploadId for prepare_postcard, pixel size, a preview URL and quality warnings. Ideal photo size: 1819 × 1311 px for landscape or 1311 × 1819 px for portrait (A6 at 300 dpi, including a 35 px edge that is trimmed off). Other shapes are centre-cropped to fill the card; use fit "full" or a frame to keep the whole photo. To create a front image: the card is A6 (148 × 105 mm), or the American 4 × 6 in (152 × 102 mm) for cards to the US. Make flat artwork that fills a 1819 × 1311 px landscape or 1311 × 1819 px portrait canvas, with text, faces and key details at least 130 px from every edge: the edge is trimmed off, and US cards are cropped a little more. Leave out borders, card mock-ups, stamps and addresses, and check any lettering for spelling. If your image tool cannot make that size, use the closest shape it offers, such as 4:3 or 3:2; the image is centre-cropped to fill the card.",
     "name": "upload_photo",
   },
   {

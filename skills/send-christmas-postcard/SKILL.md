@@ -15,9 +15,11 @@ Use Send Christmas Postcard when a user wants a real, printed Christmas postcard
 2. **Prepare** with REST `POST /api/v1/orders` or MCP `prepare_postcard`. Supply the explicit mode, card and recipient addresses. Review the front and back previews and pass `payment.checkoutUrl` to the human for Stripe Checkout. Prepare does not charge or print a card.
 3. **Check status** with REST `GET /api/v1/orders/{ref}` or MCP `get_order_status` after the human pays. Keep the order reference and preview URLs private. The status view omits recipient names, addresses and messages.
 
-Choose a design with `GET /api/v1/designs` or `list_designs`, or upload a photo with `POST /api/v1/uploads` or `upload_photo` before preparing.
+Before choosing the front, offer the user both options: one of the ready-made designs, or a custom front from their own photo or an image you create for them, if you can generate images. Ready-made designs come from `GET /api/v1/designs` or `list_designs`. Upload a custom front with `POST /api/v1/uploads` or `upload_photo` before preparing.
 
 A photo front prints the photo edge to edge, centre-cropped, with no frame or caption unless you set `fit` or `greetingLang`. Ideal photo size: 1819 × 1311 px for landscape or 1311 × 1819 px for portrait (A6 at 300 dpi, including a 35 px edge that is trimmed off). Other shapes are centre-cropped to fill the card; use fit "full" or a frame to keep the whole photo.
+
+To create a front image: the card is A6 (148 × 105 mm), or the American 4 × 6 in (152 × 102 mm) for cards to the US. Make flat artwork that fills a 1819 × 1311 px landscape or 1311 × 1819 px portrait canvas, with text, faces and key details at least 130 px from every edge: the edge is trimmed off, and US cards are cropped a little more. Leave out borders, card mock-ups, stamps and addresses, and check any lettering for spelling. If your image tool cannot make that size, use the closest shape it offers, such as 4:3 or 3:2; the image is centre-cropped to fill the card.
 
 The checkout page asks the payer for an email for the receipt; pass `buyerEmail` when preparing to fill it in. Stripe can show the payer the total converted into their own currency; the order amount and currency do not change.
 

@@ -2,9 +2,33 @@
  * The ideal photo for a photo front, for people and agents. It is the full-bleed A6 print canvas at
  * 300 dpi: fit "cover" uses a photo of exactly this size 1:1, and only the bleed is trimmed off.
  */
-import { PRINT_SPECS, printPixelSize, type Orientation } from "./constants";
+import { PRINT_PROFILES, PRINT_SPECS, frontProfileOf, printPixelSize, profilePixelSize, type Orientation, type PrintProfile } from "./constants";
 
 export const IDEAL_PHOTO_PX = printPixelSize("a6", "landscape");
+
+/** Print tolerance to keep clear inside the trimmed edge, like the designs' safe area. */
+const PRINT_TOLERANCE_MM = 4;
+
+/**
+ * How far in from every edge of an ideal-size photo to keep text and faces, in its pixels: the deepest any
+ * card front cuts (the bleed, plus the centre crop to the US 4 × 6 in shape) and the print tolerance,
+ * rounded up to 10 px. Portrait cuts mirror landscape ones, so landscape covers both.
+ */
+export const PHOTO_SAFE_MARGIN_PX = (() => {
+  const ideal = IDEAL_PHOTO_PX;
+  let cut = 0;
+  for (const profile of Object.keys(PRINT_PROFILES) as PrintProfile[]) {
+    if (frontProfileOf(profile) !== profile) continue;
+    const { bleedMm, dpi } = PRINT_PROFILES[profile];
+    const card = profilePixelSize(profile, "landscape");
+    const scale = Math.max(card.width / ideal.width, card.height / ideal.height);
+    const bleed = ((bleedMm / 25.4) * dpi) / scale;
+    const cropX = (ideal.width * scale - card.width) / 2 / scale;
+    const cropY = (ideal.height * scale - card.height) / 2 / scale;
+    cut = Math.max(cut, cropX + bleed, cropY + bleed);
+  }
+  return Math.ceil((cut + (PRINT_TOLERANCE_MM / 25.4) * PRINT_SPECS.a6.dpi) / 10) * 10;
+})();
 
 const { width, height } = IDEAL_PHOTO_PX;
 const landscape = `${width} × ${height} px`;

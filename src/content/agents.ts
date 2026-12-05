@@ -6,6 +6,7 @@ import { BRAND, LIMITS } from "@/core/constants";
 import { CUTOFF_EXPLANATION, cutoffMarkdownTable } from "@/lib/display";
 import { CURRENCY_RULE } from "@/core/currency";
 import { PHOTO_SIZE_GUIDANCE } from "@/core/photo-size";
+import { CUSTOM_ART_GUIDANCE, FRONT_CHOICE } from "@/lib/front-guidance";
 import { SITE_URL } from "@/lib/site";
 
 export const agentsIntro = `${BRAND} is built so an AI agent can finish a real order in about two minutes: no account, no CAPTCHA, no billing-country lock. Every surface talks to the same order system, so prices, dates and errors are identical everywhere.`;
@@ -13,6 +14,7 @@ export const agentsIntro = `${BRAND} is built so an AI agent can finish a real o
 export const agentsGuide = `
 ## How an order works
 
+- **Front:** ${FRONT_CHOICE} Ready-made designs come from \`list_designs\`; upload a custom front with \`upload_photo\`.
 - **Quote:** send the recipient countries, get the price per card, the order-by date and a delivery estimate. ${CURRENCY_RULE} Never ask the user to choose a currency.
 - **Prepare:** send the design, message and addresses. You get a fixed price and preview images of the front and every back.
 - **Pay:** give the human the Stripe payment link. The checkout page asks the payer for an email for the receipt (pass \`buyerEmail\` to fill it in) and can show the total in their own currency. Payment tools require \`confirm: true\` and a \`maxAmount\` at least equal to the total.
@@ -63,5 +65,6 @@ Browser agents can use the order form directly: every field has a label and a st
 - Messages up to ${LIMITS.maxMessageChars} characters, sign-off line up to ${LIMITS.maxFromChars}.
 - Photo uploads up to ${LIMITS.maxUploadBytes / 1024 / 1024} MB (JPEG, PNG, WebP or HEIC).
 - ${PHOTO_SIZE_GUIDANCE}
+- ${CUSTOM_ART_GUIDANCE}
 - Requests are rate-limited. A \`429\` comes with \`Retry-After\`.
 `.trim();

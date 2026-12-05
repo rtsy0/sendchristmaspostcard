@@ -18,6 +18,7 @@ import { COUNTRY_NAMES } from "@/core/countries";
 import { CURRENCY_RULE } from "@/core/currency";
 import { formatMoney } from "@/core/money";
 import { PHOTO_SIZE_GUIDANCE } from "@/core/photo-size";
+import { CUSTOM_ART_GUIDANCE, FRONT_CHOICE } from "@/lib/front-guidance";
 import { mppEnabled } from "@/server/payments/mpp";
 import { CUTOFF_EXPLANATION, DESTINATION_PRICES, cutoffMarkdownTable } from "@/lib/display";
 import {
@@ -76,9 +77,11 @@ const flow = `## Send a postcard in three calls
 2. **Prepare** with REST \`POST /api/v1/orders\` or MCP \`prepare_postcard\`. Supply the explicit mode, card and recipient addresses. Review the front and back previews and pass \`payment.checkoutUrl\` to the human for Stripe Checkout. Prepare does not charge or print a card.
 3. **Check status** with REST \`GET /api/v1/orders/{ref}\` or MCP \`get_order_status\` after the human pays. Keep the order reference and preview URLs private. The status view omits recipient names, addresses and messages.
 
-Choose a design with \`GET /api/v1/designs\` or \`list_designs\`, or upload a photo with \`POST /api/v1/uploads\` or \`upload_photo\` before preparing.
+${FRONT_CHOICE} Ready-made designs come from \`GET /api/v1/designs\` or \`list_designs\`. Upload a custom front with \`POST /api/v1/uploads\` or \`upload_photo\` before preparing.
 
 A photo front prints the photo edge to edge, centre-cropped, with no frame or caption unless you set \`fit\` or \`greetingLang\`. ${PHOTO_SIZE_GUIDANCE}
+
+${CUSTOM_ART_GUIDANCE}
 
 ${CHECKOUT_NOTE}`;
 

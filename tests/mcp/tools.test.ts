@@ -15,6 +15,7 @@ import { GET as getServerCard } from "@/app/.well-known/mcp/server-card.json/rou
 import { Credential, Receipt } from "mppx";
 import { POST as restPay } from "@/app/api/v1/orders/[ref]/pay/route";
 import { PreparedOrderSchema } from "@/core/schemas";
+import { CUSTOM_ART_GUIDANCE, FRONT_CHOICE } from "@/lib/front-guidance";
 import { SITE_URL } from "@/lib/site";
 import { db } from "@/server/db/client";
 import { orders } from "@/server/db/schema";
@@ -119,6 +120,14 @@ it("offers no currency input and states how the currency is chosen", async () =>
     expect(quote.description).not.toMatch(/and a currency/);
     expect(client.getInstructions()).toContain("The currency follows the destinations");
     expect(client.getInstructions()).toContain("asks the payer for an email");
+  } finally { await client.close(); }
+});
+
+it("tells agents to offer a custom front and how to make one", async () => {
+  const client = await connected();
+  try {
+    expect(client.getInstructions()).toContain(FRONT_CHOICE);
+    expect(client.getInstructions()).toContain(CUSTOM_ART_GUIDANCE);
   } finally { await client.close(); }
 });
 
