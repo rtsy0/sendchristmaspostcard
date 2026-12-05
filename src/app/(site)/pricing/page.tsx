@@ -8,7 +8,7 @@ import { LIMITS } from "@/core/constants";
 import { zoneFor } from "@/core/countries";
 import { createHref, FEATURED_DESIGN_ID } from "@/content/designs";
 import { CARRIER_DEADLINES } from "@/content/guides/posting-deadlines";
-import { CURRENCY_NOTE, DESTINATION_PRICES, priceFor } from "@/lib/display";
+import { CARD_SIZE, CURRENCY_NOTE, DESTINATION_PRICES, priceFor } from "@/lib/display";
 import { pageMetadata } from "@/lib/site";
 import styles from "../content.module.css";
 
@@ -36,7 +36,7 @@ export default function PricingPage() {
             </h2>
             <ul className={styles.points}>
               <li>No shipping fee, no subscription, no minimum order.</li>
-              <li>Every card is a classic A6 postcard (148 × 105 mm), landscape or portrait.</li>
+              <li>Every card is a classic postcard, landscape or portrait: {CARD_SIZE}.</li>
               <li>Up to {LIMITS.maxRecipients} recipients in one order.</li>
               <li>{CURRENCY_NOTE}</li>
               <li>In an order with cards to several countries, a card to the US costs {priceFor("EUR", zoneFor("US"))} and a card to the UK {priceFor("EUR", zoneFor("GB"))}.</li>

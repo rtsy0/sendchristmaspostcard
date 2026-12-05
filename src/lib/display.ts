@@ -6,6 +6,7 @@
 import {
   BLOCKED_COUNTRIES,
   PRICES,
+  PRINT_PROFILES,
   type Currency,
   type Lang,
   type OfferedCurrency,
@@ -15,6 +16,11 @@ import {
 import { zoneFor } from "@/core/countries";
 import { orderCurrency } from "@/core/currency";
 import { christmasCutoffs, cutoffFor, plannedProvider } from "@/core/cutoffs";
+
+const trim = (profile: keyof typeof PRINT_PROFILES) => PRINT_PROFILES[profile].trimMm.map(Math.round).join(" × ");
+
+/** The card as printed: A6 at print.one and Stannp, the American 4 × 6 in at Lob, which prints every US card. */
+export const CARD_SIZE = `A6 (${trim("printone_a6")} mm), or the American 4 × 6 in (${trim("lob_4x6")} mm) for cards to the US`;
 
 const CURRENCY_LOCALE: Record<Currency, string> = {
   EUR: "en-IE",

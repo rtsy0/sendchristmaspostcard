@@ -6,6 +6,7 @@
 import { LIMITS } from "@/core/constants";
 import {
   BLOCKED_COUNTRY_NAMES,
+  CARD_SIZE,
   DESTINATION_PRICES,
   cutoffRows,
   joinNames,
@@ -98,7 +99,7 @@ We check messages and photos before printing. If something is flagged, the order
   },
   {
     q: "What does the postcard look like?",
-    a: `A classic A6 postcard (148 × 105 mm), landscape or portrait. It is printed in full colour on thick card.
+    a: `A classic postcard, landscape or portrait: ${CARD_SIZE}. It is printed in full colour on thick card.
 
 The front is one of our original designs, with the greeting in any of 11 languages, or your own photo. On the back you write a message of up to ${LIMITS.maxMessageChars} characters in a handwritten or a classic font. Before you pay, you see a preview of both sides.`,
   },

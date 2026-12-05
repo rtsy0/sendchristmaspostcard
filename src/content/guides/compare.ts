@@ -75,7 +75,7 @@ function uniqueSources(sources: readonly GuideSource[]): GuideSource[] {
 const OUR_TERMS: Record<Market, () => string> = {
   europe: () => "A6 postcard (148 × 105 mm), VAT included, no account",
   uk: () => { const f = destinationFacts("GB"); return `A6 postcard, printed in ${f.printedIn} and posted with ${f.postedWith}, when every card goes to the UK`; },
-  us: () => { const f = destinationFacts("US"); return `A6 postcard, printed in ${f.printedIn} and posted by ${f.postedWith}, when every card goes to the US`; },
+  us: () => { const f = destinationFacts("US"); return `4 × 6 in postcard, printed in ${f.printedIn} and posted by ${f.postedWith}, when every card goes to the US`; },
   world: () => "A6 postcard, VAT included, no account",
 };
 
@@ -198,7 +198,7 @@ const ofRival = (rival: Rival, market: Market) => postcards(market).filter((offe
 const single = (rival: Rival, market: Market) => ofRival(rival, market).find((offer) => !offer.qualifier);
 const membership = (rival: Rival, market: Market) => ofRival(rival, market).find((offer) => offer.qualifier === "about");
 
-const SIZE_OURS = "A6, 148 × 105 mm";
+const SIZE_OURS = "A6, 148 × 105 mm (4 × 6 in, 152 × 102 mm, for cards to the US)";
 const AGENT_US = "Your AI assistant can prepare the cards through our MCP server or REST API; you check both sides and pay before anything is printed.";
 const RECIPIENTS_US = () => `One order takes up to ${MAX_RECIPIENTS} recipients, each with its own message, and no account.`;
 

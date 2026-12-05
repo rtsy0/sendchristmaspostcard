@@ -62,11 +62,11 @@ function priceAndCutoffTables() {
   ].join("\n\n");
 }
 
-const formatSummary = `Classic A6 postcard, landscape or portrait: ${PRINT_SPECS.a6.trimMm.join(" × ")} mm. It is the only size we print`;
+const formatSummary = `Classic A6 postcard, landscape or portrait: ${PRINT_SPECS.a6.trimMm.join(" × ")} mm. It is the only size you can order`;
 
 const sizesAndLimits = `## Sizes and limits
 
-${formatSummary}. US local production uses a 4 × 6 in classic postcard.
+${formatSummary}. US local production uses a 4 × 6 in classic postcard (152 × 102 mm).
 
 Up to ${LIMITS.maxRecipients} recipients per order, ${LIMITS.maxMessageChars} characters per message and ${LIMITS.maxFromChars} characters for the optional From line. Photo uploads support JPEG, PNG, WebP and HEIC and are limited to ${LIMITS.maxUploadBytes / (1024 * 1024)} MB. A photo fills the card edge to edge by default; a festive frame, a blurred background that keeps the whole photo, and a greeting caption are optional.`;
 
