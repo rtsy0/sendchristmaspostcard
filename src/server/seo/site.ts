@@ -25,9 +25,19 @@ export function serviceDescription(mpp: boolean) {
   return mpp ? `${DESCRIPTION} Agents can pay directly with MPP.` : DESCRIPTION;
 }
 
+/** The server's icon, as server.json lists it. MCP clients show it next to the connector (spec 2025-11-25). */
+export const MCP_SERVER_ICONS = [{ src: `${DEFAULT_SITE_URL}/icon.png`, mimeType: "image/png", sizes: ["512x512"] }];
+
 /** What the MCP server reports in `initialize`; the server card repeats it. */
 export function mcpServerInfo(mpp: boolean) {
-  return { name: "send-christmas-postcard", title: BRAND, version: MCP_SERVER_VERSION, description: serviceDescription(mpp) };
+  return {
+    name: "send-christmas-postcard",
+    title: BRAND,
+    version: MCP_SERVER_VERSION,
+    description: serviceDescription(mpp),
+    websiteUrl: DEFAULT_SITE_URL,
+    icons: MCP_SERVER_ICONS,
+  };
 }
 export const DISCOVERY_PATHS = {
   openApi: "/openapi.json",

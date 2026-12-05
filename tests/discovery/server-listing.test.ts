@@ -37,6 +37,13 @@ describe("whole-server listings", () => {
     expect(card.serverInfo).toMatchObject({ name: "send-christmas-postcard", title: registry.title, version: registry.version });
   });
 
+  it("gives clients the registry's website and icon in serverInfo, so a connector shows our icon", async () => {
+    const card = await (await getServerCard()).json();
+    expect(card.serverInfo.websiteUrl).toBe(registry.websiteUrl);
+    expect(card.serverInfo.icons).toEqual(registry.icons);
+    expect(card.icons).toEqual(registry.icons);
+  });
+
   it.each(["false", undefined])("describes the service exactly as the registry does when MPP_ENABLED=%s", async (flag) => {
     vi.stubEnv("MPP_ENABLED", flag);
     const card = await (await getServerCard()).json();

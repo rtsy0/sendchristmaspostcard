@@ -2,7 +2,7 @@ import { connection } from "next/server";
 import { listedToolNames, TOOL_SPECS } from "@/agent/tool-specs";
 import { BRAND } from "@/core/constants";
 import { SITE_URL } from "@/lib/site";
-import { MCP_SERVER_VERSION, mcpServerInfo, serviceDescription } from "@/server/seo/site";
+import { MCP_SERVER_ICONS, MCP_SERVER_VERSION, mcpServerInfo, serviceDescription } from "@/server/seo/site";
 import { publicJson } from "@/server/http/route";
 import { mppEnabled } from "@/server/payments/mpp";
 
@@ -15,7 +15,7 @@ export async function GET() {
     description: serviceDescription(mpp),
     version: MCP_SERVER_VERSION,
     websiteUrl: SITE_URL,
-    icons: [{ src: `${SITE_URL}/icon.png`, mimeType: "image/png", sizes: ["512x512"] }],
+    icons: MCP_SERVER_ICONS,
     serverInfo: mcpServerInfo(mpp),
     protocolVersion: "2025-11-25",
     transport: { type: "streamable-http", url: `${SITE_URL}/mcp` },
