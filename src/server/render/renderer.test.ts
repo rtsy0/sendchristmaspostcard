@@ -6,7 +6,7 @@ import type { RenderSpec } from "@/server/contracts";
 import { AppError } from "@/server/contracts";
 import { designs } from "@/designs/registry";
 import { renderer } from "./index";
-import { BACK_MARGINS, backGeometry } from "./layout";
+import { BACK_MARGINS, BACK_STYLE, backGeometry } from "./layout";
 
 const FORMATS: Array<[Format, Orientation]> = [
   ["a6", "landscape"],
@@ -283,6 +283,10 @@ describe("measureMessage", () => {
 });
 
 describe("renderBack", () => {
+  it("prints only the website in the footer", () => {
+    expect(BACK_STYLE.footerText).toBe("sendchristmaspostcard.com");
+  });
+
   it("shows a recipient on a trimmed preview and omits the recipient from print", async () => {
     const print = await renderer.renderBack(base());
     expect((await renderer.renderBack(base({ recipient }))).equals(print)).toBe(true);

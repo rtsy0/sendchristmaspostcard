@@ -44,7 +44,7 @@ export const BACK_STYLE = {
   fromGap: 2.2, // space between the message and the sign-off
   footerPt: 5,
   footerBand: 5, // vertical space reserved for the footer under the message column
-  footerText: "sendchristmaspostcard.com · report abuse",
+  footerText: "sendchristmaspostcard.com",
   footerInk: "#8b929a",
   accentRule: { w: 9, h: 0.6, gapAbove: 4 }, // short design-colour rule above the message
   divider: "#d6d9dd",
